@@ -1,0 +1,37 @@
+{
+	"/": [
+		"src/routes/+layout.ts",
+		"src/routes/+layout.ts"
+	],
+	"/auth": [
+		"src/routes/+layout.ts"
+	],
+	"/checkin": [
+		"src/routes/+layout.ts"
+	],
+	"/exercises": [
+		"src/routes/+layout.ts"
+	],
+	"/exercises/[slug]": [
+		"src/routes/exercises/[slug]/+page.ts",
+		"src/routes/+layout.ts"
+	],
+	"/foods": [
+		"src/routes/+layout.ts"
+	],
+	"/lift": [
+		"src/routes/+layout.ts"
+	],
+	"/onboarding": [
+		"src/routes/+layout.ts"
+	],
+	"/photo": [
+		"src/routes/+layout.ts"
+	],
+	"/settings": [
+		"src/routes/+layout.ts"
+	],
+	"/weight": [
+		"src/routes/+layout.ts"
+	]
+}

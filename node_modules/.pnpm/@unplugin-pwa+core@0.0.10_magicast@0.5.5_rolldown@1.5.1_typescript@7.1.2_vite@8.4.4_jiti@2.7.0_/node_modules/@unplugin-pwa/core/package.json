@@ -1,0 +1,156 @@
+{
+  "name": "@unplugin-pwa/core",
+  "type": "module",
+  "version": "0.0.10",
+  "description": "PWA bundler-agnostic core logic and utilities",
+  "author": "Vite PWA's Team",
+  "maintainers": [
+    "userquin <userquin@gmail.com>"
+  ],
+  "license": "MIT",
+  "funding": "https://github.com/sponsors/antfu",
+  "homepage": "https://github.com/vite-pwa/unplugin-pwa#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vite-pwa/unplugin-pwa.git",
+    "directory": "packages/core"
+  },
+  "bugs": "https://github.com/vite-pwa/unplugin-pwa/issues",
+  "keywords": [
+    "unplugin",
+    "pwa",
+    "core",
+    "workbox",
+    "service-worker",
+    "web-manifest",
+    "agnostic",
+    "configuration",
+    "helpers"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts"
+    },
+    "./additional-manifest-entries": "./dist/additional-manifest-entries.mjs",
+    "./build-pwa-asset": "./dist/build-pwa-asset.mjs",
+    "./config": "./dist/config.mjs",
+    "./constants": "./dist/constants.mjs",
+    "./context": "./dist/context.mjs",
+    "./context-types": {
+      "types": "./dist/context-types.d.mts"
+    },
+    "./create-generate-register-sw-script": "./dist/create-generate-register-sw-script.mjs",
+    "./create-web-manifest-html-link": "./dist/create-web-manifest-html-link.mjs",
+    "./dual-sw-utilities": "./dist/dual-sw-utilities.mjs",
+    "./generate-register-sw": "./dist/generate-register-sw.mjs",
+    "./generate-web-manifest": "./dist/generate-web-manifest.mjs",
+    "./html": "./dist/html.mjs",
+    "./helpers": "./dist/helpers.mjs",
+    "./inject-generate-register-sw": "./dist/inject-generate-register-sw.mjs",
+    "./inject-web-manifest-html-link": "./dist/inject-web-manifest-html-link.mjs",
+    "./inspector-utils": "./dist/inspector-utils.mjs",
+    "./logs": "./dist/logs.mjs",
+    "./prepare-pwa-context": "./dist/prepare-pwa-context.mjs",
+    "./prepare-sw-names": "./dist/prepare-sw-names.mjs",
+    "./resolve-inspector-dist": "./dist/resolve-inspector-dist.mjs",
+    "./dev/prepare-sw-names-and-glob-directory": "./dist/dev/prepare-sw-names-and-glob-directory.mjs",
+    "./dev/prepare-temp-folder": "./dist/dev/prepare-temp-folder.mjs",
+    "./pwa-assets/build": "./dist/pwa-assets/build.mjs",
+    "./pwa-assets/config": "./dist/pwa-assets/config.mjs",
+    "./pwa-assets/dev": "./dist/pwa-assets/dev.mjs",
+    "./pwa-assets/generator": "./dist/pwa-assets/generator.mjs",
+    "./pwa-assets/html": "./dist/pwa-assets/html.mjs",
+    "./pwa-assets/manifest": "./dist/pwa-assets/manifest.mjs",
+    "./pwa-assets/options": "./dist/pwa-assets/options.mjs",
+    "./pwa-assets/types": {
+      "types": "./dist/pwa-assets/types.d.mts"
+    },
+    "./pwa-assets/utils": "./dist/pwa-assets/utils.mjs",
+    "./types": {
+      "types": "./types/index.d.ts"
+    },
+    "./preact": {
+      "types": "./preact.d.ts"
+    },
+    "./react": {
+      "types": "./react.d.ts"
+    },
+    "./react-legacy": {
+      "types": "./react-legacy.d.ts"
+    },
+    "./solid": {
+      "types": "./solid.d.ts"
+    },
+    "./svelte": {
+      "types": "./svelte.d.ts"
+    },
+    "./vanillajs": {
+      "types": "./vanillajs.d.ts"
+    },
+    "./vue": {
+      "types": "./vue.d.ts"
+    },
+    "./client": {
+      "types": "./client.d.ts"
+    },
+    "./info": {
+      "types": "./info.d.ts"
+    },
+    "./pwa-assets": {
+      "types": "./pwa-assets.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "*.d.ts",
+    "dist",
+    "types"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "peerDependencies": {
+    "@vite-pwa/assets-generator": "^1.0.0 || ^2.0.0",
+    "rolldown": "^1.0.0-0",
+    "vite": "^3.1.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@vite-pwa/assets-generator": {
+      "optional": true
+    },
+    "rolldown": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@vite-pwa/workbox-build": "^8.0.15",
+    "@vite-pwa/workbox-window": "^8.0.15",
+    "hookable": "^6.1.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@vite-pwa/assets-generator": "^2.0.0",
+    "preact": "^10.29.8",
+    "react": "^19.3.1",
+    "rolldown": "~1.3.3",
+    "solid-js": "1.9.18",
+    "svelte": "^5.59.2",
+    "vite": "^8.4.0",
+    "vue": "^3.5.46"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown --config-loader unrun",
+    "test:typecheck": "tsc --noEmit",
+    "test:ci": "vitest run --coverage --typecheck",
+    "test": "vitest --typecheck",
+    "test:ui": "vitest --ui --open --coverage --typecheck"
+  }
+}

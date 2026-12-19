@@ -1,0 +1,116 @@
+import type { ActivityLevel, Goal, Sex } from '#lib/adaptive/types';
+import type { UnitSystem } from '#lib/units/convert';
+
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type ThemeMode = 'dark' | 'light';
+
+export interface ProfileRecord {
+  user_id: string;
+  plan_id: string;
+  sex: Sex;
+  age: number;
+  height_cm: number;
+  activity_level: ActivityLevel;
+  goal: Goal;
+  target_rate_kg_per_week: number;
+  units: UnitSystem;
+  theme: ThemeMode;
+  target_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  estimated_tdee_kcal: number;
+  onboarding_completed: boolean;
+  updated_at: string;
+}
+
+export interface WeightLogRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  weight_kg: number;
+  note: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface FoodLogRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  meal_slot: MealSlot;
+  name: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  servings: number;
+  source_food_id: string | null;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface CustomFoodRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  serving_desc: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  is_favorite: boolean;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface SavedMealItem {
+  name: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  servings: number;
+}
+
+export interface SavedMealRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  items: SavedMealItem[];
+  is_favorite: boolean;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface CheckinRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  window_days: number;
+  usable_days: number;
+  weigh_in_count: number;
+  trend_start_kg: number | null;
+  trend_end_kg: number | null;
+  trend_change_kg: number | null;
+  avg_intake_kcal: number | null;
+  formula_tdee_kcal: number;
+  estimated_tdee_kcal: number;
+  prev_target_kcal: number;
+  new_target_kcal: number;
+  status: 'updated' | 'not_enough_data' | 'blended';
+  explanation: string;
+  applied: boolean;
+  updated_at: string;
+}
+
+export type SyncTable =
+  'profiles' | 'weight_logs' | 'food_logs' | 'custom_foods' | 'saved_meals' | 'weekly_checkins';
+
+export interface OutboxItem {
+  id: string;
+  table: SyncTable;
+  recordId: string;
+  payload: Record<string, unknown>;
+  updatedAt: string;
+}

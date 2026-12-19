@@ -1,0 +1,1 @@
+{"version":3,"file":"_page.ts.js","names":[],"sources":["../../../../../../../src/routes/exercises/[slug]/+page.ts"],"sourcesContent":["export const prerender = false;\n"],"mappings":";AAAA,IAAa,YAAY"}

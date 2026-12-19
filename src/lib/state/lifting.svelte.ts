@@ -1,0 +1,394 @@
+import { authState } from '#lib/auth/auth.svelte';
+import { idbGet, idbPut } from '#lib/db/idb';
+import {
+  BUILTIN_EXERCISES,
+  type EquipmentSlug,
+  type ExerciseRecord,
+  type MuscleSlug,
+  type SetType,
+  type WorkoutExerciseRecord,
+  type WorkoutRecord,
+  type WorkoutRoutineRecord,
+  type WorkoutSetRecord,
+} from '#lib/exercises/index';
+import { computeWeeklyHardSetsByMuscle } from '#lib/lifting/pr';
+import { getPlatform } from '#lib/platform/index';
+import { appState } from '#lib/state/app.svelte';
+import { todayIso, uuid } from '#lib/units/convert';
+
+interface LiftingBlob {
+  workouts: WorkoutRecord[];
+  workoutExercises: WorkoutExerciseRecord[];
+  sets: WorkoutSetRecord[];
+  routines: WorkoutRoutineRecord[];
+  customExercises: ExerciseRecord[];
+  favoriteExerciseIds: string[];
+  myEquipment: EquipmentSlug[];
+  recentExerciseIds: string[];
+}
+
+const META_KEY = 'lifting_data_v1';
+
+function emptyBlob(): LiftingBlob {
+  return {
+    workouts: [],
+    workoutExercises: [],
+    sets: [],
+    routines: [],
+    customExercises: [],
+    favoriteExerciseIds: [],
+    myEquipment: [],
+    recentExerciseIds: [],
+  };
+}
+
+class LiftingState {
+  loaded = $state(false);
+  workouts = $state<WorkoutRecord[]>([]);
+  workoutExercises = $state<WorkoutExerciseRecord[]>([]);
+  sets = $state<WorkoutSetRecord[]>([]);
+  routines = $state<WorkoutRoutineRecord[]>([]);
+  customExercises = $state<ExerciseRecord[]>([]);
+  favoriteExerciseIds = $state<string[]>([]);
+  myEquipment = $state<EquipmentSlug[]>([]);
+  recentExerciseIds = $state<string[]>([]);
+
+  activeWorkoutId = $state<string | null>(null);
+  restSecondsLeft = $state(0);
+  private restInterval: ReturnType<typeof setInterval> | null = null;
+
+  readonly allExercises = $derived<ExerciseRecord[]>([
+    ...BUILTIN_EXERCISES,
+    ...this.customExercises.filter((e) => !authState.user || e.user_id === authState.user.id),
+  ]);
+
+  readonly exerciseById = $derived(new Map(this.allExercises.map((e) => [e.id, e])));
+
+  readonly activeWorkouts = $derived(
+    this.workouts
+      .filter((w) => !w.deleted_at)
+      .sort((a, b) => b.started_at.localeCompare(a.started_at)),
+  );
+
+  readonly completedWorkouts = $derived(this.activeWorkouts.filter((w) => w.completed_at !== null));
+
+  readonly activeWorkout = $derived(
+    this.activeWorkoutId ? (this.workouts.find((w) => w.id === this.activeWorkoutId) ?? null) : null,
+  );
+
+  readonly weeklyHardSets = $derived<Record<MuscleSlug, number>>(
+    computeWeeklyHardSetsByMuscle(this.sets, this.exerciseById, todayIso()),
+  );
+
+  async ensureLoaded(): Promise<void> {
+    if (this.loaded) return;
+    const row = await idbGet<{ key: string; value: LiftingBlob }>('meta', META_KEY);
+    const data = row?.value ?? emptyBlob();
+    this.workouts = data.workouts ?? [];
+    this.workoutExercises = data.workoutExercises ?? [];
+    this.sets = data.sets ?? [];
+    this.routines = data.routines ?? [];
+    this.customExercises = data.customExercises ?? [];
+    this.favoriteExerciseIds = data.favoriteExerciseIds ?? [];
+    this.myEquipment = data.myEquipment ?? [];
+    this.recentExerciseIds = data.recentExerciseIds ?? [];
+
+    const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
+    this.activeWorkoutId = openWorkout?.id ?? null;
+    this.loaded = true;
+  }
+
+  private async persist(): Promise<void> {
+    const blob: LiftingBlob = {
+      workouts: $state.snapshot(this.workouts),
+      workoutExercises: $state.snapshot(this.workoutExercises),
+      sets: $state.snapshot(this.sets),
+      routines: $state.snapshot(this.routines),
+      customExercises: $state.snapshot(this.customExercises),
+      favoriteExerciseIds: $state.snapshot(this.favoriteExerciseIds),
+      myEquipment: $state.snapshot(this.myEquipment),
+      recentExerciseIds: $state.snapshot(this.recentExerciseIds),
+    };
+    await idbPut('meta', { key: META_KEY, value: blob });
+  }
+
+  startRestTimer(seconds = 90): void {
+    if (this.restInterval) clearInterval(this.restInterval);
+    this.restSecondsLeft = seconds;
+    this.restInterval = setInterval(() => {
+      if (this.restSecondsLeft <= 1) {
+        this.stopRestTimer();
+        void getPlatform().haptics.impact('success');
+        appState.toast('Rest timer complete', 'info');
+      } else {
+        this.restSecondsLeft -= 1;
+      }
+    }, 1000);
+  }
+
+  stopRestTimer(): void {
+    if (this.restInterval) {
+      clearInterval(this.restInterval);
+      this.restInterval = null;
+    }
+    this.restSecondsLeft = 0;
+  }
+
+  async toggleFavoriteExercise(id: string): Promise<void> {
+    await this.ensureLoaded();
+    this.favoriteExerciseIds = this.favoriteExerciseIds.includes(id)
+      ? this.favoriteExerciseIds.filter((x) => x !== id)
+      : [...this.favoriteExerciseIds, id];
+    await this.persist();
+  }
+
+  async setMyEquipment(next: EquipmentSlug[]): Promise<void> {
+    await this.ensureLoaded();
+    this.myEquipment = next;
+    await this.persist();
+  }
+
+  async saveCustomExercise(input: Omit<ExerciseRecord, 'id' | 'slug' | 'source' | 'user_id' | 'popularity_rank' | 'is_featured'> & { id?: string }): Promise<ExerciseRecord> {
+    await this.ensureLoaded();
+    const uid = authState.user?.id ?? 'local-user';
+    const id = input.id ?? `custom-${uuid().slice(0, 8)}`;
+    const rec: ExerciseRecord = {
+      ...input,
+      id,
+      slug: id,
+      popularity_rank: 500,
+      is_featured: false,
+      source: 'custom',
+      user_id: uid,
+    };
+    this.customExercises = [...this.customExercises.filter((e) => e.id !== id), rec];
+    await this.persist();
+    return rec;
+  }
+
+  async startWorkout(name = 'Workout', routineId: string | null = null): Promise<WorkoutRecord> {
+    await this.ensureLoaded();
+    const uid = authState.user?.id ?? 'local-user';
+    const now = new Date().toISOString();
+    const workout: WorkoutRecord = {
+      id: uuid(),
+      user_id: uid,
+      name: name.trim() || 'Workout',
+      started_at: now,
+      completed_at: null,
+      notes: '',
+      routine_id: routineId,
+      updated_at: now,
+      deleted_at: null,
+    };
+    this.workouts = [workout, ...this.workouts];
+    this.activeWorkoutId = workout.id;
+
+    if (routineId) {
+      const routine = this.routines.find((r) => r.id === routineId && !r.deleted_at);
+      if (routine) {
+        for (const item of routine.items) {
+          await this.addExerciseToWorkout(workout.id, item.exercise_id, item.target_sets);
+        }
+      }
+    }
+
+    await this.persist();
+    return workout;
+  }
+
+  async copyLastWorkout(): Promise<WorkoutRecord | null> {
+    await this.ensureLoaded();
+    const last = this.completedWorkouts[0];
+    if (!last) return null;
+    const w = await this.startWorkout(`${last.name} (Copy)`, last.routine_id);
+    const prevExercises = this.workoutExercises
+      .filter((we) => we.workout_id === last.id && !we.deleted_at)
+      .sort((a, b) => a.sort_order - b.sort_order);
+
+    for (const pe of prevExercises) {
+      const prevSets = this.sets.filter(
+        (s) => s.workout_exercise_id === pe.id && !s.deleted_at,
+      );
+      await this.addExerciseToWorkout(w.id, pe.exercise_id, Math.max(1, prevSets.length));
+    }
+    return w;
+  }
+
+  getPreviousSetsForExercise(exerciseId: string, excludeWorkoutId?: string): WorkoutSetRecord[] {
+    const completedIds = new Set(
+      this.completedWorkouts.filter((w) => w.id !== excludeWorkoutId).map((w) => w.id),
+    );
+    const matching = this.sets
+      .filter((s) => !s.deleted_at && s.exercise_id === exerciseId && completedIds.has(s.workout_id))
+      .sort((a, b) => (b.completed_at ?? b.updated_at).localeCompare(a.completed_at ?? a.updated_at));
+    if (matching.length === 0) return [];
+    const lastWorkoutId = matching[0].workout_id;
+    return matching
+      .filter((s) => s.workout_id === lastWorkoutId)
+      .sort((a, b) => a.set_number - b.set_number);
+  }
+
+  async addExerciseToWorkout(
+    workoutId: string,
+    exerciseId: string,
+    initialSets = 3,
+    supersetId: string | null = null,
+  ): Promise<WorkoutExerciseRecord> {
+    await this.ensureLoaded();
+    const uid = authState.user?.id ?? 'local-user';
+    const now = new Date().toISOString();
+    const existingCount = this.workoutExercises.filter(
+      (we) => we.workout_id === workoutId && !we.deleted_at,
+    ).length;
+
+    const we: WorkoutExerciseRecord = {
+      id: uuid(),
+      user_id: uid,
+      workout_id: workoutId,
+      exercise_id: exerciseId,
+      sort_order: existingCount,
+      superset_id: supersetId,
+      notes: '',
+      updated_at: now,
+      deleted_at: null,
+    };
+    this.workoutExercises = [...this.workoutExercises, we];
+
+    const prevSets = this.getPreviousSetsForExercise(exerciseId, workoutId);
+    const newSets: WorkoutSetRecord[] = Array.from({ length: initialSets }, (_, i) => {
+      const prev = prevSets[i] ?? prevSets[prevSets.length - 1];
+      return {
+        id: uuid(),
+        user_id: uid,
+        workout_id: workoutId,
+        workout_exercise_id: we.id,
+        exercise_id: exerciseId,
+        set_number: i + 1,
+        weight_kg: prev?.weight_kg ?? 20,
+        reps: prev?.reps ?? 10,
+        rir: prev?.rir ?? 2,
+        rpe: prev?.rpe ?? null,
+        set_type: 'working',
+        notes: '',
+        superset_id: supersetId,
+        completed_at: null,
+        updated_at: now,
+        deleted_at: null,
+      };
+    });
+    this.sets = [...this.sets, ...newSets];
+    this.recentExerciseIds = [exerciseId, ...this.recentExerciseIds.filter((x) => x !== exerciseId)].slice(0, 12);
+    await this.persist();
+    return we;
+  }
+
+  async addSet(workoutExerciseId: string): Promise<void> {
+    const we = this.workoutExercises.find((x) => x.id === workoutExerciseId);
+    if (!we) return;
+    const existing = this.sets
+      .filter((s) => s.workout_exercise_id === workoutExerciseId && !s.deleted_at)
+      .sort((a, b) => a.set_number - b.set_number);
+    const last = existing[existing.length - 1];
+    const now = new Date().toISOString();
+    const s: WorkoutSetRecord = {
+      id: uuid(),
+      user_id: we.user_id,
+      workout_id: we.workout_id,
+      workout_exercise_id: we.id,
+      exercise_id: we.exercise_id,
+      set_number: existing.length + 1,
+      weight_kg: last?.weight_kg ?? 20,
+      reps: last?.reps ?? 10,
+      rir: last?.rir ?? 2,
+      rpe: last?.rpe ?? null,
+      set_type: (last?.set_type ?? 'working') as SetType,
+      notes: '',
+      superset_id: we.superset_id,
+      completed_at: null,
+      updated_at: now,
+      deleted_at: null,
+    };
+    this.sets = [...this.sets, s];
+    await this.persist();
+  }
+
+  async updateSet(setId: string, patch: Partial<WorkoutSetRecord>): Promise<void> {
+    const now = new Date().toISOString();
+    this.sets = this.sets.map((s) => (s.id === setId ? { ...s, ...patch, updated_at: now } : s));
+    await this.persist();
+  }
+
+  async toggleSetComplete(setId: string): Promise<void> {
+    const s = this.sets.find((x) => x.id === setId);
+    if (!s) return;
+    const completed_at = s.completed_at ? null : new Date().toISOString();
+    await this.updateSet(setId, { completed_at });
+    if (completed_at) {
+      void getPlatform().haptics.impact('light');
+      this.startRestTimer(90);
+    }
+  }
+
+  async deleteSet(setId: string): Promise<void> {
+    await this.updateSet(setId, { deleted_at: new Date().toISOString() });
+  }
+
+  async finishWorkout(workoutId: string): Promise<void> {
+    const now = new Date().toISOString();
+    this.sets = this.sets.map((s) =>
+      s.workout_id === workoutId && !s.deleted_at && !s.completed_at
+        ? { ...s, completed_at: now, updated_at: now }
+        : s,
+    );
+    this.workouts = this.workouts.map((w) =>
+      w.id === workoutId ? { ...w, completed_at: now, updated_at: now } : w,
+    );
+    if (this.activeWorkoutId === workoutId) {
+      this.activeWorkoutId = null;
+    }
+    this.stopRestTimer();
+    void getPlatform().haptics.impact('success');
+    await this.persist();
+    appState.toast('Workout saved!', 'success');
+  }
+
+  async saveRoutineFromWorkout(workoutId: string, name: string): Promise<void> {
+    const uid = authState.user?.id ?? 'local-user';
+    const wes = this.workoutExercises
+      .filter((we) => we.workout_id === workoutId && !we.deleted_at)
+      .sort((a, b) => a.sort_order - b.sort_order);
+    const items = wes.map((we) => ({
+      exercise_id: we.exercise_id,
+      target_sets: Math.max(
+        1,
+        this.sets.filter((s) => s.workout_exercise_id === we.id && !s.deleted_at).length,
+      ),
+    }));
+    const routine: WorkoutRoutineRecord = {
+      id: uuid(),
+      user_id: uid,
+      name: name.trim() || 'Routine',
+      items,
+      updated_at: new Date().toISOString(),
+      deleted_at: null,
+    };
+    this.routines = [routine, ...this.routines];
+    await this.persist();
+    appState.toast(`Saved routine "${routine.name}"`, 'success');
+  }
+
+  async saveImportedWorkouts(
+    workouts: WorkoutRecord[],
+    workoutExercises: WorkoutExerciseRecord[],
+    sets: WorkoutSetRecord[],
+  ): Promise<void> {
+    await this.ensureLoaded();
+    this.workouts = [...workouts, ...this.workouts];
+    this.workoutExercises = [...workoutExercises, ...this.workoutExercises];
+    this.sets = [...sets, ...this.sets];
+    await this.persist();
+  }
+}
+
+export const liftingState = new LiftingState();

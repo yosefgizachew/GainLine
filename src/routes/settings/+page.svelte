@@ -1,0 +1,215 @@
+<script lang="ts">
+import { authState } from '#lib/auth/auth.svelte';
+import { getPlanId } from '#lib/entitlements/index';
+import { getPlatform } from '#lib/platform/index';
+import { appState } from '#lib/state/app.svelte';
+import { todayIso } from '#lib/units/convert';
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
+import Icon from '../../components/Icon.svelte';
+import ThemeToggle from '../../components/ThemeToggle.svelte';
+
+let confirmDelete = $state(false);
+let deleteBusy = $state(false);
+
+async function setUnits(units: 'kg' | 'lb') {
+  await appState.updateProfile({ units });
+  appState.toast(`Units set to ${units}`, 'success');
+}
+
+async function exportAllJson() {
+  const json = appState.exportJson();
+  await getPlatform().files.saveFile(
+    `trackfuel-backup-${todayIso()}.json`,
+    json,
+    'application/json',
+  );
+  appState.toast('JSON backup exported', 'success');
+}
+
+async function handleSignOut() {
+  await authState.signOut();
+  await goto(resolve('/auth'), { replaceState: true });
+}
+
+async function handleDeleteAccount() {
+  deleteBusy = true;
+  try {
+    const res = await authState.deleteAccount();
+    if (res.error) {
+      appState.toast(res.error, 'error');
+      return;
+    }
+    appState.profile = null;
+    appState.weights = [];
+    appState.foods = [];
+    appState.customFoods = [];
+    appState.savedMeals = [];
+    appState.checkins = [];
+    await goto(resolve('/auth'), { replaceState: true });
+  } finally {
+    deleteBusy = false;
+    confirmDelete = false;
+  }
+}
+</script>
+
+<div class="space-y-5">
+  <header class="flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Settings</h1>
+      <p class="text-xs text-[var(--text-muted)]">Preferences, sync, data export, and account.</p>
+    </div>
+    <ThemeToggle />
+  </header>
+
+  <!-- Units & Profile -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm font-semibold">Units</p>
+        <p class="text-xs text-[var(--text-muted)]">Always stored metric in database.</p>
+      </div>
+      <div class="inline-flex rounded-xl bg-[var(--bg-elevated)] p-0.5 border border-[var(--border)]">
+        {#each (['kg', 'lb'] as const) as u (u)}
+          <button
+            type="button"
+            onclick={() => setUnits(u)}
+            class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer {appState.units === u
+              ? 'bg-[var(--accent)] text-zinc-950'
+              : 'text-[var(--text-muted)]'}"
+          >
+            {u}
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between">
+      <div>
+        <p class="text-sm font-semibold">Plan</p>
+        <p class="text-xs text-[var(--text-muted)] capitalize">{getPlanId()} (all features unlocked)</p>
+      </div>
+      <a
+        href={resolve('/onboarding')}
+        class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)]"
+      >
+        Edit goals
+      </a>
+    </div>
+  </section>
+
+  <!-- Sync -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm font-semibold flex items-center gap-2">
+          <Icon name="cloud" size={16} class="text-[var(--accent)]" />
+          Sync status
+        </p>
+        <p class="text-xs text-[var(--text-muted)]">
+          {#if !appState.isCloudUser}
+            Local-only IndexedDB mode (configure Supabase env vars for cloud sync).
+          {:else if !appState.isOnline}
+            Offline · {appState.pendingOutbox} changes queued.
+          {:else if appState.lastSyncError}
+            Sync error: {appState.lastSyncError}
+          {:else}
+            Up to date · {appState.pendingOutbox} queued.
+          {/if}
+        </p>
+      </div>
+      {#if appState.isCloudUser}
+        <button
+          type="button"
+          onclick={() => appState.syncNow()}
+          disabled={appState.syncing}
+          class="rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] px-3.5 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+        >
+          {appState.syncing ? 'Syncing...' : 'Sync now'}
+        </button>
+      {/if}
+    </div>
+  </section>
+
+  <!-- Data Export -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm font-semibold">Full data export</p>
+        <p class="text-xs text-[var(--text-muted)]">Download a complete JSON backup of your data.</p>
+      </div>
+      <button
+        type="button"
+        onclick={exportAllJson}
+        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
+        <Icon name="download" size={14} />
+        Export
+      </button>
+    </div>
+  </section>
+
+  <!-- Account -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="min-w-0 pr-3">
+        <p class="text-sm font-semibold flex items-center gap-2">
+          <Icon name="user" size={15} class="text-[var(--text-muted)]" />
+          Account
+        </p>
+        <p class="text-xs text-[var(--text-muted)] truncate">
+          {authState.user?.email ?? 'Local profile (no email linked)'}
+        </p>
+      </div>
+      <button
+        type="button"
+        onclick={handleSignOut}
+        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+      >
+        <Icon name="log-out" size={14} />
+        Sign out
+      </button>
+    </div>
+
+    <div class="pt-3 border-t border-[var(--border)]">
+      {#if !confirmDelete}
+        <button
+          type="button"
+          onclick={() => (confirmDelete = true)}
+          class="text-xs font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+        >
+          Delete account and all local data
+        </button>
+      {:else}
+        <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 space-y-2.5">
+          <p class="text-xs text-[var(--text)]">
+            This permanently deletes your account and wipes all cached data on this device. Export a backup first if you want to keep your history.
+          </p>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              onclick={handleDeleteAccount}
+              disabled={deleteBusy}
+              class="flex-1 min-h-[40px] rounded-xl bg-[var(--danger)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {deleteBusy ? 'Deleting...' : 'Confirm delete'}
+            </button>
+            <button
+              type="button"
+              onclick={() => (confirmDelete = false)}
+              class="flex-1 min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      {/if}
+    </div>
+  </section>
+
+  <!-- Medical disclaimer -->
+  <p class="px-2 text-[11px] leading-relaxed text-[var(--text-subtle)] text-center">
+    TrackFuel is a personal nutrition and training tracking tool, not medical advice. Consult a qualified healthcare professional before making significant dietary or exercise changes.
+  </p>
+</div>

@@ -1,0 +1,525 @@
+<script lang="ts">
+import * as v from 'valibot';
+import type { MealSlot } from '#lib/db/types';
+import { type EthiopianPreset, getPresetMacros } from '#lib/foodPresets/index';
+import type { OilLevel } from '#lib/photoPrompt/types';
+import { appState } from '#lib/state/app.svelte';
+import { CustomFoodSchema } from '#lib/validation/schemas';
+import Icon from '../../components/Icon.svelte';
+
+let tab = $state<'ethiopian' | 'foods' | 'meals'>('ethiopian');
+let search = $state('');
+let oilLevel = $state<OilLevel>('typical');
+let mealSlot = $state<MealSlot>('lunch');
+
+let editingPreset = $state<EthiopianPreset | null>(null);
+let editServing = $state('');
+let editLowKcal = $state(0);
+let editLowP = $state(0);
+let editLowC = $state(0);
+let editLowF = $state(0);
+let editTypKcal = $state(0);
+let editTypP = $state(0);
+let editTypC = $state(0);
+let editTypF = $state(0);
+let editHighKcal = $state(0);
+let editHighP = $state(0);
+let editHighC = $state(0);
+let editHighF = $state(0);
+
+let showForm = $state(false);
+let name = $state('');
+let servingDesc = $state('1 serving');
+let kcal = $state('');
+let protein = $state('');
+let carbs = $state('');
+let fat = $state('');
+let isFavorite = $state(false);
+let error = $state<string | null>(null);
+
+let mealName = $state('');
+let selectedFoodIds = $state<string[]>([]);
+
+const filteredPresets = $derived(
+  appState.ethiopianPresets.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return p.name.toLowerCase().includes(q) || p.servingDesc.toLowerCase().includes(q);
+  }),
+);
+
+function startEditPreset(p: EthiopianPreset) {
+  editingPreset = p;
+  editServing = p.servingDesc;
+  editLowKcal = p.low.kcal;
+  editLowP = p.low.protein_g;
+  editLowC = p.low.carbs_g;
+  editLowF = p.low.fat_g;
+  editTypKcal = p.typical.kcal;
+  editTypP = p.typical.protein_g;
+  editTypC = p.typical.carbs_g;
+  editTypF = p.typical.fat_g;
+  editHighKcal = p.high.kcal;
+  editHighP = p.high.protein_g;
+  editHighC = p.high.carbs_g;
+  editHighF = p.high.fat_g;
+}
+
+async function savePresetEdit(e: SubmitEvent) {
+  e.preventDefault();
+  if (!editingPreset) return;
+  await appState.saveEthiopianPresetOverride(editingPreset.id, {
+    servingDesc: editServing.trim() || editingPreset.servingDesc,
+    low: {
+      kcal: Number(editLowKcal),
+      protein_g: Number(editLowP),
+      carbs_g: Number(editLowC),
+      fat_g: Number(editLowF),
+    },
+    typical: {
+      kcal: Number(editTypKcal),
+      protein_g: Number(editTypP),
+      carbs_g: Number(editTypC),
+      fat_g: Number(editTypF),
+    },
+    high: {
+      kcal: Number(editHighKcal),
+      protein_g: Number(editHighP),
+      carbs_g: Number(editHighC),
+      fat_g: Number(editHighF),
+    },
+  });
+  appState.toast(`Updated "${editingPreset.name}"`, 'success');
+  editingPreset = null;
+}
+
+async function logPreset(preset: EthiopianPreset) {
+  const m = getPresetMacros(preset, oilLevel);
+  await appState.addFoodLog({
+    meal_slot: mealSlot,
+    name: `${preset.name} (${oilLevel} oil)`,
+    kcal: m.kcal,
+    protein_g: m.protein_g,
+    carbs_g: m.carbs_g,
+    fat_g: m.fat_g,
+    servings: 1,
+  });
+  appState.toast(`Logged "${preset.name}" (${m.kcal} kcal)`, 'success');
+}
+
+async function savePresetAsQuickLog(preset: EthiopianPreset) {
+  const m = getPresetMacros(preset, oilLevel);
+  await appState.saveCustomFood({
+    name: `${preset.name} (${oilLevel} oil)`,
+    serving_desc: preset.servingDesc,
+    kcal: m.kcal,
+    protein_g: m.protein_g,
+    carbs_g: m.carbs_g,
+    fat_g: m.fat_g,
+    is_favorite: true,
+  });
+  appState.toast(`Pinned "${preset.name}" to quick log`, 'success');
+}
+
+async function saveFood(e: SubmitEvent) {
+  e.preventDefault();
+  error = null;
+  const parsed = v.safeParse(CustomFoodSchema, {
+    name: name.trim(),
+    serving_desc: servingDesc.trim() || '1 serving',
+    kcal: Number(kcal || 0),
+    protein_g: Number(protein || 0),
+    carbs_g: Number(carbs || 0),
+    fat_g: Number(fat || 0),
+    is_favorite: isFavorite,
+  });
+  if (!parsed.success) {
+    error = parsed.issues[0]?.message ?? 'Invalid food entry.';
+    return;
+  }
+  await appState.saveCustomFood(parsed.output);
+  name = '';
+  servingDesc = '1 serving';
+  kcal = '';
+  protein = '';
+  carbs = '';
+  fat = '';
+  isFavorite = false;
+  showForm = false;
+  appState.toast('Custom food saved', 'success');
+}
+
+async function createMeal() {
+  if (!mealName.trim() || selectedFoodIds.length === 0) return;
+  const items = selectedFoodIds
+    .map((id) => appState.activeCustomFoods.find((f) => f.id === id))
+    .filter((f): f is NonNullable<typeof f> => Boolean(f))
+    .map((f) => ({
+      name: f.name,
+      kcal: f.kcal,
+      protein_g: f.protein_g,
+      carbs_g: f.carbs_g,
+      fat_g: f.fat_g,
+      servings: 1,
+    }));
+  await appState.saveMeal({ name: mealName.trim(), items, is_favorite: true });
+  mealName = '';
+  selectedFoodIds = [];
+  appState.toast('Saved meal created', 'success');
+}
+
+function togglePick(id: string) {
+  selectedFoodIds = selectedFoodIds.includes(id)
+    ? selectedFoodIds.filter((x) => x !== id)
+    : [...selectedFoodIds, id];
+}
+</script>
+
+<div class="space-y-5">
+  <header class="flex items-center justify-between">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Foods</h1>
+      <p class="text-xs text-[var(--text-muted)]">Ethiopian presets, custom foods, and saved meals.</p>
+    </div>
+    {#if tab === 'foods'}
+      <button
+        type="button"
+        onclick={() => (showForm = !showForm)}
+        class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-zinc-950 active:scale-95 transition cursor-pointer"
+      >
+        <Icon name={showForm ? 'x' : 'plus'} size={15} />
+        {showForm ? 'Close' : 'New food'}
+      </button>
+    {/if}
+  </header>
+
+  <div class="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+    <button
+      type="button"
+      onclick={() => (tab = 'ethiopian')}
+      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'ethiopian'
+        ? 'bg-[var(--accent)] text-zinc-950'
+        : 'text-[var(--text-muted)]'}"
+    >
+      Ethiopian ({appState.ethiopianPresets.length})
+    </button>
+    <button
+      type="button"
+      onclick={() => (tab = 'foods')}
+      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'foods'
+        ? 'bg-[var(--accent)] text-zinc-950'
+        : 'text-[var(--text-muted)]'}"
+    >
+      Custom ({appState.activeCustomFoods.length})
+    </button>
+    <button
+      type="button"
+      onclick={() => (tab = 'meals')}
+      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'meals'
+        ? 'bg-[var(--accent)] text-zinc-950'
+        : 'text-[var(--text-muted)]'}"
+    >
+      Meals ({appState.activeSavedMeals.length})
+    </button>
+  </div>
+
+  {#if tab === 'ethiopian'}
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-3">
+      <input
+        bind:value={search}
+        placeholder="Search injera, shiro, tibs, beyaynetu..."
+        class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+      />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex rounded-xl bg-[var(--bg-elevated)] p-0.5 border border-[var(--border)]">
+          {#each (['low', 'typical', 'high'] as const) as lvl (lvl)}
+            <button
+              type="button"
+              onclick={() => (oilLevel = lvl)}
+              class="px-3 py-1.5 text-xs font-semibold rounded-lg capitalize transition cursor-pointer {oilLevel === lvl
+                ? 'bg-[var(--accent)] text-zinc-950'
+                : 'text-[var(--text-muted)]'}"
+            >
+              {lvl} oil
+            </button>
+          {/each}
+        </div>
+        <select
+          bind:value={mealSlot}
+          aria-label="Target meal slot"
+          class="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium outline-none"
+        >
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snack</option>
+        </select>
+      </div>
+    </div>
+
+    {#if editingPreset}
+      <form onsubmit={savePresetEdit} class="rounded-3xl border border-[var(--accent)]/40 bg-[var(--bg-card)] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold">Edit "{editingPreset.name}"</h2>
+          <button type="button" onclick={() => (editingPreset = null)} class="text-xs text-[var(--text-muted)] cursor-pointer">Cancel</button>
+        </div>
+        <input bind:value={editServing} placeholder="Serving description" class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
+
+        <div class="space-y-2 text-[11px]">
+          <p class="font-semibold text-[var(--text-muted)]">Low oil (kcal / P / C / F)</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <input type="number" bind:value={editLowKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editLowP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editLowC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editLowF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+          </div>
+          <p class="font-semibold text-[var(--text-muted)]">Typical oil (kcal / P / C / F)</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <input type="number" bind:value={editTypKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editTypP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editTypC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editTypF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+          </div>
+          <p class="font-semibold text-[var(--text-muted)]">High oil (kcal / P / C / F)</p>
+          <div class="grid grid-cols-4 gap-1.5">
+            <input type="number" bind:value={editHighKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editHighP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editHighC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="number" step="0.1" bind:value={editHighF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer">Save preset</button>
+          {#if editingPreset.isEdited}
+            <button
+              type="button"
+              onclick={async () => {
+                if (!editingPreset) return;
+                await appState.resetEthiopianPreset(editingPreset.id);
+                appState.toast('Reset to default values', 'info');
+                editingPreset = null;
+              }}
+              class="px-3 min-h-[42px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer"
+            >
+              Reset
+            </button>
+          {/if}
+        </div>
+      </form>
+    {/if}
+
+    <div class="space-y-2.5">
+      {#each filteredPresets as preset (preset.id)}
+        {@const m = getPresetMacros(preset, oilLevel)}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <p class="text-sm font-semibold">{preset.name}</p>
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {preset.source === 'usda'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : preset.source === 'openfoodfacts'
+                    ? 'bg-[var(--info)]/15 text-[var(--info)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-subtle)] border border-[var(--border)]'}">
+                  {preset.source === 'usda' ? 'USDA' : preset.source === 'openfoodfacts' ? 'Open Food Facts' : 'Estimate'}
+                </span>
+                {#if preset.isEdited}
+                  <span class="text-[10px] font-medium text-[var(--accent)]">Edited</span>
+                {/if}
+              </div>
+              <p class="text-xs text-[var(--text-muted)]">{preset.servingDesc}</p>
+            </div>
+            <span class="text-base font-bold tabular-nums text-[var(--accent)] shrink-0">{m.kcal} kcal</span>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
+            <span>P {m.protein_g}g · C {m.carbs_g}g · F {m.fat_g}g</span>
+            <span class="text-[var(--text-subtle)]">Range: {preset.low.kcal}–{preset.high.kcal} kcal</span>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onclick={() => logPreset(preset)}
+              class="flex-1 min-h-[38px] rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold hover:bg-[var(--accent)]/20 cursor-pointer"
+            >
+              Log ({oilLevel})
+            </button>
+            <button
+              type="button"
+              onclick={() => savePresetAsQuickLog(preset)}
+              class="min-h-[38px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+              title="Save to quick log"
+            >
+              + Quick
+            </button>
+            <button
+              type="button"
+              onclick={() => startEditPreset(preset)}
+              class="h-[38px] w-[38px] inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+              aria-label="Edit {preset.name}"
+            >
+              <Icon name="edit" size={14} />
+            </button>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else if tab === 'foods'}
+    {#if showForm}
+      <form onsubmit={saveFood} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+        <input
+          bind:value={name}
+          placeholder="Food name"
+          class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+        />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input
+            bind:value={servingDesc}
+            placeholder="Serving (e.g. 100g)"
+            class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+          />
+          <input
+            type="number"
+            inputmode="decimal"
+            step="any"
+            bind:value={kcal}
+            placeholder="Calories (kcal)"
+            class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input type="number" inputmode="decimal" step="any" bind:value={protein} placeholder="Protein (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--protein)]" />
+          <input type="number" inputmode="decimal" step="any" bind:value={carbs} placeholder="Carbs (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--carbs)]" />
+          <input type="number" inputmode="decimal" step="any" bind:value={fat} placeholder="Fat (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--fat)]" />
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
+          <input type="checkbox" bind:checked={isFavorite} class="accent-[var(--accent)] h-4 w-4" />
+          Pin to one-tap quick log
+        </label>
+        {#if error}
+          <p class="text-xs text-[var(--danger)]">{error}</p>
+        {/if}
+        <button type="submit" class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm cursor-pointer">
+          Save custom food
+        </button>
+      </form>
+    {/if}
+
+    <div class="space-y-2">
+      {#each appState.activeCustomFoods as food (food.id)}
+        <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold truncate">{food.name}</p>
+            <p class="text-xs text-[var(--text-muted)] tabular-nums">
+              {Math.round(food.kcal)} kcal · {food.serving_desc} · P {food.protein_g} C {food.carbs_g} F {food.fat_g}
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick={() => appState.toggleCustomFoodFavorite(food.id)}
+            class="h-9 w-9 inline-flex items-center justify-center rounded-lg hover:bg-[var(--bg-hover)] cursor-pointer {food.is_favorite ? 'text-[var(--warn)]' : 'text-[var(--text-subtle)]'}"
+            aria-label="Toggle favorite"
+          >
+            <Icon name="star" size={16} filled={food.is_favorite} />
+          </button>
+          <button
+            type="button"
+            onclick={async () => {
+              await appState.addFoodLog({
+                meal_slot: mealSlot,
+                name: food.name,
+                kcal: food.kcal,
+                protein_g: food.protein_g,
+                carbs_g: food.carbs_g,
+                fat_g: food.fat_g,
+                servings: 1,
+                source_food_id: food.id,
+              });
+              appState.toast(`Logged "${food.name}"`, 'success');
+            }}
+            class="h-9 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
+          >
+            Log
+          </button>
+          <button
+            type="button"
+            onclick={() => appState.deleteCustomFood(food.id)}
+            class="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
+            aria-label="Delete food"
+          >
+            <Icon name="trash" size={15} />
+          </button>
+        </div>
+      {:else}
+        <div class="rounded-3xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">
+          No custom foods yet. Tap "New food" above or save entries from Photo Log / Ethiopian presets.
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+      <h2 class="text-sm font-semibold">Build a saved meal</h2>
+      <input
+        bind:value={mealName}
+        placeholder="Meal name (e.g. Post-workout bowl)"
+        class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+      />
+      {#if appState.activeCustomFoods.length === 0}
+        <p class="text-xs text-[var(--text-muted)]">Create a couple of custom foods first to combine them into a saved meal.</p>
+      {:else}
+        <div class="flex flex-wrap gap-1.5">
+          {#each appState.activeCustomFoods as f (f.id)}
+            <button
+              type="button"
+              onclick={() => togglePick(f.id)}
+              class="rounded-xl border px-3 py-1.5 text-xs font-medium transition cursor-pointer {selectedFoodIds.includes(f.id)
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+            >
+              {f.name}
+            </button>
+          {/each}
+        </div>
+        <button
+          type="button"
+          onclick={createMeal}
+          disabled={!mealName.trim() || selectedFoodIds.length === 0}
+          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm disabled:opacity-40 cursor-pointer"
+        >
+          Save meal ({selectedFoodIds.length} items)
+        </button>
+      {/if}
+    </div>
+
+    <div class="space-y-2">
+      {#each appState.activeSavedMeals as meal (meal.id)}
+        {@const kcalTotal = Math.round(meal.items.reduce((s, i) => s + i.kcal * i.servings, 0))}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-semibold truncate">{meal.name}</p>
+            <p class="text-xs text-[var(--text-muted)] tabular-nums">{meal.items.length} items · {kcalTotal} kcal</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              onclick={() => appState.logSavedMeal(meal, mealSlot)}
+              class="h-9 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
+            >
+              Log all
+            </button>
+            <button
+              type="button"
+              onclick={() => appState.deleteSavedMeal(meal.id)}
+              class="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
+              aria-label="Delete saved meal"
+            >
+              <Icon name="trash" size={15} />
+            </button>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>

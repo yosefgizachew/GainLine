@@ -1,0 +1,169 @@
+export type MuscleSlug =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'abs'
+  | 'adductors'
+  | 'abductors'
+  | 'neck';
+
+export type EquipmentSlug =
+  | 'barbell'
+  | 'ez-bar'
+  | 'trap-bar'
+  | 'dumbbell'
+  | 'kettlebell'
+  | 'cable'
+  | 'selectorized-machine'
+  | 'plate-loaded-machine'
+  | 'smith-machine'
+  | 'resistance-band'
+  | 'bodyweight'
+  | 'trx'
+  | 'medicine-ball'
+  | 'bench'
+  | 'pull-up-bar'
+  | 'dip-station'
+  | 'other';
+
+export type Mechanic = 'compound' | 'isolation';
+export type ForceType = 'push' | 'pull' | 'legs' | 'core';
+export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
+export type ExerciseSource = 'free-exercise-db' | 'provider' | 'curated' | 'custom';
+export type SetType = 'warm-up' | 'working' | 'drop' | 'failure';
+
+export interface MuscleGroupMeta {
+  slug: MuscleSlug;
+  name: string;
+  regions: string[];
+  sortOrder: number;
+}
+
+export const MUSCLE_GROUPS: MuscleGroupMeta[] = [
+  { slug: 'chest', name: 'Chest', regions: ['upper_chest', 'mid_chest', 'lower_chest'], sortOrder: 1 },
+  { slug: 'back', name: 'Back', regions: ['lats', 'upper_back', 'traps', 'lower_back'], sortOrder: 2 },
+  { slug: 'shoulders', name: 'Shoulders', regions: ['front_delt', 'side_delt', 'rear_delt'], sortOrder: 3 },
+  { slug: 'biceps', name: 'Biceps', regions: ['long_head', 'short_head', 'brachialis'], sortOrder: 4 },
+  { slug: 'triceps', name: 'Triceps', regions: ['long_head_triceps', 'lateral_head', 'medial_head'], sortOrder: 5 },
+  { slug: 'forearms', name: 'Forearms', regions: ['flexors', 'extensors', 'brachioradialis'], sortOrder: 6 },
+  { slug: 'quads', name: 'Quads', regions: ['overall_quads', 'vastus_medialis', 'rectus_femoris'], sortOrder: 7 },
+  { slug: 'hamstrings', name: 'Hamstrings', regions: ['hip_hinge', 'knee_flexion'], sortOrder: 8 },
+  { slug: 'glutes', name: 'Glutes', regions: ['glute_max', 'glute_med'], sortOrder: 9 },
+  { slug: 'calves', name: 'Calves', regions: ['gastrocnemius', 'soleus'], sortOrder: 10 },
+  { slug: 'abs', name: 'Abs / Core', regions: ['abs', 'obliques'], sortOrder: 11 },
+  { slug: 'adductors', name: 'Adductors', regions: ['inner_thigh'], sortOrder: 12 },
+  { slug: 'abductors', name: 'Abductors', regions: ['outer_hip'], sortOrder: 13 },
+  { slug: 'neck', name: 'Neck', regions: ['flexion', 'extension'], sortOrder: 14 },
+];
+
+export const EQUIPMENT_LABELS: Record<EquipmentSlug, string> = {
+  barbell: 'Barbell',
+  'ez-bar': 'EZ-Bar',
+  'trap-bar': 'Trap Bar',
+  dumbbell: 'Dumbbell',
+  kettlebell: 'Kettlebell',
+  cable: 'Cable',
+  'selectorized-machine': 'Machine (Pin)',
+  'plate-loaded-machine': 'Machine (Plate)',
+  'smith-machine': 'Smith Machine',
+  'resistance-band': 'Band',
+  bodyweight: 'Bodyweight',
+  trx: 'TRX',
+  'medicine-ball': 'Med Ball',
+  bench: 'Bench',
+  'pull-up-bar': 'Pull-up Bar',
+  'dip-station': 'Dip Station',
+  other: 'Other',
+};
+
+export interface ExerciseMediaItem {
+  provider: string;
+  type: 'mp4' | 'webm' | 'gif' | 'image';
+  url: string;
+  posterUrl?: string;
+  endFrameUrl?: string;
+  licenseTermsUrl: string;
+  commercialOk: boolean;
+  attributionText: string;
+}
+
+export interface ExerciseRecord {
+  id: string;
+  slug: string;
+  name: string;
+  primary_muscle: MuscleSlug;
+  secondary_muscles: MuscleSlug[];
+  region_emphasis: string;
+  equipment: EquipmentSlug[];
+  mechanic: Mechanic;
+  force: ForceType;
+  level: DifficultyLevel;
+  instructions: string[];
+  cues: string[];
+  common_mistakes: string[];
+  aliases: string[];
+  popularity_rank: number;
+  is_featured: boolean;
+  source: ExerciseSource;
+  user_id: string | null;
+  media: ExerciseMediaItem[];
+}
+
+export interface WorkoutRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  started_at: string;
+  completed_at: string | null;
+  notes: string;
+  routine_id: string | null;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface WorkoutExerciseRecord {
+  id: string;
+  user_id: string;
+  workout_id: string;
+  exercise_id: string;
+  sort_order: number;
+  superset_id: string | null;
+  notes: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface WorkoutSetRecord {
+  id: string;
+  user_id: string;
+  workout_id: string;
+  workout_exercise_id: string;
+  exercise_id: string;
+  set_number: number;
+  weight_kg: number;
+  reps: number;
+  rir: number | null;
+  rpe: number | null;
+  set_type: SetType;
+  notes: string;
+  superset_id: string | null;
+  completed_at: string | null;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface WorkoutRoutineRecord {
+  id: string;
+  user_id: string;
+  name: string;
+  items: Array<{ exercise_id: string; target_sets: number; target_rep_range?: [number, number] }>;
+  updated_at: string;
+  deleted_at: string | null;
+}

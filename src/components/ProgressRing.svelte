@@ -1,0 +1,54 @@
+<script lang="ts">
+interface Props {
+  consumed: number;
+  target: number;
+  size?: number;
+}
+
+let { consumed, target, size = 168 }: Props = $props();
+
+const strokeWidth = 14;
+const radius = $derived((size - strokeWidth) / 2);
+const circumference = $derived(2 * Math.PI * radius);
+const ratio = $derived(target > 0 ? Math.min(consumed / target, 1.15) : 0);
+const progress = $derived(Math.min(ratio, 1));
+const dashOffset = $derived(circumference * (1 - progress));
+const remaining = $derived(Math.round(target - consumed));
+const isOver = $derived(remaining < 0);
+</script>
+
+<div class="relative inline-flex items-center justify-center" style:width="{size}px" style:height="{size}px">
+  <svg width={size} height={size} viewBox="0 0 {size} {size}" class="-rotate-90">
+    <circle
+      cx={size / 2}
+      cy={size / 2}
+      r={radius}
+      fill="none"
+      stroke="var(--border)"
+      stroke-width={strokeWidth}
+    />
+    <circle
+      cx={size / 2}
+      cy={size / 2}
+      r={radius}
+      fill="none"
+      stroke={isOver ? 'var(--danger)' : 'var(--accent)'}
+      stroke-width={strokeWidth}
+      stroke-linecap="round"
+      stroke-dasharray={circumference}
+      stroke-dashoffset={dashOffset}
+      class="transition-[stroke-dashoffset,stroke] duration-500 ease-out"
+    />
+  </svg>
+  <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+    <span class="text-3xl font-bold tabular-nums tracking-tight leading-none">
+      {Math.abs(remaining).toLocaleString()}
+    </span>
+    <span class="mt-1.5 text-xs font-medium uppercase tracking-wider {isOver ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}">
+      {isOver ? 'kcal over' : 'kcal left'}
+    </span>
+    <span class="mt-1 text-[11px] text-[var(--text-subtle)] tabular-nums">
+      {Math.round(consumed).toLocaleString()} / {Math.round(target).toLocaleString()}
+    </span>
+  </div>
+</div>

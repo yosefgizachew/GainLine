@@ -1,0 +1,1 @@
+import{j as e}from"./CKvXq-t0.js";function t(t,n,...r){return typeof t==`object`&&t&&typeof t!=`function`?{...t,class:e(n,...r,t.class)}:{class:e(n,...r)}}export{t};

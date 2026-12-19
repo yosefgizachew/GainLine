@@ -1,0 +1,44 @@
+export type Feature =
+  | 'adaptive_calories'
+  | 'photo_prompt_logger'
+  | 'lifting_logger'
+  | 'cardio_logger'
+  | 'csv_import_export'
+  | 'adaptive_training_engine'
+  | 'specialization_blocks'
+  | 'cloud_sync';
+
+export interface PlanEntitlements {
+  planId: string;
+  features: Partial<Record<Feature, boolean>>;
+}
+
+let activeEntitlements: PlanEntitlements = {
+  planId: 'free',
+  features: {
+    adaptive_calories: true,
+    photo_prompt_logger: true,
+    lifting_logger: true,
+    cardio_logger: true,
+    csv_import_export: true,
+    adaptive_training_engine: true,
+    specialization_blocks: true,
+    cloud_sync: true,
+  },
+};
+
+export function setEntitlements(next: PlanEntitlements): void {
+  activeEntitlements = next;
+}
+
+export function getPlanId(): string {
+  return activeEntitlements.planId;
+}
+
+/**
+ * Checks whether the active plan grants access to a feature.
+ * All features are unlocked for now; later phases wire this to Supabase `entitlements`.
+ */
+export function can(_feature: Feature): boolean {
+  return activeEntitlements.features[_feature] ?? true;
+}
