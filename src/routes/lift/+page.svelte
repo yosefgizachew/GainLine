@@ -60,6 +60,12 @@
     </div>
     <div class="flex items-center gap-1.5">
       <a
+        href={resolve('/training')}
+        class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)]"
+      >
+        Engine
+      </a>
+      <a
         href={resolve('/cardio')}
         class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
       >

@@ -1,0 +1,105 @@
+import type { EquipmentSlug, ExerciseRecord, MuscleSlug } from '#lib/exercises/types';
+
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export interface VolumeLandmarks {
+  mv: number;
+  mev: number;
+  mav: number;
+  mrv: number;
+}
+
+export type VolumeLandmarkMap = Record<MuscleSlug, VolumeLandmarks>;
+
+export interface MuscleFeedbackInput {
+  muscle: MuscleSlug;
+  /** 1 (none) to 5 (severe) */
+  soreness: number;
+  /** 1 (none) to 5 (great) */
+  pump: number;
+  /** 1 (none) to 5 (sharp/limiting) */
+  jointPain: number;
+  /** Avg rep change vs previous session */
+  repDelta: number;
+  /** Avg load change vs previous session (kg) */
+  loadDeltaKg: number;
+  /** Count of exercises where target reps were missed */
+  missedExercises: number;
+  /** Actual RIR minus target RIR (negative = harder than planned) */
+  rirDrift: number;
+}
+
+export type AutoregulationAction = 'add_set' | 'hold' | 'reduce_set' | 'early_deload';
+
+export interface AutoregulationDecision {
+  muscle: MuscleSlug;
+  action: AutoregulationAction;
+  setDelta: number;
+  reason: string;
+}
+
+export interface LoadProgressionInput {
+  lastWeightKg: number;
+  lastReps: number;
+  repRange: [number, number];
+  targetRir: number;
+  actualRir: number;
+  incrementKg?: number;
+}
+
+export interface LoadSuggestion {
+  nextWeightKg: number;
+  nextTargetReps: number;
+  rationale: string;
+}
+
+export interface SpecializationInput {
+  targetMuscle: MuscleSlug;
+  regionEmphasis?: string;
+  blockWeeks: number; // 4-8
+  targetDaysPerWeek: number; // 3-6
+  exercisesPerSession: number;
+  sessionsPerDay: 1 | 2;
+  availableEquipment: EquipmentSlug[];
+  currentWeeklyVolume: Partial<Record<MuscleSlug, number>>;
+  otherMuscleFrequency: number; // default 2
+  daysAvailable: number; // 3-7
+  weakPointNotes?: string;
+  landmarks: VolumeLandmarkMap;
+  catalog: ExerciseRecord[];
+  recentFeedback?: MuscleFeedbackInput[];
+}
+
+export interface PlannedExerciseSlot {
+  exerciseId: string;
+  exerciseName: string;
+  muscle: MuscleSlug;
+  sets: number;
+  repRange: [number, number];
+  targetRir: number;
+  isTargetMuscle: boolean;
+}
+
+export interface PlannedSession {
+  dayIndex: number; // 1..daysAvailable
+  sessionIndex: number; // 1 or 2
+  label: string;
+  exercises: PlannedExerciseSlot[];
+}
+
+export interface PlannedWeek {
+  weekNumber: number;
+  isDeload: boolean;
+  targetRir: number;
+  weeklySetsByMuscle: Partial<Record<MuscleSlug, number>>;
+  sessions: PlannedSession[];
+}
+
+export interface SpecializationPlan {
+  id: string;
+  targetMuscle: MuscleSlug;
+  blockWeeks: number;
+  warnings: string[];
+  alternatives: string[];
+  weeks: PlannedWeek[];
+}
