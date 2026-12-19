@@ -1,6 +1,14 @@
 import type { MuscleSlug } from '#lib/exercises/types';
 import type { ExperienceLevel, VolumeLandmarkMap } from './types';
 
+/**
+ * Starting-point weekly hard-set volume landmarks (MV / MEV / MAV / MRV).
+ * Informed by publicly described hypertrophy dose-response principles
+ * (e.g., Schoenfeld et al. weekly set dose-response meta-analyses and
+ * public MV/MEV/MAV/MRV training-volume frameworks).
+ * These are conservative mid-range starting points—not fixed prescriptions—and
+ * personalize over time from the user's recovery feedback.
+ */
 const BASE_INTERMEDIATE: VolumeLandmarkMap = {
   chest: { mv: 6, mev: 10, mav: 16, mrv: 22 },
   back: { mv: 8, mev: 10, mav: 18, mrv: 24 },

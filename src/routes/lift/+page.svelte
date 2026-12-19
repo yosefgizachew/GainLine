@@ -17,6 +17,7 @@
   import { displayToKg, formatShortDate, kgToDisplay } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
   import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
+  import SessionFeedbackSheet from '../../components/SessionFeedbackSheet.svelte';
   import NumberStepper from '../../components/ui/NumberStepper.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
   import RestTimerSheet from '../../components/ui/RestTimerSheet.svelte';
@@ -37,6 +38,8 @@
   let showSaveRoutine = $state(false);
   let guardOpen = $state(false);
   let guardMode = $state<'empty' | 'unfinished'>('empty');
+  let feedbackWorkoutId = $state<string | null>(null);
+  let feedbackMuscles = $state<MuscleSlug[]>([]);
 
   // Set sheets & rest settings
   let setTypeTarget = $state<WorkoutSetRecord | null>(null);
@@ -124,7 +127,17 @@
       guardOpen = true;
       return;
     }
-    void liftingState.finishWorkout(wId, false);
+    const muscles = [...new Set(
+      activeExercisesInWorkout
+        .map((we) => liftingState.exerciseById.get(we.exercise_id)?.primary_muscle)
+        .filter((m): m is MuscleSlug => Boolean(m)),
+    )];
+    void liftingState.finishWorkout(wId, false).then(() => {
+      if (muscles.length > 0) {
+        feedbackWorkoutId = wId;
+        feedbackMuscles = muscles;
+      }
+    });
   }
 
   async function handleConfirmDelete() {
@@ -261,6 +274,8 @@
       {#each activeExercisesInWorkout as we, weIdx (we.id)}
         {@const ex = liftingState.exerciseById.get(we.exercise_id)}
         {@const note = liftingState.exerciseNotes[we.exercise_id]}
+        {@const nextTarget = liftingState.getNextTargetForExercise(we.exercise_id)}
+        {@const prevExSets = liftingState.getPreviousSetsForExercise(we.exercise_id, liftingState.activeWorkout.id)}
         {@const weSets = liftingState.sets
           .filter((s) => s.workout_exercise_id === we.id && !s.deleted_at)
           .sort((a, b) => a.set_number - b.set_number)}
@@ -282,6 +297,18 @@
                 <a href={resolve('/exercises/[slug]', { slug: we.exercise_id })} class="text-sm font-bold text-[var(--accent)] hover:underline truncate block">
                   {ex?.name ?? we.exercise_id}
                 </a>
+                {#if nextTarget || prevExSets.length > 0}
+                  <p class="text-[10px] text-[var(--text-muted)] tabular-nums truncate">
+                    {#if prevExSets[0]}
+                      Prev: {kgToDisplay(prevExSets[0].weight_kg, appState.units).toFixed(1)} {appState.units} × {prevExSets[0].reps}
+                    {/if}
+                    {#if nextTarget}
+                      <span class="text-[var(--accent)] font-semibold">
+                        {prevExSets[0] ? ' · ' : ''}Target: {kgToDisplay(nextTarget.nextWeightKg, appState.units).toFixed(1)} {appState.units} × {nextTarget.nextTargetReps}
+                      </span>
+                    {/if}
+                  </p>
+                {/if}
                 {#if note}
                   <p class="text-[11px] text-[var(--text-muted)] truncate">Note: {note}</p>
                 {/if}
@@ -737,3 +764,15 @@
     </div>
   </div>
 {/if}
+
+<SessionFeedbackSheet
+  open={feedbackWorkoutId !== null}
+  muscles={feedbackMuscles}
+  onSubmit={async (items) => {
+    if (feedbackWorkoutId) {
+      await liftingState.addSessionFeedback(feedbackWorkoutId, items);
+    }
+    feedbackWorkoutId = null;
+  }}
+  onSkip={() => (feedbackWorkoutId = null)}
+/>

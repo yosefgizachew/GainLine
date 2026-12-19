@@ -31,11 +31,18 @@ export interface MuscleFeedbackInput {
 
 export type AutoregulationAction = 'add_set' | 'hold' | 'reduce_set' | 'early_deload';
 
+export interface AutoregulationOptions {
+  isSpecializationTarget?: boolean;
+  currentWeeklySets?: number;
+  mrv?: number;
+}
+
 export interface AutoregulationDecision {
   muscle: MuscleSlug;
   action: AutoregulationAction;
   setDelta: number;
   reason: string;
+  overMrvWarning?: string;
 }
 
 export interface LoadProgressionInput {
@@ -45,6 +52,20 @@ export interface LoadProgressionInput {
   targetRir: number;
   actualRir: number;
   incrementKg?: number;
+  equipment?: EquipmentSlug[];
+}
+
+export interface SessionFeedbackRecord {
+  id: string;
+  user_id: string;
+  workout_id: string;
+  date: string;
+  muscle: MuscleSlug;
+  pump: 'low' | 'ok' | 'great';
+  soreness: 'none' | 'mild' | 'still_sore' | 'too_sore';
+  joint_pain: 'none' | 'mild' | 'limiting';
+  difficulty: 'easy' | 'moderate' | 'hard' | 'max';
+  updated_at: string;
 }
 
 export interface LoadSuggestion {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_EXERCISES } from '#lib/exercises/index';
+import { BUILTIN_EXERCISES, type WorkoutSetRecord } from '#lib/exercises/index';
 import {
+  countHardSetsByMuscle,
   evaluateMuscleAutoregulation,
   generateSpecializationBlock,
   getDefaultLandmarks,
@@ -153,5 +154,72 @@ describe('Specialization block generator', () => {
 
     expect(plan.warnings.length).toBeGreaterThanOrEqual(2);
     expect(plan.alternatives.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Hard-set counting, rounding, and specialization over-MRV safety', () => {
+  it('excludes warm-ups and RIR > 4, counts primary = 1 and secondary = 0.5', () => {
+    const map = new Map(BUILTIN_EXERCISES.map((e) => [e.id, e]));
+    const baseSet: WorkoutSetRecord = {
+      id: 's1',
+      user_id: 'u1',
+      workout_id: 'w1',
+      workout_exercise_id: 'we1',
+      exercise_id: 'barbell-bench-press-medium-grip',
+      set_number: 1,
+      weight_kg: 100,
+      reps: 8,
+      rir: 2,
+      rpe: null,
+      set_type: 'working',
+      notes: '',
+      superset_id: null,
+      completed_at: '2026-12-18T10:00:00Z',
+      updated_at: '2026-12-18T10:00:00Z',
+      deleted_at: null,
+    };
+    const counts = countHardSetsByMuscle(
+      [
+        baseSet,
+        { ...baseSet, id: 's2', set_type: 'warm-up' }, // excluded
+        { ...baseSet, id: 's3', rir: 5 }, // too easy (RIR > 4), excluded
+        { ...baseSet, id: 's4', rir: null, rpe: 5 }, // RPE < 6, excluded
+        { ...baseSet, id: 's5', rir: null, rpe: 8 }, // included
+      ],
+      map,
+    );
+    expect(counts.chest).toBe(2);
+    expect(counts.triceps).toBe(1);
+    expect(counts.shoulders).toBe(1);
+  });
+
+  it('rounds load suggestions by equipment (2 kg dumbbell vs 2.5 kg barbell)', () => {
+    const db = suggestNextLoad({
+      lastWeightKg: 22,
+      lastReps: 12,
+      repRange: [8, 12],
+      targetRir: 2,
+      actualRir: 2,
+      equipment: ['dumbbell'],
+    });
+    expect(db.nextWeightKg).toBe(24);
+  });
+
+  it('applies stricter early-deload trigger and emits warning when specialization exceeds MRV', () => {
+    const res = evaluateMuscleAutoregulation(
+      {
+        muscle: 'chest',
+        soreness: 4,
+        pump: 2,
+        jointPain: 2,
+        repDelta: 0,
+        loadDeltaKg: 0,
+        missedExercises: 0,
+        rirDrift: 0,
+      },
+      { isSpecializationTarget: true, currentWeeklySets: 24, mrv: 22 },
+    );
+    expect(res.action).toBe('early_deload');
+    expect(res.overMrvWarning).toContain('above MRV');
   });
 });

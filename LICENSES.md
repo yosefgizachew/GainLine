@@ -14,3 +14,4 @@
 ## Original In-House Assets
 - **MuscleMap SVG (`src/components/MuscleMap.svelte`)**: Original front/back vector anatomy diagram authored for TrackFuel.
 - **Ethiopian / Eritrean Food Presets (`src/lib/foodPresets/ethiopian.ts`)**: Original curated dataset referencing USDA FDC / Open Food Facts where available and marked `estimate` for traditional prepared dishes.
+- **Adaptive Training Engine (`src/lib/training/`)**: Original algorithm built on publicly described hypertrophy dose-response principles (e.g., Schoenfeld et al. weekly set dose-response meta-analyses and public MV/MEV/MAV/MRV training-volume frameworks). Landmarks are starting points, not medical advice.

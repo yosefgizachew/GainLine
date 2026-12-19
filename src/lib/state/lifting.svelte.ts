@@ -14,6 +14,12 @@ import {
 import { computeWeeklyHardSetsByMuscle } from '#lib/lifting/pr';
 import { getPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
+import {
+  defaultRepRangeForMechanic,
+  type LoadSuggestion,
+  type SessionFeedbackRecord,
+  suggestNextLoad,
+} from '#lib/training/index';
 import { todayIso, uuid } from '#lib/units/convert';
 
 interface LiftingBlob {
@@ -27,6 +33,9 @@ interface LiftingBlob {
   recentExerciseIds: string[];
   exerciseNotes: Record<string, string>;
   exerciseRestSeconds: Record<string, number>;
+  exerciseIncrements: Record<string, number>;
+  exerciseRepRanges: Record<string, [number, number]>;
+  sessionFeedback: SessionFeedbackRecord[];
   defaultRestSeconds: number;
   autoStartRest: boolean;
 }
@@ -45,6 +54,9 @@ function emptyBlob(): LiftingBlob {
     recentExerciseIds: [],
     exerciseNotes: {},
     exerciseRestSeconds: {},
+    exerciseIncrements: {},
+    exerciseRepRanges: {},
+    sessionFeedback: [],
     defaultRestSeconds: 90,
     autoStartRest: true,
   };
@@ -62,6 +74,9 @@ class LiftingState {
   recentExerciseIds = $state<string[]>([]);
   exerciseNotes = $state<Record<string, string>>({});
   exerciseRestSeconds = $state<Record<string, number>>({});
+  exerciseIncrements = $state<Record<string, number>>({});
+  exerciseRepRanges = $state<Record<string, [number, number]>>({});
+  sessionFeedback = $state<SessionFeedbackRecord[]>([]);
   defaultRestSeconds = $state(90);
   autoStartRest = $state(true);
 
@@ -109,6 +124,9 @@ class LiftingState {
     this.recentExerciseIds = data.recentExerciseIds ?? [];
     this.exerciseNotes = data.exerciseNotes ?? {};
     this.exerciseRestSeconds = data.exerciseRestSeconds ?? {};
+    this.exerciseIncrements = data.exerciseIncrements ?? {};
+    this.exerciseRepRanges = data.exerciseRepRanges ?? {};
+    this.sessionFeedback = data.sessionFeedback ?? [];
     this.defaultRestSeconds = data.defaultRestSeconds ?? 90;
     this.autoStartRest = data.autoStartRest ?? true;
 
@@ -129,6 +147,9 @@ class LiftingState {
       recentExerciseIds: $state.snapshot(this.recentExerciseIds),
       exerciseNotes: $state.snapshot(this.exerciseNotes),
       exerciseRestSeconds: $state.snapshot(this.exerciseRestSeconds),
+      exerciseIncrements: $state.snapshot(this.exerciseIncrements),
+      exerciseRepRanges: $state.snapshot(this.exerciseRepRanges),
+      sessionFeedback: $state.snapshot(this.sessionFeedback),
       defaultRestSeconds: this.defaultRestSeconds,
       autoStartRest: this.autoStartRest,
     };
@@ -317,6 +338,7 @@ class LiftingState {
     this.workoutExercises = [...this.workoutExercises, we];
 
     const prevSets = this.getPreviousSetsForExercise(exerciseId, workoutId);
+    const target = this.getNextTargetForExercise(exerciseId);
     const newSets: WorkoutSetRecord[] = Array.from({ length: initialSets }, (_, i) => {
       const prev = prevSets[i] ?? prevSets[prevSets.length - 1];
       return {
@@ -326,8 +348,8 @@ class LiftingState {
         workout_exercise_id: we.id,
         exercise_id: exerciseId,
         set_number: i + 1,
-        weight_kg: prev?.weight_kg ?? 20,
-        reps: prev?.reps ?? 10,
+        weight_kg: target?.nextWeightKg ?? prev?.weight_kg ?? 20,
+        reps: target?.nextTargetReps ?? prev?.reps ?? 10,
         rir: prev?.rir ?? 2,
         rpe: prev?.rpe ?? null,
         set_type: 'working',
@@ -466,6 +488,51 @@ class LiftingState {
       idSet.has(s.workout_id) ? { ...s, deleted_at: null, updated_at: now } : s,
     );
     await this.persist();
+  }
+
+  getNextTargetForExercise(exerciseId: string): LoadSuggestion | null {
+    const ex = this.exerciseById.get(exerciseId);
+    if (!ex) return null;
+    const prevSets = this.sets
+      .filter((s) => s.exercise_id === exerciseId && !s.deleted_at && s.completed_at && s.set_type !== 'warm-up' && s.reps > 0)
+      .sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''));
+    const latest = prevSets[0];
+    if (!latest) return null;
+    const repRange = this.exerciseRepRanges[exerciseId] ?? defaultRepRangeForMechanic(ex.mechanic);
+    return suggestNextLoad({
+      lastWeightKg: latest.weight_kg,
+      lastReps: latest.reps,
+      repRange,
+      targetRir: 2,
+      actualRir: latest.rir ?? 2,
+      incrementKg: this.exerciseIncrements[exerciseId],
+      equipment: ex.equipment,
+    });
+  }
+
+  async addSessionFeedback(
+    workoutId: string,
+    items: Array<Pick<SessionFeedbackRecord, 'muscle' | 'pump' | 'soreness' | 'joint_pain' | 'difficulty'>>,
+  ): Promise<void> {
+    await this.ensureLoaded();
+    const uid = authState.user?.id ?? 'local-user';
+    const now = new Date().toISOString();
+    const today = todayIso();
+    const newRecords: SessionFeedbackRecord[] = items.map((it) => ({
+      id: uuid(),
+      user_id: uid,
+      workout_id: workoutId,
+      date: today,
+      muscle: it.muscle,
+      pump: it.pump,
+      soreness: it.soreness,
+      joint_pain: it.joint_pain,
+      difficulty: it.difficulty,
+      updated_at: now,
+    }));
+    this.sessionFeedback = [...newRecords, ...this.sessionFeedback];
+    await this.persist();
+    appState.toast('Feedback saved for weekly autoregulation', 'success');
   }
 
   async finishWorkout(workoutId: string, removeUnfinishedSets = false): Promise<void> {
