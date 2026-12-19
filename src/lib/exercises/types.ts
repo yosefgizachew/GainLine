@@ -175,11 +175,28 @@ export interface WorkoutSetRecord {
   deleted_at: string | null;
 }
 
+export interface WorkoutRoutineItem {
+  exercise_id: string;
+  target_sets: number;
+  target_rep_range?: [number, number];
+  target_reps?: number;
+  target_weight_kg?: number | null;
+  set_type?: SetType;
+  rest_seconds?: number;
+  superset_id?: string | null;
+  notes?: string;
+}
+
 export interface WorkoutRoutineRecord {
   id: string;
   user_id: string;
   name: string;
-  items: Array<{ exercise_id: string; target_sets: number; target_rep_range?: [number, number] }>;
+  notes?: string;
+  folder?: string;
+  is_archived?: boolean;
+  sort_order?: number;
+  source_block_id?: string | null;
+  items: WorkoutRoutineItem[];
   updated_at: string;
   deleted_at: string | null;
 }

@@ -1,13 +1,14 @@
 # TrackFuel — Phase Report (Phases 1–7, excluding Phase 8)
 
-## Build & Test Status (after `exercise-identity-restructure`)
-- **`pnpm test` (Vitest 5.1.2):** **52 / 52 passed** across **12 test files** (`2.01 s`)
+## Build & Test Status (after `fix-routines-history`)
+- **`pnpm test` (Vitest 5.1.2):** **54 / 54 passed** across **13 test files** (`1.92 s`)
   - `src/lib/adaptive/expenditure.test.ts` (11)
   - `src/lib/photoPrompt/photoPrompt.test.ts` (6)
   - `src/lib/foodPresets/presets.test.ts` (3)
   - `src/lib/foods/search.test.ts` (2)
   - `src/lib/exercises/naming.test.ts` (3 — equivalence keys, Styles A/B/C, bodyweight/implied equipment, My Name, search ranking)
   - `src/lib/lifting/lifting.test.ts` (8, including 2,000-set PR perf test < 25ms)
+  - `src/lib/lifting/history.test.ts` (2 — reverse-chronological sorting, month grouping, pagination, header stats, filtering)
   - `src/lib/cardio/cardio.test.ts` (1)
   - `src/lib/importers/food/food.test.ts` (1)
   - `src/lib/importers/workouts/workouts.test.ts` (6, including real 606-row Hevy fixture: 31 workouts, 239 blocks, 40 exercises -> **40 auto-matched / 0 needs review / 0 custom / 0 dropped rows**)
@@ -15,8 +16,19 @@
   - `src/lib/importers/weight/weight.test.ts` (1)
   - `src/lib/training/training.test.ts` (9, including hard-set counting, equipment rounding, over-MRV safety, and Chest 4w/5d/2-session acceptance test)
 - **`pnpm check` (`svelte-check` + TS 7.1.2):** **0 errors** (1 a11y warning in `PickerSheet.svelte`)
-- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 124 PWA precache entries / 3,222.10 KiB)
+- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (16 prerendered routes + SPA fallback `404.html` for `/exercises/[slug]`, `/workout/routines/[id]`, `/workout/history/[id]`, 134 PWA precache entries / 3,284.87 KiB)
 - **`pnpm media:audit`:** **PASS (personal mode)** — 889+ exercises audited (`0` verified `commercial_ok=true`, `875` with Free Exercise DB WebP frames, `40` using `MuscleMap` fallback; `--production` exits 1 until commercial media is verified).
+
+## Routines & History Fix (`fix-routines-history`) Summary
+- **Root Causes Diagnosed:**
+  - **Routines:** Sub-nav `Routines` link in `/lift` pointed back to `/lift` (dead link with no `/workout/routines` or `/workout/routines/[id]` routes), and `workout_routines` lacked `routine_exercises`/`routine_sets`/folder/archive columns.
+  - **History:** Sub-nav `History` link in `/lift` also pointed back to `/lift` (truncated `slice(0, 20)` with no `/workout/history` or `/workout/history/[id]` routes, no month grouping, pagination, filters, calendar, or 30-day trash restore).
+- **Implemented:**
+  - `WorkoutSubNav.svelte` (`Start` `/lift`, `Routines` `/workout/routines`, `Blocks` `/training`, `History` `/workout/history`, `Exercises` `/exercises`).
+  - `/workout/routines` + `/workout/routines/[id]` (folders, search, Blocks section, duplicate/rename/move/archive/delete+Undo/reorder, multi-add exercise picker, sets/reps/weight/set_type/rest/supersets/drag-reorder, unsaved-changes guard, autosave draft, Start routine).
+  - `/workout/history` + `/workout/history/[id]` (header stats, search by title/exercise, muscle filter, Calendar toggle with workout-day dots, month-grouped paginated list, 30-day Trash restore, bulk delete+Undo, detail view with edit/repeat/save-as-routine/share/delete).
+  - `supabase/migrations/0008_routines_history.sql` (`workout_routines` columns + `routine_exercises` + `routine_sets` with RLS).
+- **Unfinished:** Live Playwright browser E2E run and live Supabase remote DB migration push (`0001`–`0008` are ready in `supabase/migrations/`).
 
 ## Exercise Identity Restructure (`exercise-identity-restructure`) Summary
 - **Catalog Restructure (`scripts/restructure-exercises.mjs`, `NAMING_REVIEW.md`):** **889** exercises restructured, **25** curated overrides applied (User 40 + `Bench Press (Barbell)`), **26** new curated entries added (**915** total catalog entries), **26** long/ambiguous names flagged in `NAMING_REVIEW.md`.

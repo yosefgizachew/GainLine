@@ -18,6 +18,7 @@
   import Icon from '../../components/Icon.svelte';
   import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
   import SessionFeedbackSheet from '../../components/SessionFeedbackSheet.svelte';
+  import WorkoutSubNav from '../../components/WorkoutSubNav.svelte';
   import NumberStepper from '../../components/ui/NumberStepper.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
   import RestTimerSheet from '../../components/ui/RestTimerSheet.svelte';
@@ -199,13 +200,7 @@
     <button type="button" onclick={() => (csvOpen = true)} class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer">CSV</button>
   </header>
 
-  <nav aria-label="Workout sections" class="grid grid-cols-5 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 text-[11px] font-semibold">
-    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-zinc-950">Start</a>
-    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Routines</a>
-    <a href={resolve('/training')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Blocks</a>
-    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">History</a>
-    <a href={resolve('/exercises')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Exercises</a>
-  </nav>
+  <WorkoutSubNav />
 
   <!-- Sticky mini rest timer when active -->
   {#if liftingState.restSecondsLeft > 0}

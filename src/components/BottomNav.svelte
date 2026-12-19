@@ -12,7 +12,7 @@ const tabs: Array<{
 }> = [
   { href: '/', label: 'Home', icon: 'home', matchPrefixes: ['/'] },
   { href: '/foods', label: 'Food', icon: 'foods', matchPrefixes: ['/foods', '/photo'] },
-  { href: '/lift', label: 'Workout', icon: 'flame', matchPrefixes: ['/lift', '/training', '/exercises'] },
+  { href: '/lift', label: 'Workout', icon: 'flame', matchPrefixes: ['/lift', '/workout', '/training', '/exercises'] },
   { href: '/weight', label: 'Progress', icon: 'checkin', matchPrefixes: ['/weight', '/checkin', '/cardio', '/dashboard'] },
   { href: '/settings', label: 'Profile', icon: 'user', matchPrefixes: ['/settings', '/dev'] },
 ];

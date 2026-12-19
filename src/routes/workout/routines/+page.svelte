@@ -1,0 +1,271 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import type { WorkoutRoutineRecord } from '#lib/exercises/types';
+  import { appState } from '#lib/state/app.svelte';
+  import { liftingState } from '#lib/state/lifting.svelte';
+  import Icon from '../../../components/Icon.svelte';
+  import WorkoutSubNav from '../../../components/WorkoutSubNav.svelte';
+
+  let search = $state('');
+  let folderFilter = $state<string>('All');
+  let showArchived = $state(false);
+  let menuTarget = $state<WorkoutRoutineRecord | null>(null);
+  let renameTarget = $state<WorkoutRoutineRecord | null>(null);
+  let renameValue = $state('');
+  let moveTarget = $state<WorkoutRoutineRecord | null>(null);
+  let moveValue = $state('');
+  let confirmDeleteId = $state<string | null>(null);
+  let lastDeletedId = $state<string | null>(null);
+
+  onMount(() => {
+    void liftingState.ensureLoaded();
+  });
+
+  const folders = $derived.by(() => {
+    const set = new Set<string>(['All', 'General']);
+    for (const r of liftingState.activeRoutines) {
+      set.add(r.folder?.trim() || 'General');
+    }
+    return [...set];
+  });
+
+  const blockRoutines = $derived(
+    liftingState.activeRoutines.filter((r) => Boolean(r.source_block_id) || r.name.includes('Spec ·')),
+  );
+
+  const regularRoutines = $derived(
+    liftingState.activeRoutines
+      .filter((r) => !r.source_block_id && !r.name.includes('Spec ·'))
+      .filter((r) => {
+        if (folderFilter !== 'All' && (r.folder?.trim() || 'General') !== folderFilter) return false;
+        const q = search.trim().toLowerCase();
+        if (!q) return true;
+        return r.name.toLowerCase().includes(q) || (r.notes ?? '').toLowerCase().includes(q);
+      }),
+  );
+
+  async function startRoutine(r: WorkoutRoutineRecord) {
+    await liftingState.startWorkout(r.name, r.id);
+    await goto(resolve('/lift'));
+  }
+
+  async function confirmDelete() {
+    if (!confirmDeleteId) return;
+    const id = confirmDeleteId;
+    confirmDeleteId = null;
+    await liftingState.deleteRoutine(id);
+    lastDeletedId = id;
+    setTimeout(() => {
+      if (lastDeletedId === id) lastDeletedId = null;
+    }, 8000);
+  }
+
+  async function undoDelete() {
+    if (!lastDeletedId) return;
+    await liftingState.restoreRoutine(lastDeletedId);
+    lastDeletedId = null;
+    appState.toast('Routine restored', 'success');
+  }
+
+  function moveRoutineOrder(idx: number, delta: -1 | 1) {
+    const ids = regularRoutines.map((r) => r.id);
+    const to = idx + delta;
+    if (to < 0 || to >= ids.length) return;
+    const [m] = ids.splice(idx, 1);
+    ids.splice(to, 0, m);
+    void liftingState.reorderRoutines(ids);
+  }
+</script>
+
+<div class="space-y-4">
+  <header class="flex items-center justify-between gap-2">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Routines</h1>
+      <p class="text-xs text-[var(--text-muted)]">Reusable templates, folders &amp; specialization splits.</p>
+    </div>
+    <a
+      href={resolve('/workout/routines/[id]', { id: 'new' })}
+      class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-zinc-950"
+    >
+      <Icon name="plus" size={14} />
+      New routine
+    </a>
+  </header>
+
+  <WorkoutSubNav />
+
+  {#if liftingState.loadError}
+    <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-4 flex items-center justify-between text-xs">
+      <span class="text-[var(--danger)]">{liftingState.loadError}</span>
+      <button type="button" onclick={() => liftingState.retryLoad()} class="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] font-semibold cursor-pointer">Retry</button>
+    </div>
+  {/if}
+
+  {#if lastDeletedId}
+    <div class="flex items-center justify-between rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-4 py-2.5 text-xs">
+      <span>Routine deleted</span>
+      <button type="button" onclick={undoDelete} class="font-bold text-[var(--warn)] underline cursor-pointer">Undo</button>
+    </div>
+  {/if}
+
+  <div class="space-y-2">
+    <input
+      bind:value={search}
+      placeholder="Search routines..."
+      class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-sm outline-none focus:border-[var(--accent)]"
+    />
+    <div class="flex gap-1.5 overflow-x-auto pb-1">
+      {#each folders as f (f)}
+        <button
+          type="button"
+          onclick={() => (folderFilter = f)}
+          class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer {folderFilter === f
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+        >
+          {f}
+        </button>
+      {/each}
+      {#if liftingState.archivedRoutines.length > 0}
+        <button
+          type="button"
+          onclick={() => (showArchived = !showArchived)}
+          class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer {showArchived
+            ? 'border-[var(--warn)] bg-[var(--warn)]/15 text-[var(--warn)]'
+            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+        >
+          Archived ({liftingState.archivedRoutines.length})
+        </button>
+      {/if}
+    </div>
+  </div>
+
+  {#if blockRoutines.length > 0}
+    <section class="space-y-2">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--accent)] px-1">Blocks</h2>
+      {#each blockRoutines as r (r.id)}
+        <div class="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/40 p-3.5 flex items-center justify-between gap-2">
+          <a href={resolve('/workout/routines/[id]', { id: r.id })} class="min-w-0 flex-1">
+            <p class="text-sm font-bold truncate">{r.name}</p>
+            <p class="text-[11px] text-[var(--text-muted)]">{r.items.length} exercises</p>
+          </a>
+          <button type="button" onclick={() => startRoutine(r)} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+            Start
+          </button>
+        </div>
+      {/each}
+    </section>
+  {/if}
+
+  <section class="space-y-2.5">
+    {#each regularRoutines as r, idx (r.id)}
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <a href={resolve('/workout/routines/[id]', { id: r.id })} class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <p class="text-sm font-bold truncate">{r.name}</p>
+              <span class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">{r.folder || 'General'}</span>
+            </div>
+            <p class="text-xs text-[var(--text-muted)] truncate">
+              {r.items.length} exercises · {r.items.map((it) => liftingState.displayName(it.exercise_id)).slice(0, 3).join(', ')}
+            </p>
+          </a>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" disabled={idx === 0} onclick={() => moveRoutineOrder(idx, -1)} class="h-8 w-8 rounded-lg border border-[var(--border)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer" aria-label="Move up">
+              <Icon name="arrow-up" size={13} />
+            </button>
+            <button type="button" disabled={idx === regularRoutines.length - 1} onclick={() => moveRoutineOrder(idx, 1)} class="h-8 w-8 rounded-lg border border-[var(--border)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer" aria-label="Move down">
+              <Icon name="arrow-down" size={13} />
+            </button>
+            <button type="button" onclick={() => (menuTarget = r)} class="h-8 px-2 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer" aria-label="Routine actions">
+              ···
+            </button>
+            <button type="button" onclick={() => startRoutine(r)} class="h-8 px-3 rounded-lg bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+              Start
+            </button>
+          </div>
+        </div>
+      </div>
+    {:else}
+      <div class="rounded-3xl border border-dashed border-[var(--border)] p-8 text-center space-y-2">
+        <p class="text-sm font-semibold">No routines yet</p>
+        <p class="text-xs text-[var(--text-muted)]">
+          Create a routine template with your favorite exercises, target sets, and rest times so you can start workouts in one tap.
+        </p>
+      </div>
+    {/each}
+  </section>
+
+  {#if showArchived && liftingState.archivedRoutines.length > 0}
+    <section class="space-y-2 pt-2">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-subtle)] px-1">Archived</h2>
+      {#each liftingState.archivedRoutines as r (r.id)}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)]/60 p-3 flex items-center justify-between text-xs">
+          <span class="font-semibold truncate">{r.name}</span>
+          <button type="button" onclick={() => liftingState.archiveRoutine(r.id, false)} class="px-3 py-1.5 rounded-lg border border-[var(--border)] font-semibold cursor-pointer">
+            Unarchive
+          </button>
+        </div>
+      {/each}
+    </section>
+  {/if}
+</div>
+
+{#if menuTarget}
+  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (menuTarget = null)} aria-label="Close"></button>
+    <div class="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 pb-6 pb-safe space-y-2">
+      <p class="text-sm font-bold px-1">{menuTarget.name}</p>
+      <a href={resolve('/workout/routines/[id]', { id: menuTarget.id })} class="block w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-semibold">Edit routine</a>
+      <button type="button" onclick={async () => { const t = menuTarget!; menuTarget = null; await liftingState.duplicateRoutine(t.id); appState.toast('Routine duplicated', 'success'); }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Duplicate</button>
+      <button type="button" onclick={() => { renameTarget = menuTarget; renameValue = menuTarget!.name; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Rename</button>
+      <button type="button" onclick={() => { moveTarget = menuTarget; moveValue = menuTarget!.folder || 'General'; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Move to folder</button>
+      <button type="button" onclick={async () => { const t = menuTarget!; menuTarget = null; await liftingState.archiveRoutine(t.id, true); appState.toast('Routine archived', 'info'); }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Archive</button>
+      <button type="button" onclick={() => { confirmDeleteId = menuTarget!.id; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] px-3.5 text-left text-xs font-bold cursor-pointer">Delete</button>
+    </div>
+  </div>
+{/if}
+
+{#if renameTarget}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (renameTarget = null)} aria-label="Close"></button>
+    <form onsubmit={async (e) => { e.preventDefault(); await liftingState.renameRoutine(renameTarget!.id, renameValue); renameTarget = null; }} class="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 space-y-3">
+      <p class="text-sm font-bold">Rename routine</p>
+      <input bind:value={renameValue} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm" />
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick={() => (renameTarget = null)} class="min-h-[40px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
+        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Save</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+{#if moveTarget}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (moveTarget = null)} aria-label="Close"></button>
+    <form onsubmit={async (e) => { e.preventDefault(); await liftingState.moveRoutineToFolder(moveTarget!.id, moveValue); moveTarget = null; }} class="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 space-y-3">
+      <p class="text-sm font-bold">Move to folder</p>
+      <input bind:value={moveValue} placeholder="Folder name (e.g. Push/Pull/Legs)" class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm" />
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick={() => (moveTarget = null)} class="min-h-[40px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
+        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Move</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+{#if confirmDeleteId}
+  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (confirmDeleteId = null)} aria-label="Close"></button>
+    <div class="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 pb-6 space-y-3">
+      <h2 class="text-base font-bold">Delete routine?</h2>
+      <p class="text-xs text-[var(--text-muted)]">You can undo this immediately after deleting.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick={() => (confirmDeleteId = null)} class="min-h-[44px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
+        <button type="button" onclick={confirmDelete} class="min-h-[44px] rounded-xl bg-[var(--danger)] text-white text-xs font-bold cursor-pointer">Delete</button>
+      </div>
+    </div>
+  </div>
+{/if}

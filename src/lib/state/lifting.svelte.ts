@@ -13,6 +13,7 @@ import {
   type SetType,
   type WorkoutExerciseRecord,
   type WorkoutRecord,
+  type WorkoutRoutineItem,
   type WorkoutRoutineRecord,
   type WorkoutSetRecord,
 } from '#lib/exercises/index';
@@ -43,6 +44,7 @@ interface LiftingBlob {
   exerciseIncrements: Record<string, number>;
   exerciseRepRanges: Record<string, [number, number]>;
   sessionFeedback: SessionFeedbackRecord[];
+  routineDraft: Partial<WorkoutRoutineRecord> | null;
   defaultRestSeconds: number;
   autoStartRest: boolean;
 }
@@ -66,6 +68,7 @@ function emptyBlob(): LiftingBlob {
     exerciseIncrements: {},
     exerciseRepRanges: {},
     sessionFeedback: [],
+    routineDraft: null,
     defaultRestSeconds: 90,
     autoStartRest: true,
   };
@@ -73,6 +76,7 @@ function emptyBlob(): LiftingBlob {
 
 class LiftingState {
   loaded = $state(false);
+  loadError = $state<string | null>(null);
   workouts = $state<WorkoutRecord[]>([]);
   workoutExercises = $state<WorkoutExerciseRecord[]>([]);
   sets = $state<WorkoutSetRecord[]>([]);
@@ -88,6 +92,7 @@ class LiftingState {
   exerciseIncrements = $state<Record<string, number>>({});
   exerciseRepRanges = $state<Record<string, [number, number]>>({});
   sessionFeedback = $state<SessionFeedbackRecord[]>([]);
+  routineDraft = $state<Partial<WorkoutRoutineRecord> | null>(null);
   defaultRestSeconds = $state(90);
   autoStartRest = $state(true);
 
@@ -113,6 +118,24 @@ class LiftingState {
 
   readonly completedWorkouts = $derived(this.activeWorkouts.filter((w) => w.completed_at !== null));
 
+  readonly trashedWorkouts = $derived(
+    this.workouts
+      .filter((w) => w.deleted_at !== null && w.completed_at !== null)
+      .sort((a, b) => (b.deleted_at ?? '').localeCompare(a.deleted_at ?? '')),
+  );
+
+  readonly activeRoutines = $derived(
+    this.routines
+      .filter((r) => !r.deleted_at && !r.is_archived)
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || b.updated_at.localeCompare(a.updated_at)),
+  );
+
+  readonly archivedRoutines = $derived(
+    this.routines
+      .filter((r) => !r.deleted_at && Boolean(r.is_archived))
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  );
+
   readonly activeWorkout = $derived(
     this.activeWorkoutId ? (this.workouts.find((w) => w.id === this.activeWorkoutId) ?? null) : null,
   );
@@ -121,31 +144,47 @@ class LiftingState {
     computeWeeklyHardSetsByMuscle(this.sets, this.exerciseById, todayIso()),
   );
 
+  async retryLoad(): Promise<void> {
+    this.loaded = false;
+    this.loadError = null;
+    await this.ensureLoaded();
+  }
+
   async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    const row = await idbGet<{ key: string; value: LiftingBlob }>('meta', META_KEY);
-    const data = row?.value ?? emptyBlob();
-    this.workouts = data.workouts ?? [];
-    this.workoutExercises = data.workoutExercises ?? [];
-    this.sets = data.sets ?? [];
-    this.routines = data.routines ?? [];
-    this.customExercises = data.customExercises ?? [];
-    this.favoriteExerciseIds = data.favoriteExerciseIds ?? [];
-    this.myEquipment = data.myEquipment ?? [];
-    this.recentExerciseIds = data.recentExerciseIds ?? [];
-    this.exerciseNotes = data.exerciseNotes ?? {};
-    this.userExerciseNames = data.userExerciseNames ?? {};
-    this.nameStyle = data.nameStyle ?? 'movement_paren';
-    this.exerciseRestSeconds = data.exerciseRestSeconds ?? {};
-    this.exerciseIncrements = data.exerciseIncrements ?? {};
-    this.exerciseRepRanges = data.exerciseRepRanges ?? {};
-    this.sessionFeedback = data.sessionFeedback ?? [];
-    this.defaultRestSeconds = data.defaultRestSeconds ?? 90;
-    this.autoStartRest = data.autoStartRest ?? true;
+    try {
+      this.loadError = null;
+      const row = await idbGet<{ key: string; value: LiftingBlob }>('meta', META_KEY);
+      const data = row?.value ?? emptyBlob();
+      const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+      const notExpired = (deletedAt: string | null) =>
+        !deletedAt || new Date(deletedAt).getTime() >= cutoffMs;
 
-    const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
-    this.activeWorkoutId = openWorkout?.id ?? null;
-    this.loaded = true;
+      this.workouts = (data.workouts ?? []).filter((w) => notExpired(w.deleted_at));
+      this.workoutExercises = data.workoutExercises ?? [];
+      this.sets = data.sets ?? [];
+      this.routines = (data.routines ?? []).filter((r) => notExpired(r.deleted_at));
+      this.customExercises = data.customExercises ?? [];
+      this.favoriteExerciseIds = data.favoriteExerciseIds ?? [];
+      this.myEquipment = data.myEquipment ?? [];
+      this.recentExerciseIds = data.recentExerciseIds ?? [];
+      this.exerciseNotes = data.exerciseNotes ?? {};
+      this.userExerciseNames = data.userExerciseNames ?? {};
+      this.nameStyle = data.nameStyle ?? 'movement_paren';
+      this.exerciseRestSeconds = data.exerciseRestSeconds ?? {};
+      this.exerciseIncrements = data.exerciseIncrements ?? {};
+      this.exerciseRepRanges = data.exerciseRepRanges ?? {};
+      this.sessionFeedback = data.sessionFeedback ?? [];
+      this.routineDraft = data.routineDraft ?? null;
+      this.defaultRestSeconds = data.defaultRestSeconds ?? 90;
+      this.autoStartRest = data.autoStartRest ?? true;
+
+      const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
+      this.activeWorkoutId = openWorkout?.id ?? null;
+      this.loaded = true;
+    } catch (err) {
+      this.loadError = err instanceof Error ? err.message : 'Failed to load workout data.';
+    }
   }
 
   private async persist(): Promise<void> {
@@ -165,6 +204,7 @@ class LiftingState {
       exerciseIncrements: $state.snapshot(this.exerciseIncrements),
       exerciseRepRanges: $state.snapshot(this.exerciseRepRanges),
       sessionFeedback: $state.snapshot(this.sessionFeedback),
+      routineDraft: $state.snapshot(this.routineDraft),
       defaultRestSeconds: this.defaultRestSeconds,
       autoStartRest: this.autoStartRest,
     };
@@ -367,13 +407,69 @@ class LiftingState {
       const routine = this.routines.find((r) => r.id === routineId && !r.deleted_at);
       if (routine) {
         for (const item of routine.items) {
-          await this.addExerciseToWorkout(workout.id, item.exercise_id, item.target_sets);
+          if (item.rest_seconds) {
+            this.exerciseRestSeconds = { ...this.exerciseRestSeconds, [item.exercise_id]: item.rest_seconds };
+          }
+          const we = await this.addExerciseToWorkout(
+            workout.id,
+            item.exercise_id,
+            item.target_sets,
+            item.superset_id ?? null,
+          );
+          if (item.target_weight_kg || item.target_reps || item.set_type || item.notes) {
+            this.sets = this.sets.map((s) =>
+              s.workout_exercise_id === we.id
+                ? {
+                    ...s,
+                    weight_kg: item.target_weight_kg ?? s.weight_kg,
+                    reps: item.target_reps ?? item.target_rep_range?.[0] ?? s.reps,
+                    set_type: item.set_type ?? s.set_type,
+                    notes: item.notes ?? s.notes,
+                  }
+                : s,
+            );
+          }
         }
       }
     }
 
     await this.persist();
     return workout;
+  }
+
+  async repeatWorkout(sourceWorkoutId: string): Promise<WorkoutRecord | null> {
+    await this.ensureLoaded();
+    const src = this.workouts.find((w) => w.id === sourceWorkoutId && !w.deleted_at);
+    if (!src) return null;
+    const w = await this.startWorkout(src.name, src.routine_id);
+    const wes = this.workoutExercises
+      .filter((we) => we.workout_id === src.id && !we.deleted_at)
+      .sort((a, b) => a.sort_order - b.sort_order);
+    for (const we of wes) {
+      const count = Math.max(1, this.sets.filter((s) => s.workout_exercise_id === we.id && !s.deleted_at).length);
+      await this.addExerciseToWorkout(w.id, we.exercise_id, count, we.superset_id);
+    }
+    return w;
+  }
+
+  async updateWorkoutDetails(
+    workoutId: string,
+    patch: { name?: string; started_at?: string; notes?: string },
+  ): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.workouts = this.workouts.map((w) =>
+      w.id === workoutId
+        ? {
+            ...w,
+            name: patch.name !== undefined ? patch.name : w.name,
+            started_at: patch.started_at !== undefined ? patch.started_at : w.started_at,
+            notes: patch.notes !== undefined ? patch.notes : w.notes,
+            updated_at: now,
+          }
+        : w,
+    );
+    await this.persist();
   }
 
   async copyLastWorkout(): Promise<WorkoutRecord | null> {
@@ -682,6 +778,110 @@ class LiftingState {
     this.routines = [routine, ...this.routines];
     await this.persist();
     appState.toast(`Saved routine "${routine.name}"`, 'success');
+  }
+
+  async saveRoutine(input: {
+    id?: string;
+    name: string;
+    notes?: string;
+    folder?: string;
+    items: WorkoutRoutineItem[];
+    source_block_id?: string | null;
+  }): Promise<WorkoutRoutineRecord> {
+    await this.ensureLoaded();
+    const uid = authState.user?.id ?? 'local-user';
+    const now = new Date().toISOString();
+    const existing = input.id ? this.routines.find((r) => r.id === input.id) : null;
+    const rec: WorkoutRoutineRecord = {
+      id: input.id ?? uuid(),
+      user_id: existing?.user_id ?? uid,
+      name: input.name.trim() || 'Untitled Routine',
+      notes: input.notes ?? existing?.notes ?? '',
+      folder: input.folder ?? existing?.folder ?? 'General',
+      is_archived: existing?.is_archived ?? false,
+      sort_order: existing?.sort_order ?? this.routines.length,
+      source_block_id: input.source_block_id ?? existing?.source_block_id ?? null,
+      items: input.items,
+      updated_at: now,
+      deleted_at: null,
+    };
+    this.routines = existing
+      ? this.routines.map((r) => (r.id === rec.id ? rec : r))
+      : [rec, ...this.routines];
+    this.routineDraft = null;
+    await this.persist();
+    return rec;
+  }
+
+  async duplicateRoutine(id: string): Promise<WorkoutRoutineRecord | null> {
+    await this.ensureLoaded();
+    const src = this.routines.find((r) => r.id === id && !r.deleted_at);
+    if (!src) return null;
+    return this.saveRoutine({
+      name: `${src.name} (Copy)`,
+      notes: src.notes,
+      folder: src.folder,
+      items: structuredClone($state.snapshot(src.items)),
+    });
+  }
+
+  async renameRoutine(id: string, name: string): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.routines = this.routines.map((r) =>
+      r.id === id ? { ...r, name: name.trim() || r.name, updated_at: now } : r,
+    );
+    await this.persist();
+  }
+
+  async moveRoutineToFolder(id: string, folder: string): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.routines = this.routines.map((r) =>
+      r.id === id ? { ...r, folder: folder.trim() || 'General', updated_at: now } : r,
+    );
+    await this.persist();
+  }
+
+  async archiveRoutine(id: string, archived = true): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.routines = this.routines.map((r) =>
+      r.id === id ? { ...r, is_archived: archived, updated_at: now } : r,
+    );
+    await this.persist();
+  }
+
+  async deleteRoutine(id: string): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.routines = this.routines.map((r) =>
+      r.id === id ? { ...r, deleted_at: now, updated_at: now } : r,
+    );
+    await this.persist();
+  }
+
+  async restoreRoutine(id: string): Promise<void> {
+    await this.ensureLoaded();
+    const now = new Date().toISOString();
+    this.routines = this.routines.map((r) =>
+      r.id === id ? { ...r, deleted_at: null, updated_at: now } : r,
+    );
+    await this.persist();
+  }
+
+  async reorderRoutines(orderedIds: string[]): Promise<void> {
+    await this.ensureLoaded();
+    const order = new Map(orderedIds.map((id, i) => [id, i]));
+    this.routines = this.routines.map((r) =>
+      order.has(r.id) ? { ...r, sort_order: order.get(r.id)! } : r,
+    );
+    await this.persist();
+  }
+
+  async saveRoutineDraft(draft: Partial<WorkoutRoutineRecord> | null): Promise<void> {
+    this.routineDraft = draft;
+    await this.persist();
   }
 
   async saveImportedWorkouts(
