@@ -132,21 +132,29 @@ async function handleDeleteAccount() {
     </div>
   </section>
 
-  <!-- Data Export -->
+  <!-- Data Export & Import -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
     <div class="flex items-center justify-between">
       <div>
-        <p class="text-sm font-semibold">Full data export</p>
-        <p class="text-xs text-[var(--text-muted)]">Download a complete JSON backup of your data.</p>
+        <p class="text-sm font-semibold">CSV Import & Data Export</p>
+        <p class="text-xs text-[var(--text-muted)]">CSV per dataset, Hevy/Strong import, or full JSON backup.</p>
       </div>
-      <button
-        type="button"
-        onclick={exportAllJson}
-        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
-      >
-        <Icon name="download" size={14} />
-        Export
-      </button>
+      <div class="flex items-center gap-2">
+        <a
+          href={resolve('/data')}
+          class="rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] px-3 py-2 text-xs font-semibold"
+        >
+          Open
+        </a>
+        <button
+          type="button"
+          onclick={exportAllJson}
+          class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+        >
+          <Icon name="download" size={14} />
+          JSON
+        </button>
+      </div>
     </div>
   </section>
 
