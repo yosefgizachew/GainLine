@@ -1,7 +1,14 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
   import { authState } from '#lib/auth/auth.svelte';
-  import type { WorkoutExerciseRecord, WorkoutRecord, WorkoutSetRecord } from '#lib/exercises/types';
+  import { idbGet, idbPut } from '#lib/db/idb';
+  import {
+    MUSCLE_GROUPS,
+    type MuscleSlug,
+    type WorkoutExerciseRecord,
+    type WorkoutRecord,
+    type WorkoutSetRecord,
+  } from '#lib/exercises/index';
   import {
     CARDIO_TEMPLATE_CSV,
     detectCardioColumns,
@@ -24,7 +31,10 @@
   } from '#lib/importers/weight/index';
   import {
     detectWorkoutColumns,
+    exportSkippedRowsCsv,
     exportWorkoutsCsv,
+    type FuzzballLike,
+    normalizeExerciseText,
     previewWorkoutsImport,
     WORKOUTS_TEMPLATE_CSV,
     type WorkoutImportFormat,
@@ -61,6 +71,28 @@
   let importing = $state(false);
   let lastBatchId = $state<string | null>(null);
   let unmatchedChoices = $state<Record<string, string>>({});
+  let customMuscleEdits = $state<Record<string, MuscleSlug>>({});
+  let applyFutureAliases = $state(true);
+  let savedAliases = $state<Map<string, string>>(new Map());
+  let fuzzballMod = $state<FuzzballLike | null>(null);
+  let resolveTargetName = $state<string | null>(null);
+  let customMuscleTargetName = $state<string | null>(null);
+  let importTimeZone = $state(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+
+  $effect(() => {
+    if (open && section === 'workouts') {
+      if (!fuzzballMod) {
+        void import('fuzzball').then((m) => {
+          fuzzballMod = m;
+        });
+      }
+      void idbGet<{ key: string; value: Record<string, string> }>('meta', 'import_aliases_v1').then(
+        (row) => {
+          if (row?.value) savedAliases = new Map(Object.entries(row.value));
+        },
+      );
+    }
+  });
 
   let fromDate = $state('');
   let toDate = $state('');
@@ -103,8 +135,14 @@
     csvText = content;
     const parsed = parseCsv(content);
     headers = parsed.headers;
+    if (section === 'workouts') {
+      const lowH = new Set(parsed.headers.map((h) => h.toLowerCase().trim()));
+      if (lowH.has('exercise_title') && lowH.has('start_time')) workoutFormat = 'hevy';
+      else if (lowH.has('workout name') && lowH.has('set order')) workoutFormat = 'strong';
+    }
     autoDetect(parsed.headers);
     unmatchedChoices = {};
+    customMuscleEdits = {};
   }
 
   async function pickFile() {
@@ -142,10 +180,24 @@
       );
       return { kind: 'cardio' as const, data: previewCardioImport(csvText, mapping, distanceUnit, existing, duplicateStrategy) };
     }
-    const existing = new Set<string>();
+    const existing = new Set<string>(
+      liftingState.sets
+        .filter((s) => !s.deleted_at)
+        .map((s) => {
+          const w = liftingState.workouts.find((wk) => wk.id === s.workout_id);
+          const ex = liftingState.exerciseById.get(s.exercise_id);
+          const ts = w?.started_at ?? s.completed_at ?? '';
+          return `${ts}|${(ex?.name ?? s.exercise_id).toLowerCase()}|${s.set_number - 1}|${s.weight_kg}|${s.reps}`;
+        }),
+    );
     return {
       kind: 'workouts' as const,
-      data: previewWorkoutsImport(csvText, mapping, weightUnit, existing, duplicateStrategy, liftingState.allExercises),
+      data: previewWorkoutsImport(csvText, mapping, weightUnit, existing, duplicateStrategy, liftingState.allExercises, {
+        source: workoutFormat,
+        savedAliases,
+        fuzzball: fuzzballMod,
+        timeZone: importTimeZone,
+      }),
     };
   });
 
@@ -234,24 +286,63 @@
         const workoutsByKey = new Map<string, WorkoutRecord>();
         const weByKey = new Map<string, WorkoutExerciseRecord>();
         const newSets: WorkoutSetRecord[] = [];
+        const createdCustomIds = new Map<string, string>();
+        const nextAliases = new Map(savedAliases);
 
         for (const r of preview.data.rows) {
-          const exId =
-            r.resolvedExerciseId ??
-            unmatchedChoices[r.rawExerciseName] ??
-            r.rawExerciseName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-          if (exId === '__skip__') continue;
+          const choice = unmatchedChoices[r.rawExerciseName];
+          if (choice === '__skip__') continue;
 
-          const wKey = `${r.date}|${r.workoutName}`;
+          let exId = r.resolvedExerciseId;
+          if (choice && choice !== '__custom__') {
+            exId = choice;
+            if (applyFutureAliases) {
+              nextAliases.set(`${workoutFormat}:${normalizeExerciseText(r.rawExerciseName)}`, exId);
+            }
+          }
+
+          if (!exId) {
+            let customId = createdCustomIds.get(r.rawExerciseName);
+            if (!customId) {
+              const existingCustom = liftingState.allExercises.find(
+                (e) => e.name.toLowerCase() === r.rawExerciseName.toLowerCase(),
+              );
+              if (existingCustom) {
+                customId = existingCustom.id;
+              } else {
+                const res = preview.data.resolutions[r.rawExerciseName];
+                const created = await liftingState.saveCustomExercise({
+                  name: r.rawExerciseName,
+                  primary_muscle: customMuscleEdits[r.rawExerciseName] ?? res?.guessedMuscle ?? 'chest',
+                  secondary_muscles: [],
+                  region_emphasis: '',
+                  equipment: res?.guessedEquipment ?? ['other'],
+                  mechanic: 'compound',
+                  force: 'push',
+                  level: 'intermediate',
+                  instructions: [`Imported custom exercise: ${r.rawExerciseName}`],
+                  cues: [],
+                  common_mistakes: [],
+                  aliases: [r.rawExerciseName],
+                  media: [],
+                });
+                customId = created.id;
+              }
+              createdCustomIds.set(r.rawExerciseName, customId);
+            }
+            exId = customId;
+          }
+
+          const wKey = `${r.startTimestampIso}|${r.workoutName}`;
           let w = workoutsByKey.get(wKey);
           if (!w) {
             w = {
               id: uuid(),
               user_id: uid,
               name: r.workoutName,
-              started_at: `${r.date}T12:00:00.000Z`,
-              completed_at: `${r.date}T13:00:00.000Z`,
-              notes: `batch:${batchId}`,
+              started_at: r.startTimestampIso,
+              completed_at: r.endTimestampIso ?? r.startTimestampIso,
+              notes: r.workoutDescription ? `${r.workoutDescription} (batch:${batchId})` : `batch:${batchId}`,
               routine_id: null,
               updated_at: now,
               deleted_at: null,
@@ -260,7 +351,7 @@
             ids.push(w.id);
           }
 
-          const weKey = `${wKey}|${exId}`;
+          const weKey = `${wKey}|${exId}|${r.rawExerciseName}`;
           let we = weByKey.get(weKey);
           if (!we) {
             we = {
@@ -291,9 +382,17 @@
             set_type: r.setType,
             notes: r.notes,
             superset_id: r.supersetId,
-            completed_at: `${r.date}T12:30:00.000Z`,
+            completed_at: r.startTimestampIso,
             updated_at: now,
             deleted_at: null,
+          });
+        }
+
+        if (applyFutureAliases && nextAliases.size !== savedAliases.size) {
+          savedAliases = nextAliases;
+          await idbPut('meta', {
+            key: 'import_aliases_v1',
+            value: Object.fromEntries(nextAliases),
           });
         }
 
@@ -406,34 +505,103 @@
 
           {#if preview}
             <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 space-y-2 text-xs">
-              <p class="font-semibold text-[var(--text-muted)]">Dry-run preview</p>
-              <div class="flex justify-between font-semibold">
-                <span class="text-[var(--accent)]">{preview.data.rows.length} OK</span>
-                <span class="text-[var(--text-muted)]">{preview.data.skippedDuplicates} skipped</span>
-                <span class="text-[var(--danger)]">{preview.data.issues.length} errors</span>
-              </div>
+              <p class="font-semibold text-[var(--text-muted)]">Import report (dry run)</p>
+              {#if preview.kind === 'workouts'}
+                <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+                  <div class="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5">
+                    <span class="text-[var(--text-subtle)] block">Rows / Sets</span>
+                    <span class="font-bold text-[var(--accent)]">{preview.data.rowsRead} / {preview.data.rows.length}</span>
+                  </div>
+                  <div class="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5">
+                    <span class="text-[var(--text-subtle)] block">Workouts</span>
+                    <span class="font-bold">{preview.data.workoutsCount}</span>
+                  </div>
+                  <div class="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5">
+                    <span class="text-[var(--text-subtle)] block">Skipped</span>
+                    <span class="font-bold {preview.data.skippedRows.length > 0 ? 'text-[var(--danger)]' : ''}">{preview.data.skippedRows.length}</span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2 text-[11px] text-[var(--text-muted)]">
+                  <span>Auto-matched: <strong class="text-[var(--accent)]">{preview.data.autoMatchedCount}</strong></span>
+                  <span>Needs review: <strong class="text-[var(--warn)]">{preview.data.needsReviewCount}</strong></span>
+                  <span>Custom: <strong>{preview.data.customCount}</strong></span>
+                  <span>Dupes skipped: <strong>{preview.data.skippedDuplicates}</strong></span>
+                </div>
+                {#if preview.data.skippedRows.length > 0}
+                  <button
+                    type="button"
+                    onclick={() =>
+                      getPlatform().files.saveFile(
+                        'trackfuel-skipped-rows.csv',
+                        exportSkippedRowsCsv(preview.data.skippedRows),
+                        'text/csv',
+                      )}
+                    class="px-3 py-1.5 rounded-xl border border-[var(--danger)]/40 text-[var(--danger)] text-[11px] font-semibold cursor-pointer"
+                  >
+                    Download skipped rows CSV ({preview.data.skippedRows.length})
+                  </button>
+                {/if}
+              {:else}
+                <div class="flex justify-between font-semibold">
+                  <span class="text-[var(--accent)]">{preview.data.rows.length} OK</span>
+                  <span class="text-[var(--text-muted)]">{preview.data.skippedDuplicates} skipped</span>
+                  <span class="text-[var(--danger)]">{preview.data.issues.length} errors</span>
+                </div>
+              {/if}
+
               {#if preview.data.issues.length > 0}
                 <ul class="max-h-20 overflow-y-auto text-[11px] text-[var(--danger)]">
-                  {#each preview.data.issues.slice(0, 8) as iss (iss.rowNumber)}
+                  {#each preview.data.issues.slice(0, 8) as iss (iss.rowNumber + iss.reason)}
                     <li>Row {iss.rowNumber}: {iss.reason}</li>
                   {/each}
                 </ul>
               {/if}
+
               {#if preview.kind === 'workouts' && preview.data.unmatchedExercises.length > 0}
-                <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
-                  <p class="text-[11px] font-semibold text-[var(--warn)]">Unmatched exercises ({preview.data.unmatchedExercises.length})</p>
-                  {#each preview.data.unmatchedExercises as rawName (rawName)}
-                    <div class="flex items-center justify-between gap-2 text-[11px]">
-                      <span class="truncate">{rawName}</span>
-                      <button
-                        type="button"
-                        onclick={() => (unmatchedChoices = { ...unmatchedChoices, [rawName]: unmatchedChoices[rawName] === '__skip__' ? '' : '__skip__' })}
-                        class="px-2 py-1 rounded-lg border border-[var(--border)] cursor-pointer"
-                      >
-                        {unmatchedChoices[rawName] === '__skip__' ? 'Skipping' : 'Create custom'}
-                      </button>
-                    </div>
-                  {/each}
+                <div class="pt-2 border-t border-[var(--border)] space-y-2">
+                  <div class="flex items-center justify-between">
+                    <p class="text-[11px] font-semibold text-[var(--warn)]">Resolve exercises ({preview.data.unmatchedExercises.length})</p>
+                    <button
+                      type="button"
+                      onclick={() => (applyFutureAliases = !applyFutureAliases)}
+                      class="text-[10px] font-semibold px-2 py-0.5 rounded-lg border cursor-pointer {applyFutureAliases ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--text-muted)]'}"
+                    >
+                      {applyFutureAliases ? '✓ Save mappings' : 'One-time only'}
+                    </button>
+                  </div>
+                  <div class="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
+                    {#each preview.data.unmatchedExercises as rawName (rawName)}
+                      {@const res = preview.data.resolutions[rawName]}
+                      {@const choice = unmatchedChoices[rawName]}
+                      {@const chosenEx = choice && choice !== '__skip__' && choice !== '__custom__' ? liftingState.exerciseById.get(choice) : null}
+                      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-2 space-y-1">
+                        <div class="flex items-center justify-between gap-2 text-[11px]">
+                          <span class="font-semibold truncate">{rawName}</span>
+                          <button
+                            type="button"
+                            onclick={() => (resolveTargetName = rawName)}
+                            class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-[var(--accent)] font-semibold shrink-0 cursor-pointer"
+                          >
+                            {choice === '__skip__'
+                              ? 'Skip'
+                              : chosenEx
+                                ? chosenEx.name
+                                : res?.status === 'needs_review' && res.suggestions[0]
+                                  ? `Review (${res.suggestions[0].exercise.name})`
+                                  : 'Keep as custom'}
+                          </button>
+                        </div>
+                        {#if !chosenEx && choice !== '__skip__'}
+                          <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                            <span>Guessed muscle: {customMuscleEdits[rawName] ?? res?.guessedMuscle ?? 'chest'}</span>
+                            <button type="button" onclick={() => (customMuscleTargetName = rawName)} class="underline cursor-pointer">
+                              Edit muscle
+                            </button>
+                          </div>
+                        {/if}
+                      </div>
+                    {/each}
+                  </div>
                 </div>
               {/if}
             </div>
@@ -532,4 +700,46 @@
     else if (pickDateFor === 'to') toDate = d;
   }}
   onClose={() => (pickDateFor = null)}
+/>
+
+<PickerSheet
+  open={Boolean(resolveTargetName)}
+  title="Resolve: {resolveTargetName ?? ''}"
+  searchable={true}
+  value={resolveTargetName ? (unmatchedChoices[resolveTargetName] ?? '__custom__') : '__custom__'}
+  options={[
+    { value: '__custom__', label: 'Keep as custom exercise', description: `Creates "${resolveTargetName ?? ''}" with exact name` },
+    { value: '__skip__', label: 'Skip all sets for this exercise' },
+    ...(resolveTargetName && preview?.kind === 'workouts'
+      ? (preview.data.resolutions[resolveTargetName]?.suggestions ?? []).map((s) => ({
+          value: s.exercise.id,
+          label: `Suggested: ${s.exercise.name}`,
+          subtitle: `${Math.round(s.score * 100)}%`,
+        }))
+      : []),
+    ...liftingState.allExercises.slice(0, 120).map((ex) => ({
+      value: ex.id,
+      label: ex.name,
+      subtitle: ex.primary_muscle,
+    })),
+  ]}
+  onSelect={(v) => {
+    if (resolveTargetName) {
+      unmatchedChoices = { ...unmatchedChoices, [resolveTargetName]: v };
+    }
+  }}
+  onClose={() => (resolveTargetName = null)}
+/>
+
+<PickerSheet
+  open={Boolean(customMuscleTargetName)}
+  title="Muscle group for custom exercise"
+  value={customMuscleTargetName ? (customMuscleEdits[customMuscleTargetName] ?? 'chest') : 'chest'}
+  options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
+  onSelect={(v) => {
+    if (customMuscleTargetName) {
+      customMuscleEdits = { ...customMuscleEdits, [customMuscleTargetName]: v as MuscleSlug };
+    }
+  }}
+  onClose={() => (customMuscleTargetName = null)}
 />

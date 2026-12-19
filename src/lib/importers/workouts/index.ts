@@ -1,7 +1,6 @@
 import {
   BUILTIN_EXERCISES,
   type ExerciseRecord,
-  findExerciseByAlias,
   type SetType,
   type WorkoutRecord,
   type WorkoutSetRecord,
@@ -9,25 +8,41 @@ import {
 import { displayToKg, kgToDisplay, type UnitSystem } from '#lib/units/convert';
 import {
   type DuplicateStrategy,
-  normalizeCsvDate,
   parseCsv,
   type RowIssue,
   type SectionImportPreview,
   toCsv,
 } from '../shared/csv';
+import { parseWorkoutDateTime } from './dates';
+import {
+  buildCanonicalIndex,
+  type ExerciseMatchResult,
+  type FuzzballLike,
+  matchExercisePipeline,
+} from './matcher';
+
+export * from './dates';
+export * from './matcher';
 
 export type WorkoutImportFormat = 'generic' | 'hevy' | 'strong';
 
 export interface ParsedWorkoutSetRow {
   date: string;
+  startTimestampIso: string;
+  endTimestampIso: string | null;
   workoutName: string;
+  workoutDescription: string;
   rawExerciseName: string;
   resolvedExerciseId: string | null;
+  matchStatus: 'auto' | 'needs_review' | 'custom';
   muscleGroup: string;
+  setIndex: number;
   setNumber: number;
   setType: SetType;
   weight_kg: number;
   reps: number;
+  distance_km: number | null;
+  duration_seconds: number | null;
   rir: number | null;
   rpe: number | null;
   supersetId: string | null;
@@ -35,8 +50,23 @@ export interface ParsedWorkoutSetRow {
   fingerprint: string;
 }
 
+export interface SkippedWorkoutRow {
+  rowNumber: number;
+  reason: string;
+  rawExerciseName: string;
+  rawDate: string;
+}
+
 export interface WorkoutPreviewResult extends SectionImportPreview<ParsedWorkoutSetRow> {
+  rowsRead: number;
+  workoutsCount: number;
+  exerciseBlocksCount: number;
+  autoMatchedCount: number;
+  needsReviewCount: number;
+  customCount: number;
   unmatchedExercises: string[];
+  resolutions: Record<string, ExerciseMatchResult>;
+  skippedRows: SkippedWorkoutRow[];
 }
 
 export const WORKOUTS_TEMPLATE_CSV =
@@ -56,12 +86,16 @@ export function detectWorkoutColumns(
   if (format === 'hevy') {
     return {
       date: pick('start_time', 'date'),
+      endTime: pick('end_time'),
       workout: pick('title', 'workout_name', 'workout'),
+      description: pick('description'),
       exercise: pick('exercise_title', 'exercise_name', 'exercise'),
       setNumber: pick('set_index', 'set_number'),
       setType: pick('set_type'),
       weight: pick('weight_kg', 'weight_lbs', 'weight'),
       reps: pick('reps'),
+      distance: pick('distance_km', 'distance'),
+      duration: pick('duration_seconds', 'seconds', 'duration'),
       rpe: pick('rpe'),
       rir: pick('rir'),
       supersetId: pick('superset_id'),
@@ -72,12 +106,16 @@ export function detectWorkoutColumns(
   if (format === 'strong') {
     return {
       date: pick('date'),
+      endTime: pick('end_time'),
       workout: pick('workout name', 'workout_name', 'workout'),
+      description: pick('workout notes', 'description'),
       exercise: pick('exercise name', 'exercise_name', 'exercise'),
       setNumber: pick('set order', 'set_number'),
       setType: pick('set type', 'set_type'),
       weight: pick('weight'),
       reps: pick('reps'),
+      distance: pick('distance'),
+      duration: pick('seconds', 'duration'),
       rpe: pick('rpe'),
       rir: pick('rir'),
       supersetId: pick('superset_id'),
@@ -87,25 +125,34 @@ export function detectWorkoutColumns(
 
   return {
     date: pick('date', 'start_time'),
+    endTime: pick('end_time'),
     workout: pick('workout_name', 'workout', 'title'),
+    description: pick('description'),
     exercise: pick('exercise_name', 'exercise_title', 'exercise'),
     setNumber: pick('set_number', 'set_index', 'set order'),
     setType: pick('set_type', 'set type'),
     weight: pick('weight_kg', 'weight_lbs', 'weight'),
     reps: pick('reps'),
-    rir: pick('rir'),
+    distance: pick('distance_km', 'distance'),
+    duration: pick('duration_seconds', 'duration', 'seconds'),
     rpe: pick('rpe'),
+    rir: pick('rir'),
     supersetId: pick('superset_id'),
-    notes: pick('notes'),
+    notes: pick('notes', 'exercise_notes'),
   };
 }
 
-function normalizeSetType(raw: string): SetType {
+export function normalizeSetType(raw: string): { setType: SetType; unknown: boolean } {
   const s = raw.toLowerCase().trim();
-  if (s.includes('warm') || s === 'w') return 'warm-up';
-  if (s.includes('drop') || s === 'd') return 'drop';
-  if (s.includes('fail') || s === 'f') return 'failure';
-  return 'working';
+  if (!s || s === 'normal' || s === 'working') return { setType: 'working', unknown: false };
+  if (s === 'warmup' || s === 'warm-up' || s === 'warm up' || s === 'w') {
+    return { setType: 'warm-up', unknown: false };
+  }
+  if (s === 'dropset' || s === 'drop' || s === 'drop set' || s === 'd') {
+    return { setType: 'drop', unknown: false };
+  }
+  if (s === 'failure' || s === 'f') return { setType: 'failure', unknown: false };
+  return { setType: 'working', unknown: true };
 }
 
 export function previewWorkoutsImport(
@@ -115,42 +162,121 @@ export function previewWorkoutsImport(
   existingFingerprints: Set<string>,
   duplicateStrategy: DuplicateStrategy = 'skip',
   catalog: ExerciseRecord[] = BUILTIN_EXERCISES,
+  opts?: {
+    source?: WorkoutImportFormat;
+    savedAliases?: Map<string, string>;
+    fuzzball?: FuzzballLike | null;
+    timeZone?: string;
+  },
 ): WorkoutPreviewResult {
   const { headers, rows } = parseCsv(csvText);
-  const idx = (k: string) => headers.indexOf(mapping[k] ?? '');
+  const idx = (k: string) => {
+    const col = mapping[k];
+    if (!col) return -1;
+    const exact = headers.indexOf(col);
+    if (exact >= 0) return exact;
+    return headers.findIndex((h) => h.toLowerCase().trim() === col.toLowerCase().trim());
+  };
+
+  const canonicalIndex = buildCanonicalIndex(catalog);
+  const source = opts?.source ?? 'hevy';
+  const resolutions: Record<string, ExerciseMatchResult> = {};
+
   const out: ParsedWorkoutSetRow[] = [];
   const issues: RowIssue[] = [];
+  const skippedRows: SkippedWorkoutRow[] = [];
   const unmatchedSet = new Set<string>();
+  const workoutKeys = new Set<string>();
+  const blockKeys = new Set<string>();
   let skippedDuplicates = 0;
   let overwrittenDuplicates = 0;
 
+  const isZeroBasedSetIndex = (mapping.setNumber ?? '').toLowerCase().includes('set_index');
+
   rows.forEach((r, i) => {
     const rowNumber = i + 2;
-    const date = normalizeCsvDate(r[idx('date')] ?? '');
+    const rawDate = r[idx('date')] ?? '';
+    const parsedDt = parseWorkoutDateTime(rawDate, opts?.timeZone);
     const rawExerciseName = (r[idx('exercise')] ?? '').trim();
-    const rawW = Number(r[idx('weight')] || 0);
-    const reps = Number(r[idx('reps')]);
 
-    if (!date || !rawExerciseName || !Number.isFinite(reps) || reps < 0 || !Number.isFinite(rawW) || rawW < 0) {
-      issues.push({ rowNumber, severity: 'error', reason: 'Invalid date, exercise name, weight, or reps' });
+    if (!parsedDt || !rawExerciseName) {
+      const reason = !parsedDt ? 'Missing or unparseable start date' : 'Missing exercise name';
+      issues.push({ rowNumber, severity: 'error', reason });
+      skippedRows.push({ rowNumber, reason, rawExerciseName, rawDate });
       return;
     }
 
-    const matched = findExerciseByAlias(rawExerciseName, catalog);
-    if (!matched) unmatchedSet.add(rawExerciseName);
+    const rawWCell = (r[idx('weight')] ?? '').trim();
+    const rawRepsCell = (r[idx('reps')] ?? '').trim();
+    const rawDistCell = (r[idx('distance')] ?? '').trim();
+    const rawDurCell = (r[idx('duration')] ?? '').trim();
+
+    const hasWeight = rawWCell !== '' && Number.isFinite(Number(rawWCell));
+    const hasReps = rawRepsCell !== '' && Number.isFinite(Number(rawRepsCell));
+    const hasDist = rawDistCell !== '' && Number.isFinite(Number(rawDistCell));
+    const hasDur = rawDurCell !== '' && Number.isFinite(Number(rawDurCell));
+
+    if (
+      (rawWCell !== '' && !hasWeight) ||
+      (rawRepsCell !== '' && !hasReps) ||
+      (!hasWeight && !hasReps && !hasDist && !hasDur)
+    ) {
+      const reason = 'Malformed or missing weight, reps, duration, or distance';
+      issues.push({ rowNumber, severity: 'error', reason });
+      skippedRows.push({ rowNumber, reason, rawExerciseName, rawDate });
+      return;
+    }
+
+    const rawW = hasWeight ? Math.max(0, Number(rawWCell)) : 0;
+    const reps = hasReps ? Math.max(0, Math.round(Number(rawRepsCell))) : 0;
+    const distance_km = hasDist ? Number(rawDistCell) : null;
+    const duration_seconds = hasDur ? Math.round(Number(rawDurCell)) : null;
+
+    let matchRes = resolutions[rawExerciseName];
+    if (!matchRes) {
+      matchRes = matchExercisePipeline(rawExerciseName, {
+        source,
+        savedAliases: opts?.savedAliases,
+        catalog,
+        canonicalIndex,
+        fuzzball: opts?.fuzzball,
+      });
+      resolutions[rawExerciseName] = matchRes;
+    }
+    if (matchRes.status !== 'auto') unmatchedSet.add(rawExerciseName);
 
     const workoutName = (r[idx('workout')] ?? '').trim() || 'Imported Workout';
-    const setNumber = Number(r[idx('setNumber')]) || i + 1;
-    const setType = normalizeSetType(r[idx('setType')] ?? 'working');
+    const workoutDescription = (r[idx('description')] ?? '').trim();
+    const endDt = parseWorkoutDateTime(r[idx('endTime')] ?? '', opts?.timeZone);
+
+    const rawSetNum = r[idx('setNumber')];
+    const parsedSetIdx =
+      rawSetNum !== undefined && rawSetNum !== '' && Number.isFinite(Number(rawSetNum))
+        ? Number(rawSetNum)
+        : i;
+    const setIndex = parsedSetIdx;
+    const setNumber = isZeroBasedSetIndex ? parsedSetIdx + 1 : parsedSetIdx || i + 1;
+
+    const { setType, unknown: unknownSetType } = normalizeSetType(r[idx('setType')] ?? 'working');
+    if (unknownSetType) {
+      issues.push({
+        rowNumber,
+        severity: 'warning',
+        reason: `Unknown set_type "${r[idx('setType')]}" defaulted to working`,
+      });
+    }
+
     const weight_kg = Number(displayToKg(rawW, unit).toFixed(2));
     const rirRaw = r[idx('rir')];
     const rpeRaw = r[idx('rpe')];
-    const rir = rirRaw !== undefined && rirRaw !== '' && Number.isFinite(Number(rirRaw)) ? Number(rirRaw) : null;
-    const rpe = rpeRaw !== undefined && rpeRaw !== '' && Number.isFinite(Number(rpeRaw)) ? Number(rpeRaw) : null;
+    const rir =
+      rirRaw !== undefined && rirRaw !== '' && Number.isFinite(Number(rirRaw)) ? Number(rirRaw) : null;
+    const rpe =
+      rpeRaw !== undefined && rpeRaw !== '' && Number.isFinite(Number(rpeRaw)) ? Number(rpeRaw) : null;
     const supersetId = (r[idx('supersetId')] ?? '').trim() || null;
     const notes = (r[idx('notes')] ?? '').trim();
 
-    const fingerprint = `${date}|${rawExerciseName.toLowerCase()}|${setNumber}|${weight_kg}|${reps}`;
+    const fingerprint = `${parsedDt.timestampIso}|${rawExerciseName.toLowerCase()}|${setIndex}|${weight_kg}|${reps}`;
     const isDup = existingFingerprints.has(fingerprint);
     if (isDup && duplicateStrategy === 'skip') {
       skippedDuplicates += 1;
@@ -159,16 +285,27 @@ export function previewWorkoutsImport(
     if (isDup && duplicateStrategy === 'overwrite') overwrittenDuplicates += 1;
     existingFingerprints.add(fingerprint);
 
+    const wkKey = `${parsedDt.timestampIso}|${workoutName}`;
+    workoutKeys.add(wkKey);
+    blockKeys.add(`${wkKey}|${rawExerciseName}`);
+
     out.push({
-      date,
+      date: parsedDt.dateIso,
+      startTimestampIso: parsedDt.timestampIso,
+      endTimestampIso: endDt?.timestampIso ?? null,
       workoutName,
+      workoutDescription,
       rawExerciseName,
-      resolvedExerciseId: matched?.id ?? null,
-      muscleGroup: matched?.primary_muscle ?? 'other',
+      resolvedExerciseId: matchRes.matchedExercise?.id ?? null,
+      matchStatus: matchRes.status,
+      muscleGroup: matchRes.matchedExercise?.primary_muscle ?? matchRes.guessedMuscle,
+      setIndex,
       setNumber,
       setType,
       weight_kg,
       reps,
+      distance_km,
+      duration_seconds,
       rir,
       rpe,
       supersetId,
@@ -177,13 +314,36 @@ export function previewWorkoutsImport(
     });
   });
 
+  // Sort oldest-first ascending before saving (Hevy exports newest-first; stable within same workout)
+  out.sort((a, b) => a.startTimestampIso.localeCompare(b.startTimestampIso));
+
+  const resolutionList = Object.values(resolutions);
+  const autoMatchedCount = resolutionList.filter((r) => r.status === 'auto').length;
+  const needsReviewCount = resolutionList.filter((r) => r.status === 'needs_review').length;
+  const customCount = resolutionList.filter((r) => r.status === 'custom').length;
+
   return {
     rows: out,
+    rowsRead: rows.length,
+    workoutsCount: workoutKeys.size,
+    exerciseBlocksCount: blockKeys.size,
+    autoMatchedCount,
+    needsReviewCount,
+    customCount,
     skippedDuplicates,
     overwrittenDuplicates,
     issues,
+    skippedRows,
     unmatchedExercises: [...unmatchedSet],
+    resolutions,
   };
+}
+
+export function exportSkippedRowsCsv(skipped: SkippedWorkoutRow[]): string {
+  return toCsv(
+    ['row_number', 'reason', 'exercise_name', 'date'],
+    skipped.map((s) => [s.rowNumber, s.reason, s.rawExerciseName, s.rawDate]),
+  );
 }
 
 export function exportWorkoutsCsv(

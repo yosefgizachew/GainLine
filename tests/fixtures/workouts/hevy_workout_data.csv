@@ -1,0 +1,607 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Incline Bench Press (Smith Machine)",,"",0,"normal",55,8,,,9
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Incline Bench Press (Smith Machine)",,"",1,"normal",55,8,,,9.5
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Chest Press (Machine)",,"",0,"normal",60,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Chest Press (Machine)",,"",1,"normal",60,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","JM Press (Barbell)",,"",0,"normal",45,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","JM Press (Barbell)",,"",1,"normal",45,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","JM Press (Barbell)",,"",2,"normal",45,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","JM Press (Barbell)",,"",3,"normal",45,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Overhead Triceps Extension (Cable)",,"",0,"normal",45,9,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Overhead Triceps Extension (Cable)",,"",1,"normal",45,9,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Overhead Triceps Extension (Cable)",,"",2,"normal",45,8,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Behind the Back Curl (Cable)",,"",0,"normal",50,6,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Behind the Back Curl (Cable)",,"",1,"normal",50,4,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Behind the Back Curl (Cable)",,"",2,"normal",40,9,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Preacher Curl (Barbell)",,"",0,"normal",30,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Preacher Curl (Barbell)",,"",1,"normal",30,5,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Preacher Curl (Barbell)",,"",2,"normal",30,2,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Hammer Curl (Dumbbell)",,"",0,"normal",22.5,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Hammer Curl (Dumbbell)",,"",1,"normal",22.5,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Hammer Curl (Dumbbell)",,"",2,"normal",22.5,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Curls (Weighted)",,"",0,"normal",15,20,,,8
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Curls (Weighted)",,"",1,"normal",15,15,,,8
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Curls (Weighted)",,"",2,"normal",15,15,,,9.5
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Extension (Weighted)",,"",0,"normal",15,15,,,7
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Extension (Weighted)",,"",1,"normal",15,15,,,8
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lying Neck Extension (Weighted)",,"",2,"normal",15,10,,,8
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lateral Raise (Cable)",,"",0,"normal",19,10,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lateral Raise (Cable)",,"",1,"normal",19,8,,,10
+"Afternoon workout 💪","18 Dec 2026, 13:00","18 Dec 2026, 14:28","","Lateral Raise (Cable)",,"",2,"normal",19,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Incline Bench Press (Smith Machine)",,"",0,"normal",55,11,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Incline Bench Press (Smith Machine)",,"",1,"normal",55,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Chest Press (Machine)",,"",0,"normal",60,8,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Chest Press (Machine)",,"",1,"normal",60,6,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Iso-Lateral Low Row",,"",0,"normal",150,12,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Iso-Lateral Low Row",,"",1,"normal",150,9,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Iso-Lateral Low Row",,"",2,"normal",150,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Bent Over Row (Smith Machine)",,"",0,"normal",50,10,,,7
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Bent Over Row (Smith Machine)",,"",1,"normal",50,10,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Bent Over Row (Smith Machine)",,"",2,"normal",50,9,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lat Pulldown (Cable)",,"L",0,"normal",53,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lat Pulldown (Cable)",,"L",1,"normal",53,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lat Pulldown (Cable)",,"L",2,"normal",58.6,6,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Chest Supported Y Raise (Dumbbell)",,"",0,"normal",10,10,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Chest Supported Y Raise (Dumbbell)",,"",1,"normal",10,9,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Chest Supported Y Raise (Dumbbell)",,"",2,"normal",10,8,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,10,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,10,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",64,10,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lateral Raise (Cable)",,"",0,"normal",19,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lateral Raise (Cable)",,"",1,"normal",19,7,,,10
+"Back Width & Shoulder","17 Dec 2026, 10:31","17 Dec 2026, 11:57","","Lateral Raise (Cable)",,"",2,"normal",19,7,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Incline Bench Press (Smith Machine)",,"",0,"normal",55,9,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Incline Bench Press (Smith Machine)",,"",1,"normal",55,7,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Chest Press (Machine)",,"",0,"normal",60,9,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Chest Press (Machine)",,"",1,"normal",60,6,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Leg Extension (Machine)",,"",0,"normal",100,8,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Leg Extension (Machine)",,"",1,"dropset",95,5,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Leg Extension (Machine)",,"",2,"dropset",90,3,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Seated Leg Curl (Machine)",,"",0,"normal",100,10,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Seated Leg Curl (Machine)",,"",1,"dropset",95,5,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Seated Leg Curl (Machine)",,"",2,"dropset",90,3,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Romanian Deadlift (Barbell)",,"",0,"normal",95,7,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Romanian Deadlift (Barbell)",,"",1,"normal",95,6,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Hip Adduction (Machine)",,"",0,"normal",60,8,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Hip Adduction (Machine)",,"",1,"normal",60,7,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Lateral Raise (Cable)",,"",0,"normal",19,8,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Lateral Raise (Cable)",,"",1,"normal",19,7,,,10
+"Afternoon workout 💪","16 Dec 2026, 12:51","16 Dec 2026, 13:59","","Lateral Raise (Cable)",,"",2,"normal",19,7,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Incline Bench Press (Smith Machine)",,"",0,"normal",65,5,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Incline Bench Press (Smith Machine)",,"",1,"normal",65,3,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Chest Press (Machine)",,"",0,"normal",60,8,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Chest Press (Machine)",,"",1,"normal",60,6,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Extension (Cable)",,"",0,"normal",17,6,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Extension (Cable)",,"",1,"normal",13,10,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Extension (Cable)",,"",2,"normal",13,8,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Overhead Triceps Extension (Cable)",,"",0,"normal",45,10,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Overhead Triceps Extension (Cable)",,"",1,"normal",45,7,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Pushdown",,"",0,"normal",53,9,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Pushdown",,"",1,"normal",53,8,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Triceps Pushdown",,"",2,"normal",53,7,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Behind the Back Curl (Cable)",,"",0,"normal",50,5,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Behind the Back Curl (Cable)",,"",1,"normal",40,5,,,9
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Behind the Back Curl (Cable)",,"",2,"normal",40,5,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Preacher Curl (Barbell)",,"",0,"normal",30,7,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Preacher Curl (Barbell)",,"",1,"normal",30,5,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Preacher Curl (Barbell)",,"",2,"normal",30,5,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,9
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Hammer Curl (Dumbbell)",,"",2,"normal",20,10,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Lateral Raise (Cable)",,"",0,"normal",19,8,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Lateral Raise (Cable)",,"",1,"normal",19,7,,,10
+"Triceps & Biceps","15 Dec 2026, 10:59","15 Dec 2026, 12:32","","Lateral Raise (Cable)",,"",2,"normal",19,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Incline Bench Press (Smith Machine)",,"Always use 25 degrees.",0,"normal",65,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Incline Bench Press (Smith Machine)",,"Always use 25 degrees.",1,"normal",60,2,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Chest Press (Machine)",,"",0,"normal",60,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Chest Press (Machine)",,"",1,"normal",60,7,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Low Row",,"",0,"normal",150,10,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Low Row",,"",1,"normal",150,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Low Row",,"",2,"normal",150,5,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",53,9,,,9.5
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",53,9,,,9.5
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Seated Cable Row - Bar Wide Grip",,"",2,"normal",45,10,,,8
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Row (Machine)",,"",0,"normal",65,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Row (Machine)",,"",1,"normal",65,7,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Iso-Lateral Row (Machine)",,"",2,"normal",65,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Shrug (Barbell)",,"",0,"normal",130,10,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Shrug (Barbell)",,"",1,"normal",130,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Shrug (Barbell)",,"",2,"normal",130,7,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lateral Raise (Cable)",,"",0,"normal",19,8,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lateral Raise (Cable)",,"",1,"normal",19,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lateral Raise (Cable)",,"",2,"normal",19,6,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",64,9,,,10
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Curls (Weighted)",,"",0,"normal",10,25,,,8
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Curls (Weighted)",,"",1,"normal",10,20,,,8
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Curls (Weighted)",,"",2,"normal",10,20,,,9
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Extension (Weighted)",,"",0,"normal",10,20,,,8
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Extension (Weighted)",,"",1,"normal",10,20,,,8
+"Back Thickness & Shoulder","14 Dec 2026, 08:56","14 Dec 2026, 10:43","","Lying Neck Extension (Weighted)",,"",2,"normal",10,15,,,6
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Incline Bench Press (Dumbbell)",,"",0,"normal",25,7,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Incline Bench Press (Dumbbell)",,"",1,"normal",25,7,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Incline Bench Press (Dumbbell)",,"",2,"normal",25,5,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Chest Press (Machine)",,"",0,"normal",50,12,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Chest Press (Machine)",,"",1,"normal",50,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Chest Press (Machine)",,"",2,"normal",50,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Chest Fly (Machine)",,"",0,"normal",85,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Chest Fly (Machine)",,"",1,"normal",78,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Cable Fly Crossovers",,"",0,"normal",50,10,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Cable Fly Crossovers",,"",1,"normal",50,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","JM Press (Barbell)",,"",0,"normal",35,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","JM Press (Barbell)",,"",1,"normal",35,5,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","JM Press (Barbell)",,"",2,"normal",45,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","JM Press (Barbell)",,"",3,"normal",45,4,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Overhead Triceps Extension (Cable)",,"",0,"normal",45,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Overhead Triceps Extension (Cable)",,"",1,"normal",45,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Overhead Triceps Extension (Cable)",,"",2,"normal",37,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,7,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",64,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Lateral Raise (Cable)",,"",0,"normal",19,7,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Lateral Raise (Cable)",,"",1,"normal",19,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","11 Dec 2026, 14:56","11 Dec 2026, 16:34","","Lateral Raise (Cable)",,"",2,"normal",19,5,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Iso-Lateral Low Row",,"",0,"normal",150,8,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Iso-Lateral Low Row",,"",1,"normal",150,5,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Iso-Lateral Low Row",,"",2,"normal",150,5,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Lat Pulldown (Cable)",,"",0,"normal",58.5,10,,,7
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Lat Pulldown (Cable)",,"",1,"normal",58.6,6,,,7
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Lat Pulldown (Cable)",,"",2,"normal",58.6,6,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Bent Over Row (Smith Machine)",,"",0,"normal",50,10,,,8
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Bent Over Row (Smith Machine)",,"",1,"normal",50,10,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Bent Over Row (Smith Machine)",,"",2,"normal",50,8,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Shrug (Barbell)",,"",0,"normal",130,7,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Shrug (Barbell)",,"",1,"normal",130,7,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Shrug (Barbell)",,"",2,"normal",130,7,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Chest Supported Y Raise (Dumbbell)",,"",0,"normal",8,12,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Chest Supported Y Raise (Dumbbell)",,"",1,"normal",8,12,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Preacher Curl (Barbell)",,"",0,"normal",25,11,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Preacher Curl (Barbell)",,"",1,"normal",25,9,,,10
+"Afternoon workout 💪","10 Dec 2026, 11:40","10 Dec 2026, 12:43","","Preacher Curl (Barbell)",,"",2,"normal",25,9,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Leg Extension (Machine)",,"",0,"normal",100,9,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Leg Extension (Machine)",,"",1,"normal",100,7,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Leg Extension (Machine)",,"",2,"normal",100,6,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Seated Leg Curl (Machine)",,"",0,"normal",100,6,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Seated Leg Curl (Machine)",,"",1,"normal",90,5,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Seated Leg Curl (Machine)",,"",2,"normal",90,10,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Leg Press (Machine)",,"",0,"normal",130,4,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Leg Press (Machine)",,"",1,"normal",120,5,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Romanian Deadlift (Barbell)",,"",0,"normal",100,6,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Romanian Deadlift (Barbell)",,"",1,"normal",100,5,,,
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Squat (Smith Machine)",,"",0,"normal",55,13,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Squat (Smith Machine)",,"",1,"normal",55,10,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Hip Adduction (Machine)",,"",0,"normal",40,20,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Hip Adduction (Machine)",,"",1,"normal",60,5,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Hip Abduction (Machine)",,"",0,"normal",40,10,,,9
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Standing Calf Raise (Smith)",,"",0,"normal",105,10,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Standing Calf Raise (Smith)",,"",1,"normal",55,30,,,10
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Curls (Weighted)",,"..........................  ..........\n\n\n..*.\n .........\nL",0,"normal",10,20,,,6
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Curls (Weighted)",,"..........................  ..........\n\n\n..*.\n .........\nL",1,"normal",10,20,,,6
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Curls (Weighted)",,"..........................  ..........\n\n\n..*.\n .........\nL",2,"normal",10,20,,,8
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Extension (Weighted)",,"",0,"normal",10,20,,,6
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Extension (Weighted)",,"",1,"normal",10,15,,,6
+"Afternoon workout 💪","9 Dec 2026, 14:39","9 Dec 2026, 16:34","","Lying Neck Extension (Weighted)",,"",2,"normal",10,15,,,6
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Incline Bench Press (Smith Machine)",,"",0,"normal",65,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Incline Bench Press (Smith Machine)",,"",1,"normal",60,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Incline Bench Press (Smith Machine)",,"",2,"normal",55,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",60,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Iso-Lateral Chest Press (Machine)",,"",2,"normal",60,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Low Cable Fly Crossovers",,"",0,"normal",50,7,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Low Cable Fly Crossovers",,"",1,"normal",50,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Low Cable Fly Crossovers",,"",2,"normal",40,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Extension (Cable)",,"",0,"normal",13,9,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Extension (Cable)",,"",1,"normal",13,7,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Extension (Cable)",,"",2,"normal",13,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Pushdown",,"",0,"normal",53,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Pushdown",,"",1,"normal",53,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Triceps Pushdown",,"",2,"normal",45,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,8,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,8,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",64,8,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Seated Overhead Press (Dumbbell)",,"",0,"normal",20,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Seated Overhead Press (Dumbbell)",,"",1,"normal",20,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Lateral Raise (Cable)",,"",0,"normal",17,11,,,
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Lateral Raise (Cable)",,"",1,"normal",17,10,,,10
+"Push A — Chest, Triceps & Shoulder Priority","8 Dec 2026, 15:10","8 Dec 2026, 16:56","","Lateral Raise (Cable)",,"",2,"normal",17,8,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Low Row",,"",0,"normal",140,6,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Low Row",,"",1,"normal",140,5,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Low Row",,"",2,"normal",140,5,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",52,10,,,9.5
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",52,10,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Seated Cable Row - Bar Wide Grip",,"",2,"normal",45.5,11,,,8
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Row (Machine)",,"",0,"normal",60,9,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Row (Machine)",,"",1,"normal",60,7,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Iso-Lateral Row (Machine)",,"",2,"normal",60,7,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Shrug (Barbell)",,"",0,"normal",130,12,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Shrug (Barbell)",,"",1,"normal",130,9,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Shrug (Barbell)",,"",2,"normal",80,20,,,6
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Behind the Back Curl (Cable)",,"",0,"normal",50,5,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Behind the Back Curl (Cable)",,"",1,"normal",40,7,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Preacher Curl (Barbell)",,"",0,"normal",25,8,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Preacher Curl (Barbell)",,"",1,"normal",25,7,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Preacher Curl (Barbell)",,"",2,"normal",25,6,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,10
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Curls (Weighted)",,"",0,"normal",10,20,,,6
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Curls (Weighted)",,"",1,"normal",10,15,,,6
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Curls (Weighted)",,"",2,"normal",10,15,,,8.5
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Extension (Weighted)",,"",0,"normal",10,15,,,6
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Extension (Weighted)",,"",1,"normal",10,15,,,6
+"Back Thickness & Biceps","7 Dec 2026, 08:33","7 Dec 2026, 09:59","","Lying Neck Extension (Weighted)",,"",2,"normal",10,15,,,7.5
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Incline Bench Press (Dumbbell)",,"",0,"normal",22.5,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Incline Bench Press (Dumbbell)",,"",1,"normal",22.5,8,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Incline Bench Press (Dumbbell)",,"",2,"normal",22.5,5,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",60,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,4,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Iso-Lateral Chest Press (Machine)",,"",2,"normal",60,4,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Chest Fly (Machine)",,"",0,"normal",78,8,,,9
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Chest Fly (Machine)",,"",1,"normal",78,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","JM Press (Barbell)",,"",0,"normal",35,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","JM Press (Barbell)",,"",1,"normal",35,5,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","JM Press (Barbell)",,"",2,"normal",45,5,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Overhead Triceps Extension (Cable)",,"",0,"normal",37,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Overhead Triceps Extension (Cable)",,"",1,"normal",29,10,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Overhead Triceps Extension (Cable)",,"",2,"normal",29,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,9,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,6,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",57,5,,,9
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Lateral Raise (Cable)",,"",0,"normal",17,10,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Lateral Raise (Cable)",,"",1,"normal",13,10,,,10
+"Push B — Chest, Triceps & Shoulder Priority","4 Dec 2026, 14:28","4 Dec 2026, 16:02","","Lateral Raise (Cable)",,"",2,"normal",13,8,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Iso-Lateral Low Row",,"",0,"normal",140,5,,,9
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Iso-Lateral Low Row",,"",1,"normal",140,5,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Iso-Lateral Low Row",,"",2,"normal",140,4,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Lat Pulldown (Cable)",,"",0,"normal",53,7,,,7.5
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Lat Pulldown (Cable)",,"",1,"normal",53,7,,,8
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Lat Pulldown (Cable)",,"",2,"normal",53,7,,,8.5
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Straight Arm Lat Pulldown (Cable)",,"",0,"normal",53,7,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Straight Arm Lat Pulldown (Cable)",,"",1,"normal",45,8,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Shrug (Barbell)",,"",0,"normal",125,12,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Shrug (Barbell)",,"",1,"normal",125,10,,,9
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Shrug (Barbell)",,"",2,"normal",75,15,,,6
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Chest Supported Y Raise (Dumbbell)",,"25 degree",0,"normal",8,10,,,8
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Chest Supported Y Raise (Dumbbell)",,"25 degree",1,"normal",8,8,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Behind the Back Curl (Cable)",,"",0,"normal",50,5,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Behind the Back Curl (Cable)",,"",1,"normal",40,6,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Preacher Curl (Barbell)",,"",0,"normal",25,8,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Preacher Curl (Barbell)",,"",1,"normal",25,5,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,10
+"Back Width & Biceps","3 Dec 2026, 14:22","3 Dec 2026, 15:45","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,9
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Leg Press (Machine)",,"",0,"normal",120,6,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Leg Press (Machine)",,"",1,"normal",120,5,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Leg Extension (Machine)",,"",0,"normal",100,7,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Leg Extension (Machine)",,"",1,"normal",100,5,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Leg Extension (Machine)",,"",2,"normal",100,5,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Seated Leg Curl (Machine)",,"",0,"normal",100,6,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Seated Leg Curl (Machine)",,"",1,"normal",90,9,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Seated Leg Curl (Machine)",,"",2,"normal",100,5,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Romanian Deadlift (Barbell)",,"",0,"normal",100,5,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Romanian Deadlift (Barbell)",,"",1,"normal",95,3,,,10
+"Afternoon workout 💪","2 Dec 2026, 13:14","2 Dec 2026, 14:34","","Hip Adduction (Machine)",,"",0,"normal",0,10,,,
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Incline Bench Press (Smith Machine)",,"",0,"normal",55,9,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Incline Bench Press (Smith Machine)",,"",1,"normal",55,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Incline Bench Press (Smith Machine)",,"",2,"normal",55,4,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",60,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,3,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Iso-Lateral Chest Press (Machine)",,"",2,"normal",50,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Low Cable Fly Crossovers",,"",0,"normal",50,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Low Cable Fly Crossovers",,"",1,"normal",50,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Low Cable Fly Crossovers",,"",2,"normal",40,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Extension (Cable)",,"",0,"normal",13,6,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Extension (Cable)",,"",1,"normal",13,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Extension (Cable)",,"",2,"normal",13,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Overhead Triceps Extension (Cable)",,"",0,"normal",29,4,,,6
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Overhead Triceps Extension (Cable)",,"",1,"normal",29,6,,,8
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Pushdown",,"",0,"normal",53,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Pushdown",,"",1,"normal",45,8,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Triceps Pushdown",,"",2,"normal",45,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,4,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Rear Delt Reverse Fly (Machine)",,"",2,"normal",50,7,,,7
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Seated Overhead Press (Dumbbell)",,"",0,"normal",20,4,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Seated Overhead Press (Dumbbell)",,"",1,"normal",20,3,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Lateral Raise (Cable)",,"",0,"normal",17,7,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Lateral Raise (Cable)",,"",1,"normal",17,5,,,10
+"Push A — Chest, Triceps & Shoulder Priority","1 Dec 2026, 12:24","1 Dec 2026, 14:16","","Lateral Raise (Cable)",,"",2,"normal",13,12,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Low Row",,"",0,"normal",140,7,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Low Row",,"",1,"normal",110,5,,,9.5
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Low Row",,"",2,"normal",110,5,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",53,8,,,9
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",53,7,,,8
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Seated Cable Row - Bar Wide Grip",,"",2,"normal",45,11,,,8
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Row (Machine)",,"",0,"normal",55,10,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Row (Machine)",,"",1,"normal",55,7,,,9
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Iso-Lateral Row (Machine)",,"",2,"normal",55,6,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Shrug (Barbell)",,"",0,"normal",130,10,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Shrug (Barbell)",,"",1,"normal",130,6,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Shrug (Barbell)",,"",2,"normal",80,15,,,9
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Behind the Back Curl (Cable)",,"",0,"normal",40,6,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Behind the Back Curl (Cable)",,"",1,"normal",40,4,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Preacher Curl (Barbell)",,"",0,"normal",25,8,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Preacher Curl (Barbell)",,"",1,"normal",25,6,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Preacher Curl (Barbell)",,"",2,"normal",25,4,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,10
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Curls (Weighted)",,"",0,"normal",10,15,,,6
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Curls (Weighted)",,"",1,"normal",10,15,,,8
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Curls (Weighted)",,"",2,"normal",10,15,,,8
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Extension (Weighted)",,"",0,"normal",10,15,,,6
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Extension (Weighted)",,"",1,"normal",10,15,,,8
+"Back Thickness & Biceps","30 Nov 2026, 08:29","30 Nov 2026, 09:43","","Lying Neck Extension (Weighted)",,"",2,"normal",10,15,,,8.5
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Iso-Lateral Low Row",,"",0,"normal",150,5,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Iso-Lateral Low Row",,"",1,"normal",130,5,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Iso-Lateral Low Row",,"",2,"normal",130,4,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Seated Cable Row - V Grip (Cable)",,"",0,"normal",63,10,,,9
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Seated Cable Row - V Grip (Cable)",,"",1,"normal",73,6,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Lat Pulldown (Cable)",,"",0,"normal",53,10,,,8
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Lat Pulldown (Cable)",,"",1,"normal",53,8,,,8
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Shrug (Barbell)",,"",0,"normal",120,10,,,8
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Shrug (Barbell)",,"",1,"normal",120,10,,,9
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Shrug (Barbell)",,"",2,"normal",80,20,,,9
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Behind the Back Curl (Cable)",,"",0,"normal",50,5,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Behind the Back Curl (Cable)",,"",1,"normal",40,6,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Preacher Curl (Barbell)",,"",0,"normal",25,11,,,10
+"Back width n biceps","26 Nov 2026, 12:10","26 Nov 2026, 13:47","","Preacher Curl (Barbell)",,"",1,"normal",25,7,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Leg Extension (Machine)",,"",0,"normal",100,6,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Leg Extension (Machine)",,"",1,"normal",100,6,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Leg Extension (Machine)",,"",2,"normal",100,5,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Leg Press (Machine)",,"",0,"normal",120,5,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Leg Press (Machine)",,"",1,"normal",110,5,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Seated Leg Curl (Machine)",,"",0,"normal",100,3,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Seated Leg Curl (Machine)",,"",1,"normal",90,9,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Seated Leg Curl (Machine)",,"",2,"normal",90,6,,,10
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Hip Adduction (Machine)",,"",0,"normal",40,10,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Hip Adduction (Machine)",,"",1,"normal",40,10,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Hip Abduction (Machine)",,"",0,"normal",40,10,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Hip Abduction (Machine)",,"",1,"normal",30,10,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Romanian Deadlift (Barbell)",,"",0,"normal",95,6,,,8
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Romanian Deadlift (Barbell)",,"",1,"normal",95,8,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Standing Calf Raise (Barbell)",,"Second for gastromenius",0,"normal",85,25,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Standing Calf Raise (Barbell)",,"Second for gastromenius",1,"normal",105,12,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Squat (Smith Machine)",,"Glute squat",0,"normal",55,10,,,8
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Squat (Smith Machine)",,"Glute squat",1,"normal",55,10,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Curls (Weighted)",,"",0,"normal",10,15,,,7.5
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Curls (Weighted)",,"",1,"normal",10,15,,,9
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Curls (Weighted)",,"",2,"normal",10,10,,,8.5
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Extension (Weighted)",,"",0,"normal",10,20,,,8
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Extension (Weighted)",,"",1,"normal",10,15,,,8
+"Afternoon workout 💪","25 Nov 2026, 13:05","25 Nov 2026, 14:47","","Lying Neck Extension (Weighted)",,"",2,"normal",10,15,,,9
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",60,8,,,9
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,5,,,9.5
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Iso-Lateral Chest Press (Machine)",,"",2,"normal",60,2,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Low Cable Fly Crossovers",,"",0,"normal",50,8,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Low Cable Fly Crossovers",,"",1,"normal",50,5,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Low Cable Fly Crossovers",,"",2,"normal",40,7,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Incline Bench Press (Dumbbell)",,"",0,"normal",22.5,7,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Incline Bench Press (Dumbbell)",,"",1,"normal",22.5,4,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Incline Bench Press (Dumbbell)",,"",2,"normal",22.5,5,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Extension (Cable)",,"",0,"normal",18,4,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Extension (Cable)",,"",1,"normal",13,7,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Extension (Cable)",,"",2,"normal",13,6,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Pushdown",,"",0,"normal",53,6,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Pushdown",,"",1,"normal",53,5,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Triceps Pushdown",,"",2,"normal",53,4,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,7,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",64,7,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Seated Overhead Press (Dumbbell)",,"",0,"normal",20,6,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Lateral Raise (Cable)",,"",0,"normal",13,11,,,10
+"Push A(Upper chest and long head triceps)","24 Nov 2026, 16:21","24 Nov 2026, 17:49","","Lateral Raise (Cable)",,"",1,"normal",13,6,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Low Row",,"",0,"normal",140,5,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Low Row",,"",1,"normal",140,5,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Low Row",,"",2,"normal",80,10,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",53,9,,,9
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",53,9,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Seated Cable Row - Bar Wide Grip",,"",2,"normal",37,10,,,6
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Row (Machine)",,"",0,"normal",50,12,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Row (Machine)",,"",1,"normal",50,11,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Iso-Lateral Row (Machine)",,"",2,"normal",50,7,,,9.5
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Behind the Back Curl (Cable)",,"",0,"normal",50,5,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Behind the Back Curl (Cable)",,"",1,"normal",40,8,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Preacher Curl (Barbell)",,"",0,"normal",25,9,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Preacher Curl (Barbell)",,"",1,"normal",25,4,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Preacher Curl (Barbell)",,"",2,"normal",25,5,,,9.5
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,10
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Curls (Weighted)",,"",0,"normal",10,15,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Curls (Weighted)",,"",1,"normal",10,10,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Curls (Weighted)",,"",2,"normal",10,10,,,9
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Extension (Weighted)",,"",0,"normal",10,15,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Extension (Weighted)",,"",1,"normal",10,12,,,8
+"Back thickness and biceps","23 Nov 2026, 11:04","23 Nov 2026, 12:44","","Lying Neck Extension (Weighted)",,"",2,"normal",10,10,,,9
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Chest Fly (Machine)",,"",0,"normal",78,6,,,9
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Chest Fly (Machine)",,"",1,"normal",78,6,,,9.5
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Chest Fly (Machine)",,"",2,"normal",78,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Low Cable Fly Crossovers",,"",0,"normal",50,7,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Low Cable Fly Crossovers",,"",1,"normal",40,6,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Cable Fly Crossovers",,"",0,"normal",50,8,,,9.5
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Cable Fly Crossovers",,"",1,"normal",50,7,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","JM Press (Barbell)",,"",0,"normal",45,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","JM Press (Barbell)",,"",1,"normal",45,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","JM Press (Barbell)",,"",2,"normal",45,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","JM Press (Barbell)",,"",3,"normal",45,2,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","JM Press (Barbell)",,"",4,"normal",35,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Triceps Kickback (Cable)",,"",0,"normal",18,5,,,8.5
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Triceps Kickback (Cable)",,"",1,"normal",13,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",64,8,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",57,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Lateral Raise (Cable)",,"",0,"normal",17,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Lateral Raise (Cable)",,"",1,"normal",13,8,,,10
+"Push B(Lower chest and medial and lateral triceps)","20 Nov 2026, 10:16","20 Nov 2026, 11:50","","Lateral Raise (Cable)",,"",2,"normal",13,8,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Iso-Lateral Low Row",,"Both hand",0,"normal",120,8,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Iso-Lateral Low Row",,"Both hand",1,"normal",120,5,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Iso-Lateral Low Row",,"Both hand",2,"normal",120,3,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Seated Cable Row - V Grip (Cable)",,"",0,"normal",65,7,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Seated Cable Row - V Grip (Cable)",,"",1,"normal",65,5,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Lat Pulldown (Cable)",,"",0,"normal",65,5,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Lat Pulldown (Cable)",,"",1,"normal",65,3,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Shrug (Barbell)",,"",0,"normal",115,8,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Shrug (Barbell)",,"",1,"normal",115,7,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Shrug (Barbell)",,"",2,"normal",115,17,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Behind the Back Curl (Cable)",,"",0,"normal",40,5,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Behind the Back Curl (Cable)",,"",1,"normal",30,3,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Preacher Curl (Barbell)",,"",0,"normal",25,7,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Preacher Curl (Barbell)",,"",1,"normal",25,5,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Hammer Curl (Dumbbell)",,"",0,"normal",20,10,,,10
+"Back width n biceps","19 Nov 2026, 13:59","19 Nov 2026, 15:27","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",60,5,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,3,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Iso-Lateral Chest Press (Machine)",,"",2,"normal",60,1,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Low Cable Fly Crossovers",,"",0,"normal",50,5,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Low Cable Fly Crossovers",,"",1,"normal",40,7,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Low Cable Fly Crossovers",,"",2,"normal",40,5,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Incline Bench Press (Dumbbell)",,"",0,"normal",20,7,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Incline Bench Press (Dumbbell)",,"",1,"normal",20,3,,,8
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Incline Bench Press (Dumbbell)",,"",2,"normal",20,5,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Extension (Cable)",,"",0,"normal",13,4,,,9.5
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Extension (Cable)",,"",1,"normal",13,4,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Extension (Cable)",,"",2,"normal",13,3,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Pushdown",,"",0,"normal",53,4,,,9.5
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Pushdown",,"",1,"normal",53,4,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Triceps Pushdown",,"",2,"normal",45,6,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",57,7,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",57,7,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Seated Overhead Press (Dumbbell)",,"",0,"normal",15,10,,,9.5
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Lateral Raise (Cable)",,"",0,"normal",17,6,,,10
+"Push A(Upper chest and long head triceps)","17 Nov 2026, 15:30","17 Nov 2026, 16:33","","Lateral Raise (Cable)",,"",1,"normal",17,4,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Iso-Lateral Low Row",,"Two hand weight",0,"normal",140,4,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Iso-Lateral Low Row",,"Two hand weight",1,"normal",140,3,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",53,9,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",53,7,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Seated Cable Row - Bar Wide Grip",,"",2,"normal",21,10,,,6
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Iso-Lateral Row (Machine)",,"One hand weight",0,"normal",50,6,,,9.5
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Iso-Lateral Row (Machine)",,"One hand weight",1,"normal",50,5,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Iso-Lateral Row (Machine)",,"One hand weight",2,"normal",50,5,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Behind the Back Curl (Cable)",,"",0,"normal",30,9,,,8.5
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Behind the Back Curl (Cable)",,"",1,"normal",30,6,,,9.5
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Preacher Curl (Barbell)",,"",0,"normal",25,9,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Preacher Curl (Barbell)",,"",1,"normal",25,7,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Preacher Curl (Barbell)",,"",2,"normal",25,4,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Hammer Curl (Dumbbell)",,"",0,"normal",20,10,,,10
+"Back thickness and biceps","16 Nov 2026, 11:53","16 Nov 2026, 12:48","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,9.5
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Chest Fly (Machine)",,"",0,"normal",78,7,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Chest Fly (Machine)",,"",1,"normal",78,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Chest Fly (Machine)",,"",2,"normal",78,2,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Low Cable Fly Crossovers",,"",0,"normal",40,8,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Low Cable Fly Crossovers",,"",1,"normal",40,6,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Cable Fly Crossovers",,"",0,"normal",40,11,,,9
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Cable Fly Crossovers",,"",1,"normal",40,8,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","JM Press (Barbell)",,"",0,"normal",45,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","JM Press (Barbell)",,"",1,"normal",45,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","JM Press (Barbell)",,"",2,"normal",45,2,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","JM Press (Barbell)",,"",3,"normal",45,2,,,
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Triceps Kickback (Cable)",,"",0,"normal",13,6,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Triceps Kickback (Cable)",,"",1,"normal",13,5,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",57,8,,,9
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",57,6,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Lateral Raise (Cable)",,"",0,"normal",17,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Lateral Raise (Cable)",,"",1,"normal",15,4,,,10
+"Push B(Lower chest and medial and lateral triceps)","13 Nov 2026, 08:36","13 Nov 2026, 09:26","","Lateral Raise (Cable)",,"",2,"normal",13,5,,,9.5
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Iso-Lateral Low Row",,"",0,"normal",90,8,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Iso-Lateral Low Row",,"",1,"normal",90,5,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Iso-Lateral Low Row",,"",2,"normal",90,3,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Seated Cable Row - V Grip (Cable)",,"",0,"normal",63,7,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Seated Cable Row - V Grip (Cable)",,"",1,"normal",63,6,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Lat Pulldown (Cable)",,"",0,"normal",63,5,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Lat Pulldown (Cable)",,"",1,"normal",63,3,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Shrug (Barbell)",,"",0,"normal",105,10,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Shrug (Barbell)",,"",1,"normal",85,15,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Behind the Back Curl (Cable)",,"",0,"normal",30,9,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Behind the Back Curl (Cable)",,"",1,"normal",30,6,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Preacher Curl (Barbell)",,"",0,"normal",25,6,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Preacher Curl (Barbell)",,"",1,"normal",25,3,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Hammer Curl (Dumbbell)",,"",0,"normal",20,10,,,10
+"Back width n biceps","12 Nov 2026, 11:29","12 Nov 2026, 12:34","","Hammer Curl (Dumbbell)",,"",1,"normal",20,10,,,10
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",80,3,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",60,5,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Low Cable Fly Crossovers",,"",0,"normal",40,8,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Low Cable Fly Crossovers",,"",1,"normal",40,5,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Low Cable Fly Crossovers",,"",2,"normal",30,7,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Incline Bench Press (Dumbbell)",,"",0,"normal",20,6,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Incline Bench Press (Dumbbell)",,"",1,"normal",20,4,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Incline Bench Press (Dumbbell)",,"",2,"normal",20,4,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Overhead Triceps Extension (Cable)",,"",0,"normal",45,9,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Overhead Triceps Extension (Cable)",,"",1,"normal",37,10,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Overhead Triceps Extension (Cable)",,"",2,"normal",37,9,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Triceps Pushdown",,"",0,"normal",53,4,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Triceps Pushdown",,"",1,"normal",53,3,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Triceps Pushdown",,"",2,"normal",45,6,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",50,8,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",50,7,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Seated Overhead Press (Dumbbell)",,"",0,"normal",12.5,11,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Lateral Raise (Cable)",,"",0,"normal",13,11,,,
+"Push A(Upper chest and long head triceps)","10 Nov 2026, 09:54","10 Nov 2026, 10:50","","Lateral Raise (Cable)",,"",1,"normal",13,7,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Iso-Lateral Low Row",,"",0,"normal",65,6,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Iso-Lateral Low Row",,"",1,"normal",65,5,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Seated Cable Row - Bar Wide Grip",,"",0,"normal",53,7,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Seated Cable Row - Bar Wide Grip",,"",1,"normal",53,7,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Iso-Lateral Row (Machine)",,"",0,"normal",40,12,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Iso-Lateral Row (Machine)",,"",1,"normal",40,11,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Behind the Back Curl (Cable)",,"",0,"normal",30,9,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Behind the Back Curl (Cable)",,"",1,"normal",30,5,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Preacher Curl (Barbell)",,"",0,"normal",20,11,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Preacher Curl (Barbell)",,"",1,"normal",25,5,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Hammer Curl (Dumbbell)",,"",0,"normal",20,12,,,
+"Back thickness and biceps","9 Nov 2026, 13:30","9 Nov 2026, 14:18","","Hammer Curl (Dumbbell)",,"",1,"normal",20,9,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Chest Fly (Machine)",,"",0,"normal",78,6,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Chest Fly (Machine)",,"",1,"normal",78,5,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Chest Fly (Machine)",,"",2,"normal",78,3,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Low Cable Fly Crossovers",,"",0,"normal",40,6,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Low Cable Fly Crossovers",,"",1,"normal",30,6,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Cable Fly Crossovers",,"",0,"normal",30,10,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Cable Fly Crossovers",,"",1,"normal",30,9,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Triceps Pushdown",,"",0,"normal",45,7,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Triceps Pushdown",,"",1,"normal",45,5,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Triceps Pushdown",,"",2,"normal",45,3,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Triceps Kickback (Cable)",,"",0,"normal",13,4,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Triceps Kickback (Cable)",,"",1,"normal",13,4,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",50,7,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",50,5,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Lateral Raise (Cable)",,"",0,"normal",13,9,,,
+"Push B(Lower chest and medial and lateral triceps)","6 Nov 2026, 08:55","6 Nov 2026, 09:42","","Lateral Raise (Cable)",,"",1,"normal",13,7,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Iso-Lateral Low Row",,"",0,"normal",60,12,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Iso-Lateral Low Row",,"",1,"normal",60,12,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Seated Cable Row - V Grip (Cable)",,"",0,"normal",63,7,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Seated Cable Row - V Grip (Cable)",,"",1,"normal",63,5,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Lat Pulldown (Cable)",,"",0,"normal",63,3,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Lat Pulldown (Cable)",,"",1,"normal",53,5,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Shrug (Barbell)",,"",0,"normal",105,8,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Shrug (Barbell)",,"",1,"normal",75,15,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Behind the Back Curl (Cable)",,"",0,"normal",20,15,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Behind the Back Curl (Cable)",,"",1,"normal",20,10,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Preacher Curl (Barbell)",,"",0,"normal",20,6,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Preacher Curl (Barbell)",,"",1,"normal",20,5,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Hammer Curl (Dumbbell)",,"",0,"normal",20,10,,,
+"Back width n biceps","5 Nov 2026, 10:49","5 Nov 2026, 11:36","","Hammer Curl (Dumbbell)",,"",1,"normal",20,7,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Iso-Lateral Chest Press (Machine)",,"",0,"normal",80,5,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Iso-Lateral Chest Press (Machine)",,"",1,"normal",80,3,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Low Cable Fly Crossovers",,"",0,"normal",30,10,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Low Cable Fly Crossovers",,"",1,"normal",30,9,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Low Cable Fly Crossovers",,"",2,"normal",30,5,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Incline Bench Press (Dumbbell)",,"",0,"normal",17.5,8,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Incline Bench Press (Dumbbell)",,"",1,"normal",17.5,7,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Incline Bench Press (Dumbbell)",,"",2,"normal",17.5,6,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Overhead Triceps Extension (Cable)",,"",0,"normal",37,9,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Overhead Triceps Extension (Cable)",,"",1,"normal",37,9,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Overhead Triceps Extension (Cable)",,"",2,"normal",37,5,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Triceps Pushdown",,"",0,"normal",45,4,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Triceps Pushdown",,"",1,"normal",45,3,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Triceps Pushdown",,"",2,"normal",45,2,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Rear Delt Reverse Fly (Machine)",,"",0,"normal",43,10,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Rear Delt Reverse Fly (Machine)",,"",1,"normal",43,8,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Seated Overhead Press (Dumbbell)",,"",0,"normal",12.5,8,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Lateral Raise (Cable)",,"",0,"normal",13,8,,,
+"Push A(Upper chest and long head triceps)","4 Nov 2026, 15:12","4 Nov 2026, 16:14","","Lateral Raise (Cable)",,"",1,"normal",13,6,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Landmine Row",,"",0,"normal",65,6,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Landmine Row",,"",1,"normal",65,6,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Seated Cable Row - V Grip (Cable)",,"",0,"normal",73,9,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Seated Cable Row - V Grip (Cable)",,"",1,"normal",73,9,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Iso-Lateral Row (Machine)",,"",0,"normal",40,8,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Iso-Lateral Row (Machine)",,"",1,"normal",40,8,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Behind the Back Curl (Cable)",,"",0,"normal",20,8,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Behind the Back Curl (Cable)",,"",1,"normal",20,8,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Preacher Curl (Dumbbell)",,"",0,"normal",12.5,5,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Preacher Curl (Dumbbell)",,"",1,"normal",12.5,3,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Hammer Curl (Dumbbell)",,"",0,"normal",20,7,,,
+"Pull A(lower back, upper back, and biceps)","3 Nov 2026, 19:01","3 Nov 2026, 20:11","","Hammer Curl (Dumbbell)",,"",1,"normal",21,7,,,
