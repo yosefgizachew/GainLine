@@ -6,11 +6,15 @@ import type { OilLevel } from '#lib/photoPrompt/types';
 import { appState } from '#lib/state/app.svelte';
 import { CustomFoodSchema } from '#lib/validation/schemas';
 import Icon from '../../components/Icon.svelte';
+import PickerSheet from '../../components/ui/PickerSheet.svelte';
+import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
+import Switch from '../../components/ui/Switch.svelte';
 
 let tab = $state<'ethiopian' | 'foods' | 'meals'>('ethiopian');
 let search = $state('');
 let oilLevel = $state<OilLevel>('typical');
 let mealSlot = $state<MealSlot>('lunch');
+let slotPickerOpen = $state(false);
 
 let editingPreset = $state<EthiopianPreset | null>(null);
 let editServing = $state('');
@@ -244,16 +248,12 @@ function togglePick(id: string) {
             </button>
           {/each}
         </div>
-        <select
-          bind:value={mealSlot}
-          aria-label="Target meal slot"
-          class="min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium outline-none"
-        >
-          <option value="breakfast">Breakfast</option>
-          <option value="lunch">Lunch</option>
-          <option value="dinner">Dinner</option>
-          <option value="snack">Snack</option>
-        </select>
+        <div class="w-32">
+          <SelectTrigger
+            valueLabel={mealSlot.charAt(0).toUpperCase() + mealSlot.slice(1)}
+            onclick={() => (slotPickerOpen = true)}
+          />
+        </div>
       </div>
     </div>
 
@@ -394,10 +394,7 @@ function togglePick(id: string) {
           <input type="number" inputmode="decimal" step="any" bind:value={carbs} placeholder="Carbs (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--carbs)]" />
           <input type="number" inputmode="decimal" step="any" bind:value={fat} placeholder="Fat (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--fat)]" />
         </div>
-        <label class="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
-          <input type="checkbox" bind:checked={isFavorite} class="accent-[var(--accent)] h-4 w-4" />
-          Pin to one-tap quick log
-        </label>
+        <Switch checked={isFavorite} label="Pin to one-tap quick log" onchange={(v) => (isFavorite = v)} />
         {#if error}
           <p class="text-xs text-[var(--danger)]">{error}</p>
         {/if}
@@ -523,3 +520,17 @@ function togglePick(id: string) {
     </div>
   {/if}
 </div>
+
+<PickerSheet
+  open={slotPickerOpen}
+  title="Meal slot"
+  value={mealSlot}
+  options={[
+    { value: 'breakfast', label: 'Breakfast', badge: 'B', badgeColor: '#f59e0b' },
+    { value: 'lunch', label: 'Lunch', badge: 'L', badgeColor: '#10b981' },
+    { value: 'dinner', label: 'Dinner', badge: 'D', badgeColor: '#38bdf8' },
+    { value: 'snack', label: 'Snack', badge: 'S', badgeColor: '#c084fc' },
+  ]}
+  onSelect={(v) => (mealSlot = v as MealSlot)}
+  onClose={() => (slotPickerOpen = false)}
+/>

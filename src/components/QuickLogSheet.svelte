@@ -5,6 +5,7 @@ import type { FoodLogRecord, MealSlot } from '#lib/db/types';
 import { appState } from '#lib/state/app.svelte';
 import { FoodEntrySchema } from '#lib/validation/schemas';
 import Icon from './Icon.svelte';
+import Switch from './ui/Switch.svelte';
 
 interface Props {
   open: boolean;
@@ -271,16 +272,10 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
           </div>
 
           {#if !editing}
-            <div class="flex flex-wrap items-center gap-4 pt-1">
-              <label class="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
-                <input type="checkbox" bind:checked={saveAsFood} class="accent-[var(--accent)] h-4 w-4" />
-                Save as custom food
-              </label>
+            <div class="space-y-1 pt-1">
+              <Switch checked={saveAsFood} label="Save as custom food" onchange={(v) => (saveAsFood = v)} />
               {#if saveAsFood}
-                <label class="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
-                  <input type="checkbox" bind:checked={markFavorite} class="accent-[var(--accent)] h-4 w-4" />
-                  Pin to quick log
-                </label>
+                <Switch checked={markFavorite} label="Pin to quick log" onchange={(v) => (markFavorite = v)} />
               {/if}
             </div>
           {/if}

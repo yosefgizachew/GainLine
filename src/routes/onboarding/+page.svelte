@@ -15,6 +15,7 @@ import { ProfileInputSchema } from '#lib/validation/schemas';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
+import RangeSlider from '../../components/ui/RangeSlider.svelte';
 
 let units = $state<UnitSystem>('kg');
 let sex = $state<Sex>('male');
@@ -263,13 +264,12 @@ async function submit(e: SubmitEvent) {
               {kgToDisplay(rateMag, units).toFixed(2)} {units}/week
             </span>
           </div>
-          <input
-            type="range"
-            min="0.1"
-            max="1.0"
-            step="0.05"
-            bind:value={rateMag}
-            class="w-full accent-[var(--accent)] h-2"
+          <RangeSlider
+            min={0.1}
+            max={1.0}
+            step={0.05}
+            value={rateMag}
+            onchange={(v) => (rateMag = v)}
           />
           <p class="text-[11px] text-[var(--text-subtle)]">
             Stored in metric (kg). Estimates use Mifflin-St Jeor and 1 kg ≈ 7,700 kcal.

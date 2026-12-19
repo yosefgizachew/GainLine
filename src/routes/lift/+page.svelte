@@ -6,17 +6,26 @@
     filterExercises,
     MUSCLE_GROUPS,
     type SetType,
+    type WorkoutSetRecord,
   } from '#lib/exercises/index';
   import { estimate1RmEpley } from '#lib/lifting/pr';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
   import { displayToKg, formatShortDate, kgToDisplay } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import NumberStepper from '../../components/ui/NumberStepper.svelte';
+  import RestTimerSheet from '../../components/ui/RestTimerSheet.svelte';
+  import RirSheet from '../../components/ui/RirSheet.svelte';
+  import SetTypeSheet from '../../components/ui/SetTypeSheet.svelte';
 
   let showPicker = $state(false);
   let pickerSearch = $state('');
   let routineName = $state('');
   let showSaveRoutine = $state(false);
+
+  let setTypeTarget = $state<WorkoutSetRecord | null>(null);
+  let rirTarget = $state<WorkoutSetRecord | null>(null);
+  let restSheetOpen = $state(false);
 
   onMount(() => {
     void liftingState.ensureLoaded();
@@ -50,6 +59,13 @@
     const s = sec % 60;
     return `${m}:${String(s).padStart(2, '0')}`;
   }
+
+  function setBadgeLabel(s: WorkoutSetRecord): { text: string; color: string } {
+    if (s.set_type === 'warm-up') return { text: 'W', color: '#f59e0b' };
+    if (s.set_type === 'drop') return { text: 'D', color: '#c084fc' };
+    if (s.set_type === 'failure') return { text: 'F', color: '#f43f5e' };
+    return { text: String(s.set_number), color: '#10b981' };
+  }
 </script>
 
 <div class="space-y-5">
@@ -75,25 +91,29 @@
         href={resolve('/exercises')}
         class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
       >
-        Library ({liftingState.allExercises.length})
+        Library
       </a>
     </div>
   </header>
 
-  {#if liftingState.restSecondsLeft > 0}
-    <div class="flex items-center justify-between rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-2.5">
-      <span class="text-xs font-semibold text-[var(--accent)]">
-        Rest timer: <span class="text-sm font-bold tabular-nums">{formatTimer(liftingState.restSecondsLeft)}</span>
-      </span>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick={() => liftingState.startRestTimer(liftingState.restSecondsLeft + 30)} class="text-xs font-semibold cursor-pointer">+30s</button>
-        <button type="button" onclick={() => liftingState.stopRestTimer()} class="text-xs text-[var(--text-muted)] cursor-pointer">Skip</button>
-      </div>
-    </div>
-  {/if}
+  <button
+    type="button"
+    onclick={() => (restSheetOpen = true)}
+    class="w-full flex items-center justify-between rounded-2xl border px-4 py-2.5 cursor-pointer {liftingState.restSecondsLeft > 0
+      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+      : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+  >
+    <span class="text-xs font-semibold">
+      {liftingState.restSecondsLeft > 0
+        ? `Rest timer: ${formatTimer(liftingState.restSecondsLeft)}`
+        : 'Rest timer (tap to set)'}
+    </span>
+    <span class="text-xs font-semibold">
+      {liftingState.restSecondsLeft > 0 ? 'Adjust' : '90s'}
+    </span>
+  </button>
 
   {#if liftingState.activeWorkout}
-    <!-- Active Workout -->
     <section class="space-y-4">
       <div class="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
         <div>
@@ -138,18 +158,24 @@
 
       {#each activeExercisesInWorkout as we (we.id)}
         {@const ex = liftingState.exerciseById.get(we.exercise_id)}
+        {@const note = liftingState.exerciseNotes[we.exercise_id]}
         {@const weSets = liftingState.sets
           .filter((s) => s.workout_exercise_id === we.id && !s.deleted_at)
           .sort((a, b) => a.set_number - b.set_number)}
         <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <a href={resolve('/exercises/[slug]', { slug: we.exercise_id })} class="text-sm font-bold text-[var(--accent)] hover:underline truncate">
-              {ex?.name ?? we.exercise_id}
-            </a>
+            <div class="min-w-0">
+              <a href={resolve('/exercises/[slug]', { slug: we.exercise_id })} class="text-sm font-bold text-[var(--accent)] hover:underline truncate block">
+                {ex?.name ?? we.exercise_id}
+              </a>
+              {#if note}
+                <p class="text-[11px] text-[var(--text-muted)] truncate">Note: {note}</p>
+              {/if}
+            </div>
             <button
               type="button"
               onclick={() => liftingState.addSet(we.id)}
-              class="h-8 px-2.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
+              class="h-9 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer shrink-0"
             >
               + Set
             </button>
@@ -157,72 +183,68 @@
 
           <div class="space-y-2">
             <div class="grid grid-cols-12 gap-1.5 text-[10px] font-semibold uppercase text-[var(--text-subtle)] px-1">
-              <span class="col-span-2">Type</span>
-              <span class="col-span-3">{appState.units}</span>
-              <span class="col-span-2">Reps</span>
-              <span class="col-span-2">RIR</span>
-              <span class="col-span-3 text-right">Done</span>
+              <span class="col-span-2">Set</span>
+              <span class="col-span-4 text-center">{appState.units}</span>
+              <span class="col-span-3 text-center">Reps</span>
+              <span class="col-span-2 text-center">RIR</span>
+              <span class="col-span-1 text-right">✓</span>
             </div>
             {#each weSets as s (s.id)}
+              {@const badge = setBadgeLabel(s)}
               {@const e1rm = estimate1RmEpley(s.weight_kg, s.reps)}
               <div class="grid grid-cols-12 gap-1.5 items-center">
-                <select
-                  value={s.set_type}
-                  onchange={(e) => liftingState.updateSet(s.id, { set_type: (e.currentTarget.value as SetType) })}
-                  class="col-span-2 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-1 text-[10px]"
-                >
-                  <option value="working">Work</option>
-                  <option value="warm-up">Warm</option>
-                  <option value="drop">Drop</option>
-                  <option value="failure">Fail</option>
-                </select>
-                <input
-                  type="number"
-                  inputmode="decimal"
-                  step="0.5"
-                  value={Number(kgToDisplay(s.weight_kg, appState.units).toFixed(1))}
-                  onchange={(e) =>
-                    liftingState.updateSet(s.id, {
-                      weight_kg: displayToKg(Number(e.currentTarget.value) || 0, appState.units),
-                    })}
-                  class="col-span-3 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums"
-                />
-                <input
-                  type="number"
-                  inputmode="numeric"
-                  value={s.reps}
-                  onchange={(e) => liftingState.updateSet(s.id, { reps: Math.max(0, Number(e.currentTarget.value) || 0) })}
-                  class="col-span-2 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums"
-                />
-                <input
-                  type="number"
-                  inputmode="decimal"
-                  step="0.5"
-                  min="0"
-                  max="10"
-                  value={s.rir ?? 2}
-                  onchange={(e) => liftingState.updateSet(s.id, { rir: Number(e.currentTarget.value) })}
-                  class="col-span-2 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums"
-                />
-                <div class="col-span-3 flex items-center justify-end gap-1">
+                <div class="col-span-2">
+                  <button
+                    type="button"
+                    onclick={() => (setTypeTarget = s)}
+                    class="h-10 w-10 rounded-xl border border-[var(--border)] text-xs font-bold inline-flex items-center justify-center cursor-pointer active:scale-95 transition"
+                    style:background="{badge.color}20"
+                    style:color={badge.color}
+                    aria-label="Set {s.set_number} type"
+                  >
+                    {badge.text}
+                  </button>
+                </div>
+                <div class="col-span-4">
+                  <NumberStepper
+                    decimal={true}
+                    step={appState.units === 'lb' ? 5 : 2.5}
+                    value={Number(kgToDisplay(s.weight_kg, appState.units).toFixed(1))}
+                    onchange={(val) =>
+                      liftingState.updateSet(s.id, {
+                        weight_kg: displayToKg(val, appState.units),
+                      })}
+                    ariaLabel="Weight"
+                  />
+                </div>
+                <div class="col-span-3">
+                  <NumberStepper
+                    step={1}
+                    value={s.reps}
+                    onchange={(val) => liftingState.updateSet(s.id, { reps: Math.round(val) })}
+                    ariaLabel="Reps"
+                  />
+                </div>
+                <div class="col-span-2">
+                  <button
+                    type="button"
+                    onclick={() => (rirTarget = s)}
+                    class="w-full h-10 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold tabular-nums cursor-pointer"
+                  >
+                    {s.rir ?? 2}
+                  </button>
+                </div>
+                <div class="col-span-1 flex justify-end">
                   <button
                     type="button"
                     onclick={() => liftingState.toggleSetComplete(s.id)}
                     title="e1RM ~{kgToDisplay(e1rm, appState.units).toFixed(1)} {appState.units}"
-                    class="h-9 w-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer {s.completed_at
+                    class="h-10 w-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer {s.completed_at
                       ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950'
                       : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
                     aria-label="Complete set"
                   >
                     <Icon name="check" size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    onclick={() => liftingState.deleteSet(s.id)}
-                    class="h-9 w-8 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
-                    aria-label="Delete set"
-                  >
-                    <Icon name="trash" size={13} />
                   </button>
                 </div>
               </div>
@@ -240,7 +262,6 @@
       </button>
     </section>
   {:else}
-    <!-- Start Workout / Routines / Weekly Volume -->
     <div class="grid grid-cols-2 gap-2.5">
       <button
         type="button"
@@ -282,7 +303,6 @@
       </section>
     {/if}
 
-    <!-- Weekly hard-set counts -->
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-semibold">Weekly hard sets</h2>
@@ -299,7 +319,6 @@
       </div>
     </section>
 
-    <!-- Past workouts -->
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
       <div class="px-4 py-3 border-b border-[var(--border)]/70">
         <h2 class="text-sm font-semibold">Recent workouts</h2>
@@ -329,6 +348,29 @@
     </section>
   {/if}
 </div>
+
+<SetTypeSheet
+  open={Boolean(setTypeTarget)}
+  setNumber={setTypeTarget?.set_number ?? 1}
+  value={(setTypeTarget?.set_type ?? 'working') as SetType}
+  onSelect={(t) => setTypeTarget && liftingState.updateSet(setTypeTarget.id, { set_type: t })}
+  onRemove={() => setTypeTarget && liftingState.deleteSet(setTypeTarget.id)}
+  onClose={() => (setTypeTarget = null)}
+/>
+
+<RirSheet
+  open={Boolean(rirTarget)}
+  value={rirTarget?.rir ?? 2}
+  onSelect={(rir) => rirTarget && liftingState.updateSet(rirTarget.id, { rir })}
+  onClose={() => (rirTarget = null)}
+/>
+
+<RestTimerSheet
+  open={restSheetOpen}
+  seconds={liftingState.restSecondsLeft}
+  onStart={(s) => liftingState.startRestTimer(s)}
+  onClose={() => (restSheetOpen = false)}
+/>
 
 {#if showPicker}
   <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs">

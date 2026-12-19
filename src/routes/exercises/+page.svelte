@@ -8,10 +8,12 @@
     type EquipmentSlug,
     type MuscleSlug,
   } from '#lib/exercises/index';
-  import { liftingState } from '#lib/state/lifting.svelte';
   import { appState } from '#lib/state/app.svelte';
+  import { liftingState } from '#lib/state/lifting.svelte';
   import Icon from '../../components/Icon.svelte';
   import MuscleMap from '../../components/MuscleMap.svelte';
+  import PickerSheet, { type PickerOption } from '../../components/ui/PickerSheet.svelte';
+  import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
   let selectedMuscle = $state<MuscleSlug | null>(null);
   let search = $state('');
@@ -21,6 +23,12 @@
   let favoritesOnly = $state(false);
   let showMyEquipmentModal = $state(false);
   let showCustomModal = $state(false);
+
+  let regionPickerOpen = $state(false);
+  let eqPickerOpen = $state(false);
+  let customMusclePickerOpen = $state(false);
+  let customEqPickerOpen = $state(false);
+  let customMechPickerOpen = $state(false);
 
   let customName = $state('');
   let customMuscle = $state<MuscleSlug>('chest');
@@ -48,11 +56,23 @@
     }),
   );
 
-  async function toggleEquipmentChoice(eq: EquipmentSlug) {
-    const cur = liftingState.myEquipment;
-    const next = cur.includes(eq) ? cur.filter((x) => x !== eq) : [...cur, eq];
-    await liftingState.setMyEquipment(next);
-  }
+  const equipmentOptions: PickerOption[] = [
+    { value: 'all', label: 'All equipment' },
+    ...(Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]).map((eq) => ({
+      value: eq,
+      label: EQUIPMENT_LABELS[eq],
+    })),
+  ];
+
+  const myEquipmentOptions: PickerOption[] = (Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]).map((eq) => ({
+    value: eq,
+    label: EQUIPMENT_LABELS[eq],
+  }));
+
+  const muscleOptions: PickerOption[] = MUSCLE_GROUPS.map((m) => ({
+    value: m.slug,
+    label: m.name,
+  }));
 
   async function createCustomExercise(e: SubmitEvent) {
     e.preventDefault();
@@ -116,7 +136,7 @@
     <div class="flex items-center gap-1.5">
       <button
         type="button"
-        onclick={() => (showMyEquipmentModal = !showMyEquipmentModal)}
+        onclick={() => (showMyEquipmentModal = true)}
         class="h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer {liftingState.myEquipment.length > 0 ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}"
       >
         My gear ({liftingState.myEquipment.length || 'All'})
@@ -131,28 +151,6 @@
     </div>
   </header>
 
-  {#if showMyEquipmentModal}
-    <section class="rounded-3xl border border-[var(--accent)]/40 bg-[var(--bg-card)] p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <p class="text-sm font-semibold">My equipment</p>
-        <button type="button" onclick={() => (showMyEquipmentModal = false)} class="text-xs text-[var(--text-muted)] cursor-pointer">Done</button>
-      </div>
-      <div class="flex flex-wrap gap-1.5">
-        {#each (Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]) as eq (eq)}
-          <button
-            type="button"
-            onclick={() => toggleEquipmentChoice(eq)}
-            class="rounded-xl border px-2.5 py-1.5 text-xs font-medium cursor-pointer {liftingState.myEquipment.includes(eq)
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
-          >
-            {EQUIPMENT_LABELS[eq]}
-          </button>
-        {/each}
-      </div>
-    </section>
-  {/if}
-
   {#if showCustomModal}
     <form onsubmit={createCustomExercise} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
       <h2 class="text-sm font-semibold">New private custom exercise</h2>
@@ -163,20 +161,18 @@
         class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
       />
       <div class="grid grid-cols-3 gap-2">
-        <select bind:value={customMuscle} class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs">
-          {#each MUSCLE_GROUPS as mg (mg.slug)}
-            <option value={mg.slug}>{mg.name}</option>
-          {/each}
-        </select>
-        <select bind:value={customEquipment} class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs">
-          {#each (Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]) as eq (eq)}
-            <option value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-          {/each}
-        </select>
-        <select bind:value={customMechanic} class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs">
-          <option value="compound">Compound</option>
-          <option value="isolation">Isolation</option>
-        </select>
+        <SelectTrigger
+          valueLabel={MUSCLE_GROUPS.find((m) => m.slug === customMuscle)?.name ?? customMuscle}
+          onclick={() => (customMusclePickerOpen = true)}
+        />
+        <SelectTrigger
+          valueLabel={EQUIPMENT_LABELS[customEquipment]}
+          onclick={() => (customEqPickerOpen = true)}
+        />
+        <SelectTrigger
+          valueLabel={customMechanic === 'compound' ? 'Compound' : 'Isolation'}
+          onclick={() => (customMechPickerOpen = true)}
+        />
       </div>
       <div class="flex gap-2">
         <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer">Save</button>
@@ -196,7 +192,7 @@
       <button
         type="button"
         onclick={() => (favoritesOnly = !favoritesOnly)}
-        class="min-h-[34px] px-3 rounded-xl border text-xs font-medium cursor-pointer {favoritesOnly
+        class="min-h-[38px] px-3 rounded-xl border text-xs font-medium cursor-pointer {favoritesOnly
           ? 'border-[var(--warn)] bg-[var(--warn)]/15 text-[var(--warn)]'
           : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
       >
@@ -206,7 +202,7 @@
         <button
           type="button"
           onclick={() => (useMyEquipment = !useMyEquipment)}
-          class="min-h-[34px] px-3 rounded-xl border text-xs font-medium cursor-pointer {useMyEquipment
+          class="min-h-[38px] px-3 rounded-xl border text-xs font-medium cursor-pointer {useMyEquipment
             ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
             : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
         >
@@ -214,19 +210,19 @@
         </button>
       {/if}
       {#if activeMuscleMeta}
-        <select bind:value={regionFilter} class="min-h-[34px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs">
-          <option value="all">All regions</option>
-          {#each activeMuscleMeta.regions as r (r)}
-            <option value={r}>{r.replace(/_/g, ' ')}</option>
-          {/each}
-        </select>
+        <div class="w-36">
+          <SelectTrigger
+            valueLabel={regionFilter === 'all' ? 'All regions' : regionFilter.replace(/_/g, ' ')}
+            onclick={() => (regionPickerOpen = true)}
+          />
+        </div>
       {/if}
-      <select bind:value={equipmentFilter} class="min-h-[34px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs">
-        <option value="all">All equipment</option>
-        {#each (Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]) as eq (eq)}
-          <option value={eq}>{EQUIPMENT_LABELS[eq]}</option>
-        {/each}
-      </select>
+      <div class="w-40">
+        <SelectTrigger
+          valueLabel={equipmentFilter === 'all' ? 'All equipment' : EQUIPMENT_LABELS[equipmentFilter]}
+          onclick={() => (eqPickerOpen = true)}
+        />
+      </div>
     </div>
   </div>
 
@@ -282,3 +278,64 @@
     </div>
   {/if}
 </div>
+
+<PickerSheet
+  open={showMyEquipmentModal}
+  title="My Equipment"
+  multiple={true}
+  values={liftingState.myEquipment}
+  options={myEquipmentOptions}
+  onApply={(vals) => liftingState.setMyEquipment(vals as EquipmentSlug[])}
+  onClose={() => (showMyEquipmentModal = false)}
+/>
+
+<PickerSheet
+  open={eqPickerOpen}
+  title="Filter Equipment"
+  value={equipmentFilter}
+  options={equipmentOptions}
+  onSelect={(v) => (equipmentFilter = v as EquipmentSlug | 'all')}
+  onClose={() => (eqPickerOpen = false)}
+/>
+
+<PickerSheet
+  open={regionPickerOpen}
+  title="Filter Region"
+  value={regionFilter}
+  options={[
+    { value: 'all', label: 'All regions' },
+    ...(activeMuscleMeta?.regions ?? []).map((r) => ({ value: r, label: r.replace(/_/g, ' ') })),
+  ]}
+  onSelect={(v) => (regionFilter = v)}
+  onClose={() => (regionPickerOpen = false)}
+/>
+
+<PickerSheet
+  open={customMusclePickerOpen}
+  title="Primary Muscle"
+  value={customMuscle}
+  options={muscleOptions}
+  onSelect={(v) => (customMuscle = v as MuscleSlug)}
+  onClose={() => (customMusclePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={customEqPickerOpen}
+  title="Equipment"
+  value={customEquipment}
+  options={myEquipmentOptions}
+  onSelect={(v) => (customEquipment = v as EquipmentSlug)}
+  onClose={() => (customEqPickerOpen = false)}
+/>
+
+<PickerSheet
+  open={customMechPickerOpen}
+  title="Mechanic"
+  value={customMechanic}
+  options={[
+    { value: 'compound', label: 'Compound', description: 'Multi-joint movement' },
+    { value: 'isolation', label: 'Isolation', description: 'Single-joint movement' },
+  ]}
+  onSelect={(v) => (customMechanic = v as 'compound' | 'isolation')}
+  onClose={() => (customMechPickerOpen = false)}
+/>

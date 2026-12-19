@@ -22,6 +22,15 @@
   let metric = $state<ExerciseMetricKey>('one_rep_max');
   let range = $state<'1m' | '3m' | 'all'>('all');
   let historyLimit = $state(20);
+  let tipsOpen = $state(true);
+  let mistakesOpen = $state(false);
+  let personalNote = $state('');
+
+  $effect(() => {
+    if (exercise) {
+      personalNote = liftingState.exerciseNotes[exercise.id] ?? '';
+    }
+  });
 
   onMount(() => {
     void liftingState.ensureLoaded();
@@ -270,51 +279,126 @@
       </div>
     {:else}
       <div class="space-y-4">
+        <!-- Reachable media pane at top of How To -->
+        <ExerciseMediaPlayer {exercise} />
+
+        <!-- Setup chips -->
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <h3 class="text-sm font-semibold">Setup</h3>
+          <div class="flex flex-wrap gap-1.5">
+            {#each exercise.equipment as eq (eq)}
+              <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium">
+                {EQUIPMENT_LABELS[eq]}
+              </span>
+            {/each}
+            <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium capitalize">
+              {exercise.mechanic}
+            </span>
+            <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-medium capitalize">
+              {exercise.region_emphasis.replace(/_/g, ' ')}
+            </span>
+          </div>
+        </section>
+
+        <!-- Numbered step cards -->
+        <section class="space-y-2">
+          <h3 class="text-sm font-semibold px-1">Instructions</h3>
+          {#each exercise.instructions as step, idx (step)}
+            <div class="flex gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+              <span class="h-6 w-6 shrink-0 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold inline-flex items-center justify-center">
+                {idx + 1}
+              </span>
+              <p class="text-xs leading-relaxed text-[var(--text-muted)]">{step}</p>
+            </div>
+          {/each}
+        </section>
+
+        <!-- Muscles worked -->
         <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 flex flex-col items-center gap-3">
+          <h3 class="text-sm font-semibold self-start">Muscles worked</h3>
           <MuscleMap primary={exercise.primary_muscle} secondary={exercise.secondary_muscles} size={170} />
-          <p class="text-xs text-[var(--text-muted)] text-center">
-            Equipment: {exercise.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')} · {exercise.mechanic}
-          </p>
+          <div class="flex flex-wrap justify-center gap-1.5">
+            <span class="rounded-full bg-[var(--accent-soft)] text-[var(--accent)] px-3 py-1 text-xs font-semibold capitalize">
+              Primary: {exercise.primary_muscle}
+            </span>
+            {#each exercise.secondary_muscles as sec (sec)}
+              <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-1 text-xs text-[var(--text-muted)] capitalize">
+                {sec}
+              </span>
+            {/each}
+          </div>
         </div>
 
-        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
-          <h3 class="text-sm font-semibold">Instructions</h3>
-          <ol class="list-decimal list-inside space-y-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
-            {#each exercise.instructions as step (step)}
-              <li>{step}</li>
-            {/each}
-          </ol>
-        </section>
+        <!-- Collapsible Tips & Common Mistakes accordions -->
+        <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+          <button
+            type="button"
+            onclick={() => (tipsOpen = !tipsOpen)}
+            class="w-full flex items-center justify-between px-4 py-3.5 text-left cursor-pointer"
+          >
+            <span class="text-sm font-semibold text-[var(--accent)] flex items-center gap-2">
+              <Icon name="check" size={15} /> Tips ({exercise.cues.length})
+            </span>
+            <Icon name="chevron-right" size={15} class="text-[var(--text-subtle)] transition-transform {tipsOpen ? 'rotate-90' : ''}" />
+          </button>
+          {#if tipsOpen}
+            <ul class="px-4 pb-4 space-y-1.5 text-xs text-[var(--text-muted)] border-t border-[var(--border)]/50 pt-3">
+              {#each exercise.cues as cue (cue)}
+                <li>• {cue}</li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
 
+        <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+          <button
+            type="button"
+            onclick={() => (mistakesOpen = !mistakesOpen)}
+            class="w-full flex items-center justify-between px-4 py-3.5 text-left cursor-pointer"
+          >
+            <span class="text-sm font-semibold text-[var(--warn)] flex items-center gap-2">
+              <Icon name="alert" size={15} /> Common mistakes ({exercise.common_mistakes.length})
+            </span>
+            <Icon name="chevron-right" size={15} class="text-[var(--text-subtle)] transition-transform {mistakesOpen ? 'rotate-90' : ''}" />
+          </button>
+          {#if mistakesOpen}
+            <ul class="px-4 pb-4 space-y-1.5 text-xs text-[var(--text-muted)] border-t border-[var(--border)]/50 pt-3">
+              {#each exercise.common_mistakes as m (m)}
+                <li>• {m}</li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+
+        <!-- Personal exercise notes -->
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
-          <h3 class="text-sm font-semibold text-[var(--accent)]">Coaching cues</h3>
-          <ul class="list-disc list-inside space-y-1 text-xs text-[var(--text-muted)]">
-            {#each exercise.cues as cue (cue)}
-              <li>{cue}</li>
-            {/each}
-          </ul>
+          <h3 class="text-sm font-semibold">Personal notes</h3>
+          <textarea
+            rows={2}
+            bind:value={personalNote}
+            onchange={() => exercise && liftingState.setExerciseNote(exercise.id, personalNote)}
+            placeholder="Seat height, grip width, cue reminders (shown in workout logger)..."
+            class="w-full rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-xs outline-none focus:border-[var(--accent)]"
+          ></textarea>
         </section>
 
-        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
-          <h3 class="text-sm font-semibold text-[var(--warn)]">Common mistakes</h3>
-          <ul class="list-disc list-inside space-y-1 text-xs text-[var(--text-muted)]">
-            {#each exercise.common_mistakes as m (m)}
-              <li>{m}</li>
-            {/each}
-          </ul>
-        </section>
-
+        <!-- Horizontally scrollable Variations & substitutes -->
         {#if substitutes.length > 0}
-          <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
-            <h3 class="text-sm font-semibold">Substitute exercises</h3>
-            <div class="space-y-1.5">
+          <section class="space-y-2.5">
+            <h3 class="text-sm font-semibold px-1">Variations & substitutes</h3>
+            <div class="flex gap-2.5 overflow-x-auto pb-1">
               {#each substitutes as sub (sub.id)}
                 <a
                   href={resolve('/exercises/[slug]', { slug: sub.slug })}
-                  class="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs font-medium hover:border-[var(--accent)]/50"
+                  class="shrink-0 w-44 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 space-y-2 hover:border-[var(--accent)]/50"
                 >
-                  <span>{sub.name}</span>
-                  <span class="text-[var(--text-subtle)]">{sub.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')}</span>
+                  <div class="h-20 rounded-xl bg-zinc-100 flex items-center justify-center">
+                    <MuscleMap primary={sub.primary_muscle} secondary={sub.secondary_muscles} size={64} />
+                  </div>
+                  <p class="text-xs font-semibold line-clamp-2">{sub.name}</p>
+                  <span class="inline-block rounded-full bg-[var(--bg-elevated)] border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">
+                    {EQUIPMENT_LABELS[sub.equipment[0]]}
+                  </span>
                 </a>
               {/each}
             </div>

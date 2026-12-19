@@ -6,9 +6,14 @@
   import { cardioState } from '#lib/state/cardio.svelte';
   import { formatShortDate, todayIso } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
+  import PickerSheet from '../../components/ui/PickerSheet.svelte';
+  import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
   let date = $state(todayIso());
   let activityType = $state<CardioActivityType>('run');
+  let datePickerOpen = $state(false);
+  let activityPickerOpen = $state(false);
   let durationMin = $state('30');
   let distanceKm = $state('');
   let avgHr = $state('');
@@ -134,25 +139,19 @@
   <form onsubmit={submitCardio} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
     <h2 class="text-sm font-semibold">Log cardio session</h2>
 
-    <div class="flex flex-wrap gap-1.5">
-      {#each activities as act (act.value)}
-        <button
-          type="button"
-          onclick={() => (activityType = act.value)}
-          class="px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer {activityType === act.value
-            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
-        >
-          {act.label}
-        </button>
-      {/each}
-    </div>
+    <SelectTrigger
+      label="Activity type"
+      valueLabel={activities.find((a) => a.value === activityType)?.label ?? activityType}
+      icon="checkin"
+      onclick={() => (activityPickerOpen = true)}
+    />
 
     <div class="grid grid-cols-3 gap-2">
-      <div>
-        <label for="c-date" class="block text-[11px] text-[var(--text-muted)] mb-1">Date</label>
-        <input id="c-date" type="date" bind:value={date} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs" />
-      </div>
+      <SelectTrigger
+        label="Date"
+        valueLabel={formatShortDate(date)}
+        onclick={() => (datePickerOpen = true)}
+      />
       <div>
         <label for="c-dur" class="block text-[11px] text-[var(--text-muted)] mb-1">Minutes</label>
         <input id="c-dur" type="number" step="0.5" min="1" bind:value={durationMin} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
@@ -216,3 +215,19 @@
     {/if}
   </section>
 </div>
+
+<DatePickerSheet
+  open={datePickerOpen}
+  value={date}
+  onSelect={(d) => (date = d)}
+  onClose={() => (datePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={activityPickerOpen}
+  title="Cardio Activity"
+  value={activityType}
+  options={activities.map((a) => ({ value: a.value, label: a.label, icon: 'checkin' }))}
+  onSelect={(v) => (activityType = v as CardioActivityType)}
+  onClose={() => (activityPickerOpen = false)}
+/>

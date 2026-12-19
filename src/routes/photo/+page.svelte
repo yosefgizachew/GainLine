@@ -11,6 +11,7 @@ import { appState } from '#lib/state/app.svelte';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
+import Switch from '../../components/ui/Switch.svelte';
 
 let dishNames = $state('');
 let injeraCountInput = $state('');
@@ -232,10 +233,11 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
       </div>
     </div>
 
-    <label class="inline-flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer">
-      <input type="checkbox" bind:checked={roundUpUncertain} class="accent-[var(--accent)] h-4 w-4" />
-      Include "round uncertain amounts UP"
-    </label>
+    <Switch
+      checked={roundUpUncertain}
+      label='Include "round uncertain amounts UP"'
+      onchange={(v) => (roundUpUncertain = v)}
+    />
 
     {#if showPromptPreview}
       <pre class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 text-[11px] leading-relaxed text-[var(--text-muted)] whitespace-pre-wrap overflow-x-auto">{generatedPrompt}</pre>

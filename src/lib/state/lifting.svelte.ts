@@ -25,6 +25,7 @@ interface LiftingBlob {
   favoriteExerciseIds: string[];
   myEquipment: EquipmentSlug[];
   recentExerciseIds: string[];
+  exerciseNotes: Record<string, string>;
 }
 
 const META_KEY = 'lifting_data_v1';
@@ -39,6 +40,7 @@ function emptyBlob(): LiftingBlob {
     favoriteExerciseIds: [],
     myEquipment: [],
     recentExerciseIds: [],
+    exerciseNotes: {},
   };
 }
 
@@ -52,6 +54,7 @@ class LiftingState {
   favoriteExerciseIds = $state<string[]>([]);
   myEquipment = $state<EquipmentSlug[]>([]);
   recentExerciseIds = $state<string[]>([]);
+  exerciseNotes = $state<Record<string, string>>({});
 
   activeWorkoutId = $state<string | null>(null);
   restSecondsLeft = $state(0);
@@ -92,6 +95,7 @@ class LiftingState {
     this.favoriteExerciseIds = data.favoriteExerciseIds ?? [];
     this.myEquipment = data.myEquipment ?? [];
     this.recentExerciseIds = data.recentExerciseIds ?? [];
+    this.exerciseNotes = data.exerciseNotes ?? {};
 
     const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
     this.activeWorkoutId = openWorkout?.id ?? null;
@@ -108,6 +112,7 @@ class LiftingState {
       favoriteExerciseIds: $state.snapshot(this.favoriteExerciseIds),
       myEquipment: $state.snapshot(this.myEquipment),
       recentExerciseIds: $state.snapshot(this.recentExerciseIds),
+      exerciseNotes: $state.snapshot(this.exerciseNotes),
     };
     await idbPut('meta', { key: META_KEY, value: blob });
   }
@@ -145,6 +150,12 @@ class LiftingState {
   async setMyEquipment(next: EquipmentSlug[]): Promise<void> {
     await this.ensureLoaded();
     this.myEquipment = next;
+    await this.persist();
+  }
+
+  async setExerciseNote(exerciseId: string, note: string): Promise<void> {
+    await this.ensureLoaded();
+    this.exerciseNotes = { ...this.exerciseNotes, [exerciseId]: note };
     await this.persist();
   }
 

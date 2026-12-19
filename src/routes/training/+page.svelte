@@ -15,8 +15,13 @@
   } from '#lib/training/index';
   import { uuid } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import PickerSheet from '../../components/ui/PickerSheet.svelte';
+  import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
   let tab = $state<'generator' | 'landmarks' | 'autoregulate'>('generator');
+  let musclePickerOpen = $state(false);
+  let regionPickerOpen = $state(false);
+  let fbMusclePickerOpen = $state(false);
   let expLevel = $state<ExperienceLevel>('intermediate');
   let landmarks = $state<VolumeLandmarkMap>(getDefaultLandmarks('intermediate'));
 
@@ -125,28 +130,16 @@
   {#if tab === 'generator'}
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
       <div class="grid grid-cols-2 gap-2.5">
-        <div>
-          <label for="sp-m" class="block text-[11px] text-[var(--text-muted)] mb-1">Target muscle</label>
-          <select
-            id="sp-m"
-            bind:value={targetMuscle}
-            onchange={() => (regionEmphasis = targetMuscleMeta?.regions[0] ?? '')}
-            class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs"
-          >
-            {#each MUSCLE_GROUPS as mg (mg.slug)}
-              <option value={mg.slug}>{mg.name}</option>
-            {/each}
-          </select>
-        </div>
-        <div>
-          <label for="sp-reg" class="block text-[11px] text-[var(--text-muted)] mb-1">Region emphasis</label>
-          <select id="sp-reg" bind:value={regionEmphasis} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs">
-            <option value="">Balanced</option>
-            {#each (targetMuscleMeta?.regions ?? []) as reg (reg)}
-              <option value={reg}>{reg.replace(/_/g, ' ')}</option>
-            {/each}
-          </select>
-        </div>
+        <SelectTrigger
+          label="Target muscle"
+          valueLabel={targetMuscleMeta?.name ?? targetMuscle}
+          onclick={() => (musclePickerOpen = true)}
+        />
+        <SelectTrigger
+          label="Region emphasis"
+          valueLabel={regionEmphasis ? regionEmphasis.replace(/_/g, ' ') : 'Balanced'}
+          onclick={() => (regionPickerOpen = true)}
+        />
       </div>
 
       <div class="grid grid-cols-4 gap-2">
@@ -284,11 +277,11 @@
   {:else}
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
       <h2 class="text-sm font-semibold">Post-session recovery & autoregulation</h2>
-      <select bind:value={fbMuscle} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs">
-        {#each MUSCLE_GROUPS as mg (mg.slug)}
-          <option value={mg.slug}>{mg.name}</option>
-        {/each}
-      </select>
+      <SelectTrigger
+        label="Muscle"
+        valueLabel={MUSCLE_GROUPS.find((m) => m.slug === fbMuscle)?.name ?? fbMuscle}
+        onclick={() => (fbMusclePickerOpen = true)}
+      />
       <div class="grid grid-cols-2 gap-2.5 text-xs">
         <div>
           <label for="fb-s" class="block text-[var(--text-muted)] mb-1">Soreness (1–5)</label>
@@ -315,3 +308,36 @@
     </section>
   {/if}
 </div>
+
+<PickerSheet
+  open={musclePickerOpen}
+  title="Target Muscle"
+  value={targetMuscle}
+  options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
+  onSelect={(v) => {
+    targetMuscle = v as MuscleSlug;
+    regionEmphasis = MUSCLE_GROUPS.find((m) => m.slug === v)?.regions[0] ?? '';
+  }}
+  onClose={() => (musclePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={regionPickerOpen}
+  title="Region Emphasis"
+  value={regionEmphasis}
+  options={[
+    { value: '', label: 'Balanced' },
+    ...(targetMuscleMeta?.regions ?? []).map((r) => ({ value: r, label: r.replace(/_/g, ' ') })),
+  ]}
+  onSelect={(v) => (regionEmphasis = v)}
+  onClose={() => (regionPickerOpen = false)}
+/>
+
+<PickerSheet
+  open={fbMusclePickerOpen}
+  title="Muscle Feedback"
+  value={fbMuscle}
+  options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
+  onSelect={(v) => (fbMuscle = v as MuscleSlug)}
+  onClose={() => (fbMusclePickerOpen = false)}
+/>

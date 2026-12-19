@@ -13,9 +13,12 @@ import {
 import { WeightEntrySchema } from '#lib/validation/schemas';
 import type { TrendChartPoint } from '../../components/charts/Chart.svelte';
 import Icon from '../../components/Icon.svelte';
+import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
+import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
 let range = $state<'2w' | '1m' | '3m'>('1m');
 let date = $state(todayIso());
+let datePickerOpen = $state(false);
 let weightInput = $state('');
 let note = $state('');
 let error = $state<string | null>(null);
@@ -137,15 +140,11 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
   <form onsubmit={submit} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
     <h2 class="text-sm font-semibold">Log weigh-in</h2>
     <div class="grid grid-cols-2 gap-3">
-      <div>
-        <label for="w-date" class="block text-xs text-[var(--text-muted)] mb-1">Date</label>
-        <input
-          id="w-date"
-          type="date"
-          bind:value={date}
-          class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-        />
-      </div>
+      <SelectTrigger
+        label="Date"
+        valueLabel={formatShortDate(date)}
+        onclick={() => (datePickerOpen = true)}
+      />
       <div>
         <label for="w-val" class="block text-xs text-[var(--text-muted)] mb-1">Weight ({appState.units})</label>
         <input
@@ -209,3 +208,10 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
     {/if}
   </section>
 </div>
+
+<DatePickerSheet
+  open={datePickerOpen}
+  value={date}
+  onSelect={(d) => (date = d)}
+  onClose={() => (datePickerOpen = false)}
+/>
