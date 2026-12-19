@@ -1,7 +1,7 @@
 # TrackFuel — Phase Report (Phases 1–7, excluding Phase 8)
 
-## Build & Test Status (after `fix-pass-1`)
-- **`pnpm test` (Vitest 5.1.2):** **40 / 40 passed** across **11 test files** (`656 ms`)
+## Build & Test Status (after `nav-home`, `training-engine`, `block-builder`)
+- **`pnpm test` (Vitest 5.1.2):** **44 / 44 passed** across **11 test files** (`547 ms`)
   - `src/lib/adaptive/expenditure.test.ts` (11)
   - `src/lib/photoPrompt/photoPrompt.test.ts` (6)
   - `src/lib/foodPresets/presets.test.ts` (3)
@@ -12,24 +12,25 @@
   - `src/lib/importers/workouts/workouts.test.ts` (1)
   - `src/lib/importers/cardio/cardio.test.ts` (1)
   - `src/lib/importers/weight/weight.test.ts` (1)
-  - `src/lib/training/training.test.ts` (5)
+  - `src/lib/training/training.test.ts` (9, including hard-set counting, equipment rounding, over-MRV safety, and Chest 4w/5d/2-session acceptance test)
 - **`pnpm check` (`svelte-check` + TS 7.1.2):** **0 errors** (1 a11y warning in `PickerSheet.svelte`)
-- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 118 PWA precache entries / 2,931.45 KiB; `media/exercises/**` and `data/**` served via `runtimeCaching`)
+- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 123 PWA precache entries / 2,985.18 KiB)
 - **`pnpm media:audit`:** **PASS (personal mode)** — 889 exercises audited (`0` verified `commercial_ok=true`, `875` with Free Exercise DB WebP frames, `14` using `MuscleMap` fallback; `--production` exits 1 until commercial media is verified).
 
-## Fix + Feature Pass (`fix-pass-1`) Summary
-1. **Free Exercise DB Media (`pnpm seed:exercises`):** Imported **889 exercises** (**875** with **1,746** self-hosted WebP frames in `static/media/exercises/`, **14** using `MuscleMap` fallback; `55 MB` local media storage). Alternating 0.8s crossfade loop, pause/play, fullscreen stepper, `approximate_demo` badge, and `LICENSES.md` / `MISSING_MEDIA.md` updated.
-2. **Numeric Inputs & Reorder:** Removed native spinners and mouse-wheel value changes globally; `NumberStepper` uses `type="text"` + `inputmode="decimal"|"numeric"`, select-all on focus, and comma-to-decimal normalization; kept exercise up/down arrows + added drag-to-reorder handle.
-3. **Workout Logger:** Added multi-add exercise sheet (muscle chips, gear filter, order badges, sticky "Add N exercises"), empty/unfinished workout guard sheet, crash-safe IDB active workout resume, inline timestamp-based rest timer under completed sets (`-15s`/`+15s`/Skip + sticky mini-timer), and delete saved workouts with confirm + Undo + bulk delete.
-4. **Barcode Scanner:** Lazy-loaded `BarcodeScannerSheet` (`BarcodeDetector` native + `barcode-detector` zxing-wasm fallback) with Open Food Facts lookup, IDB cache, torch toggle, and manual entry.
-5. **Large Food Library (`pnpm seed:foods`):** Seeded **13,446** USDA FoodData Central foods (`usda_foundation`: 423, `usda_sr_legacy`: 7,697, `usda_survey`: 5,326) into `static/data/usda-foods-compact.json` (`1.9 MB`) + `supabase/migrations/0004_phase5_foods.sql` (`tsvector` + `pg_trgm` + `search_foods` RPC), expanded Ethiopian/Eritrean presets to **115**, and wired ranked debounced search (`favorite` → `custom` → `ethiopian` → `usda` → `openfoodfacts`) into `QuickLogSheet` and `/foods`.
-6. **UI Stability & Attributions:** Added `+error.svelte`, offline banner, double-submit guards, and **About & Data Attributions** in `/settings` (USDA Public Domain, Open Food Facts ODbL 1.0, Free Exercise DB Unlicense).
+## Navigation, Read-Only Home, Training Engine & Block Builder Summary
+1. **Navigation Restructure (`nav-home`):** 5-tab `BottomNav` (**Home** `/`, **Food** `/foods`, **Workout** `/lift`, **Progress** `/weight` with check-in badge dot, **Profile** `/settings`). Moved all food logging/meal slots/favorites into `/foods`.
+2. **Read-Only Home Dashboard (`nav-home`):** Zero logging controls on `/`. Shows Calories Left / Over, Macro Bars Left/Over, 7d intake & protein streak, Trend Weight + check-in status, Active Block strip, Next Workout preview, Weekly Sets per Muscle with MEV/MAV/MRV zones, Strength Trend (top 5 lifts, 4w/12w/1y/all), Workouts/Week + streak, Weekly Volume Load, Recent PRs, and Cardio/Steps, with per-user **Customize** (show/hide/reorder) sheet.
+3. **Adaptive Training Engine (`training-engine`):** Added `countHardSetsByMuscle` (RIR ≤ 4 / RPE ≥ 6, primary = 1, secondary = 0.5, warm-ups excluded), equipment-aware rounding (`2 kg` DB/KB, `2.5 kg` barbell/cable), stricter over-MRV specialization autoregulation, `SessionFeedbackSheet` after finishing workouts, and pre-filled `Target` load/reps beside `Prev` in `/lift`.
+4. **Specialization Block Builder (`block-builder`):** Added `supabase/migrations/0005_training_blocks.sql` (8 RLS-protected tables), 6-step wizard in `/training` (target + region, length/deload/start date, days/sessions-per-day AM+PM/sets, maintain-vs-drop muscles, equipment/time, review/edit/over-MRV override/start block/end summary), gated behind `can()`.
 
 ## Bundle & Chunk Sizes (Gzipped)
-- **Initial JS (entry + layout + `/` preloads):** **74.30 KB gz** (`205.52 KB` raw across 23 chunks)
-- **Lazy `BarcodeScannerSheet` chunk:** **2.88 KB gz** (`7.39 KB` raw) + `barcode-detector` fallback chunk: **14.96 KB gz**
-- **Lazy `generatedCatalog` chunk (`/lift`, `/exercises`):** **225.19 KB gz** (`1,781.13 KB` raw)
-- **Lazy Chart chunks (`Chart`, `BarSeriesChart`, `ExerciseProgressChart`):** ~**115–126 KB gz** (previously measured; `Chart` wrapper chunk `9.66 KB gz` + LayerChart vendor)
+- **Initial JS (`/` preloads):** **299.55 KB gz** (`1,984.43 KB` raw across 24 chunks — includes `generatedCatalog` `231 KB gz` pulled in via `liftingState` on Home; making `generatedCatalog` dynamically imported in `liftingState` will bring `/` back under ~`75 KB gz`).
+- **Lazy `BarcodeScannerSheet` chunk:** **2.88 KB gz** + `barcode-detector` fallback chunk: **14.96 KB gz**
+- **Lazy Chart chunks (`Chart`, `BarSeriesChart`, `ExerciseProgressChart`):** ~**115–126 KB gz**
+
+## Known Unfinished / Follow-ups
+- `generatedCatalog.json` (`231 KB gz`) is currently bundled into the `liftingState` chunk preloaded by `/` Home; switching `catalog.ts` to async fetch/dynamic import will drop `/` initial JS back under ~`75 KB gz`.
+- Supabase RLS policies in `0005_training_blocks.sql` are defined and indexed; live multi-user Supabase RLS integration tests require a live Supabase project URL/key.
 
 ## UI Polish & Per-Section CSV Update
 - **Custom Picker Family (`/components/ui`):** `PickerSheet`, `SelectTrigger`, `DatePickerSheet`, `SetTypeSheet`, `RestTimerSheet`, `RirSheet`, `NumberStepper`, `Switch`, `RangeSlider` (0 KB external UI deps). Removed all native `<select>`, `<input type="date">`, `<input type="checkbox">`, and `<input type="range">` controls. Added `/dev/ui` style guide and upgraded Exercise `How to` tab + personal exercise notes.

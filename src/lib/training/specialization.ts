@@ -1,5 +1,6 @@
 import type { ExerciseRecord, MuscleSlug } from '#lib/exercises/types';
 import type {
+  BlockEndSummary,
   PlannedExerciseSlot,
   PlannedSession,
   PlannedWeek,
@@ -17,6 +18,7 @@ function pickExercisesForMuscle(
   availableEquipment: Set<string>,
   count: number,
   regionEmphasis?: string,
+  preferredIds?: Set<string>,
 ): ExerciseRecord[] {
   const usable = catalog.filter(
     (ex) =>
@@ -24,7 +26,7 @@ function pickExercisesForMuscle(
       (availableEquipment.size === 0 || ex.equipment.some((eq) => availableEquipment.has(eq))),
   );
 
-  // Priority: region match -> compound before fatiguing isolation -> popularity
+  // Priority: region match -> compound before fatiguing isolation -> user's preferred/logged lifts -> popularity
   const sorted = [...usable].sort((a, b) => {
     if (regionEmphasis) {
       const aMatch = a.region_emphasis === regionEmphasis ? 0 : 1;
@@ -32,6 +34,11 @@ function pickExercisesForMuscle(
       if (aMatch !== bMatch) return aMatch - bMatch;
     }
     if (a.mechanic !== b.mechanic) return a.mechanic === 'compound' ? -1 : 1;
+    if (preferredIds && preferredIds.size > 0) {
+      const aPref = preferredIds.has(a.id) ? 0 : 1;
+      const bPref = preferredIds.has(b.id) ? 0 : 1;
+      if (aPref !== bPref) return aPref - bPref;
+    }
     return a.popularity_rank - b.popularity_rank;
   });
 
@@ -54,31 +61,46 @@ const SYNERGIST_MAP: Partial<Record<MuscleSlug, MuscleSlug[]>> = {
 /**
  * Generates a 4–8 week specialization block with:
  * - Target muscle trained first in its sessions, highest-priority compound first.
- * - Week 1 lower set count (default 2 sets/exercise) ramping to 3+ sets, capped at MRV.
- * - Non-target muscles maintained at MV–MEV volume and scheduled to avoid recovery overlap.
- * - Mandatory final deload week (~50% volume, higher RIR).
+ * - Week 1 lower set count (default 2 sets/exercise) ramping to 3+ sets, capped at MRV unless overridden.
+ * - Non-target muscles maintained at MV–MEV volume (excluding dropped muscles) and scheduled to avoid recovery overlap.
+ * - AM / PM 2-sessions-a-day scheduling when sessionsPerDay === 2.
+ * - Optional final deload week (~50% volume, higher RIR).
  */
 export function generateSpecializationBlock(input: SpecializationInput): SpecializationPlan {
   const blockWeeks = clamp(Math.round(input.blockWeeks), 4, 8);
+  const deloadEnabled = input.deloadEnabled ?? true;
   const daysAvailable = clamp(Math.round(input.daysAvailable), 3, 7);
   const targetDaysPerWeek = clamp(Math.round(input.targetDaysPerWeek), 3, Math.min(6, daysAvailable));
   const exercisesPerSession = clamp(Math.round(input.exercisesPerSession), 1, 4);
+  const startSets = clamp(Math.round(input.startingSetsPerExercise ?? 2), 1, 5);
+  const progSets = clamp(Math.round(input.progressionSetsPerExercise ?? 3), 1, 6);
+  const allowOverMrv = input.allowOverMrvOverride ?? false;
   const eqSet = new Set(input.availableEquipment);
+  const prefSet = new Set(input.preferredExerciseIds ?? []);
+  const dropSet = new Set(input.dropMuscles ?? []);
 
   const warnings: string[] = [];
   const alternatives: string[] = [];
 
   const targetLandmarks = input.landmarks[input.targetMuscle];
-  const week1TargetSets = targetDaysPerWeek * exercisesPerSession * 2;
-  const peakTargetSets = targetDaysPerWeek * exercisesPerSession * 3;
+  const peakTargetSets = targetDaysPerWeek * exercisesPerSession * progSets;
 
   if (peakTargetSets > targetLandmarks.mrv) {
     warnings.push(
-      `Uncapped target volume (${peakTargetSets} sets/wk) exceeds ${input.targetMuscle} MRV (${targetLandmarks.mrv} sets/wk) — sets will be capped at ${targetLandmarks.mrv}.`,
+      allowOverMrv
+        ? `Over-MRV override active: ${input.targetMuscle} reaches ${peakTargetSets} sets/wk (MRV ${targetLandmarks.mrv}). Stricter autoregulation & earlier deload triggers apply.`
+        : `Uncapped target volume (${peakTargetSets} sets/wk) exceeds ${input.targetMuscle} MRV (${targetLandmarks.mrv} sets/wk) — sets will be capped at ${targetLandmarks.mrv}.`,
     );
     alternatives.push(
       `Reduce target days from ${targetDaysPerWeek} to ${Math.max(3, targetDaysPerWeek - 1)} or exercises per session to ${Math.max(1, exercisesPerSession - 1)}.`,
     );
+  }
+
+  if (input.minutesPerSession && exercisesPerSession * progSets * 3 + 12 > input.minutesPerSession) {
+    warnings.push(
+      `Session duration (~${exercisesPerSession * progSets * 3 + 12} min) may exceed your ${input.minutesPerSession} min budget.`,
+    );
+    alternatives.push('Enable 2 sessions/day (AM/PM) or reduce exercises per session.');
   }
 
   const degradingTarget = input.recentFeedback?.find(
@@ -95,16 +117,16 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
     input.catalog,
     input.targetMuscle,
     eqSet,
-    Math.max(targetDaysPerWeek, exercisesPerSession * 2),
+    Math.max(targetDaysPerWeek * exercisesPerSession, 6),
     input.regionEmphasis,
+    prefSet,
   );
 
   const synergists = new Set(SYNERGIST_MAP[input.targetMuscle] ?? []);
   const maintenanceMuscles: MuscleSlug[] = (
     ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'biceps', 'triceps'] as MuscleSlug[]
-  ).filter((m) => m !== input.targetMuscle);
+  ).filter((m) => m !== input.targetMuscle && !dropSet.has(m));
 
-  // Spread target days across available days
   const targetDaySet = new Set<number>();
   for (let i = 0; i < targetDaysPerWeek; i += 1) {
     const day = Math.min(daysAvailable, Math.floor((i * daysAvailable) / targetDaysPerWeek) + 1);
@@ -119,14 +141,18 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
   const weeks: PlannedWeek[] = [];
 
   for (let w = 1; w <= blockWeeks; w += 1) {
-    const isDeload = w === blockWeeks;
-    const progressFrac = blockWeeks > 2 ? (w - 1) / (blockWeeks - 2) : 0;
+    const isDeload = deloadEnabled && w === blockWeeks;
+    const denom = deloadEnabled ? Math.max(1, blockWeeks - 2) : Math.max(1, blockWeeks - 1);
+    const progressFrac = (w - 1) / denom;
     const targetRir = isDeload ? 4 : Math.max(1, Math.round(3 - progressFrac * 2));
-    const baseSetsPerEx = isDeload ? 1 : w === 1 ? 2 : 3;
+    const baseSetsPerEx = isDeload ? 1 : w === 1 ? startSets : progSets;
 
-    // Enforce MRV cap on target muscle
     const rawTotalTargetSets = targetDaysPerWeek * exercisesPerSession * baseSetsPerEx;
-    const maxAllowedSets = isDeload ? Math.max(3, Math.round(targetLandmarks.mev * 0.5)) : targetLandmarks.mrv;
+    const maxAllowedSets = isDeload
+      ? Math.max(3, Math.round(targetLandmarks.mev * 0.5))
+      : allowOverMrv
+        ? rawTotalTargetSets
+        : targetLandmarks.mrv;
     const targetBudget = Math.min(rawTotalTargetSets, maxAllowedSets);
 
     let remainingTargetSets = targetBudget;
@@ -140,19 +166,24 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
     for (let day = 1; day <= daysAvailable; day += 1) {
       const isTargetDay = targetDaySet.has(day);
       const nextDayIsTarget = targetDaySet.has(day + 1);
-      const slots: PlannedExerciseSlot[] = [];
+      const targetSlots: PlannedExerciseSlot[] = [];
+      const maintSlots: PlannedExerciseSlot[] = [];
 
       if (isTargetDay && targetPool.length > 0) {
         targetDayCounter += 1;
         const slotsLeftOnRemainingDays = (targetDaysPerWeek - targetDayCounter + 1) * exercisesPerSession;
         for (let eIdx = 0; eIdx < exercisesPerSession; eIdx += 1) {
           const ex = targetPool[(targetDayCounter * exercisesPerSession + eIdx) % targetPool.length];
-          const avgRemaining = Math.max(1, Math.round(remainingTargetSets / Math.max(1, slotsLeftOnRemainingDays - eIdx)));
+          const avgRemaining = Math.max(
+            1,
+            Math.round(remainingTargetSets / Math.max(1, slotsLeftOnRemainingDays - eIdx)),
+          );
           const sets = Math.min(baseSetsPerEx, avgRemaining, remainingTargetSets);
           if (sets > 0) {
             remainingTargetSets -= sets;
-            weeklySetsByMuscle[input.targetMuscle] = (weeklySetsByMuscle[input.targetMuscle] ?? 0) + sets;
-            slots.push({
+            weeklySetsByMuscle[input.targetMuscle] =
+              (weeklySetsByMuscle[input.targetMuscle] ?? 0) + sets;
+            targetSlots.push({
               exerciseId: ex.id,
               exerciseName: ex.name,
               muscle: input.targetMuscle,
@@ -163,18 +194,30 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
             });
           }
         }
+        // Guarantee highest-priority compound first in session
+        targetSlots.sort((a, b) => {
+          const exA = input.catalog.find((c) => c.id === a.exerciseId);
+          const exB = input.catalog.find((c) => c.id === b.exerciseId);
+          if (exA && exB && exA.mechanic !== exB.mechanic) {
+            return exA.mechanic === 'compound' ? -1 : 1;
+          }
+          return 0;
+        });
       }
 
-      // Add 1-2 maintenance exercises avoiding heavy synergist fatigue right before a target day
-      const maintCandidates = maintenanceMuscles.filter((m) => !(nextDayIsTarget && synergists.has(m)));
+      const maintCandidates = maintenanceMuscles.filter(
+        (m) => !(nextDayIsTarget && synergists.has(m)),
+      );
       const maintPick = maintCandidates[(day - 1) % Math.max(1, maintCandidates.length)];
       if (maintPick) {
-        const maintEx = pickExercisesForMuscle(input.catalog, maintPick, eqSet, 1)[0];
+        const maintEx = pickExercisesForMuscle(input.catalog, maintPick, eqSet, 1, undefined, prefSet)[0];
         if (maintEx) {
           const lm = input.landmarks[maintPick];
-          const maintSets = isDeload ? 1 : clamp(Math.round(lm.mv / Math.max(1, input.otherMuscleFrequency)), 2, 3);
+          const maintSets = isDeload
+            ? 1
+            : clamp(Math.round(lm.mv / Math.max(1, input.otherMuscleFrequency)), 2, 3);
           weeklySetsByMuscle[maintPick] = (weeklySetsByMuscle[maintPick] ?? 0) + maintSets;
-          slots.push({
+          maintSlots.push({
             exerciseId: maintEx.id,
             exerciseName: maintEx.name,
             muscle: maintPick,
@@ -186,12 +229,34 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         }
       }
 
-      sessions.push({
-        dayIndex: day,
-        sessionIndex: 1,
-        label: isDeload ? `Day ${day} (Deload)` : isTargetDay ? `Day ${day} (${input.targetMuscle} focus)` : `Day ${day} (Maintenance)`,
-        exercises: slots,
-      });
+      if (input.sessionsPerDay === 2 && targetSlots.length > 0 && maintSlots.length > 0) {
+        sessions.push({
+          dayIndex: day,
+          sessionIndex: 1,
+          label: isDeload ? `Day ${day} AM (Deload)` : `Day ${day} AM (${input.targetMuscle})`,
+          exercises: targetSlots,
+        });
+        sessions.push({
+          dayIndex: day,
+          sessionIndex: 2,
+          label: `Day ${day} PM (Maintenance)`,
+          exercises: maintSlots,
+        });
+      } else {
+        const combined = [...targetSlots, ...maintSlots];
+        if (combined.length > 0) {
+          sessions.push({
+            dayIndex: day,
+            sessionIndex: 1,
+            label: isDeload
+              ? `Day ${day} (Deload)`
+              : isTargetDay
+                ? `Day ${day} (${input.targetMuscle} focus)`
+                : `Day ${day} (Maintenance)`,
+            exercises: combined,
+          });
+        }
+      }
     }
 
     weeks.push({
@@ -206,9 +271,43 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
   return {
     id: `spec-${input.targetMuscle}-${blockWeeks}w`,
     targetMuscle: input.targetMuscle,
+    regionEmphasis: input.regionEmphasis,
+    startDate: input.startDate,
     blockWeeks,
+    overMrvOverrideActive: allowOverMrv && peakTargetSets > targetLandmarks.mrv,
     warnings,
     alternatives,
     weeks,
+  };
+}
+
+export function buildBlockEndSummary(plan: SpecializationPlan): BlockEndSummary {
+  let totalPlannedSets = 0;
+  let targetMuscleTotalSets = 0;
+  for (const wk of plan.weeks) {
+    for (const [m, count] of Object.entries(wk.weeklySetsByMuscle)) {
+      const n = count ?? 0;
+      totalPlannedSets += n;
+      if (m === plan.targetMuscle) targetMuscleTotalSets += n;
+    }
+  }
+  const hasDeload = plan.weeks.some((w) => w.isDeload);
+  const recommendation: BlockEndSummary['recommendation'] = plan.overMrvOverrideActive || !hasDeload
+    ? 'deload'
+    : plan.blockWeeks >= 6
+      ? 'rotate'
+      : 'extend';
+  const recommendationText =
+    recommendation === 'deload'
+      ? `Run a 1-week deload before starting your next block to clear ${plan.targetMuscle} fatigue.`
+      : recommendation === 'rotate'
+        ? `Rotate to a new priority muscle group while keeping ${plan.targetMuscle} at MV–MEV.`
+        : `Recovery looks sustainable — you can extend ${plan.targetMuscle} specialization for 2 more weeks or rotate.`;
+
+  return {
+    totalPlannedSets,
+    targetMuscleTotalSets,
+    recommendation,
+    recommendationText,
   };
 }

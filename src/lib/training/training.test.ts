@@ -222,4 +222,53 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(res.action).toBe('early_deload');
     expect(res.overMrvWarning).toContain('above MRV');
   });
+
+  it('generates Chest 4w, 5d/wk, 2 sessions/day, 2 exercises/session, 2->3 sets, 2x/wk others except legs, with over-MRV warning & override', () => {
+    const landmarks = getDefaultLandmarks('intermediate'); // chest MRV = 22
+    const capped = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      regionEmphasis: 'upper_chest',
+      blockWeeks: 4,
+      deloadEnabled: true,
+      targetDaysPerWeek: 5,
+      exercisesPerSession: 2,
+      sessionsPerDay: 2,
+      startingSetsPerExercise: 2,
+      progressionSetsPerExercise: 3,
+      allowOverMrvOverride: false,
+      availableEquipment: ['barbell', 'dumbbell', 'cable', 'smith-machine', 'bench'],
+      currentWeeklyVolume: { chest: 10 },
+      otherMuscleFrequency: 2,
+      dropMuscles: ['quads', 'hamstrings', 'glutes', 'calves'],
+      daysAvailable: 5,
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+
+    expect(capped.weeks).toHaveLength(4);
+    expect(capped.warnings.some((w) => w.includes('MRV'))).toBe(true);
+    expect(capped.weeks[0].sessions.some((s) => s.sessionIndex === 2)).toBe(true);
+    expect(capped.weeks[1].weeklySetsByMuscle.chest).toBeLessThanOrEqual(landmarks.chest.mrv);
+    expect(capped.weeks[1].weeklySetsByMuscle.quads ?? 0).toBe(0);
+
+    const overridden = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      blockWeeks: 4,
+      targetDaysPerWeek: 5,
+      exercisesPerSession: 2,
+      sessionsPerDay: 2,
+      startingSetsPerExercise: 2,
+      progressionSetsPerExercise: 3,
+      allowOverMrvOverride: true,
+      availableEquipment: ['barbell', 'dumbbell', 'cable', 'smith-machine', 'bench'],
+      currentWeeklyVolume: { chest: 10 },
+      otherMuscleFrequency: 2,
+      dropMuscles: ['quads', 'hamstrings', 'glutes', 'calves'],
+      daysAvailable: 5,
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+    expect(overridden.overMrvOverrideActive).toBe(true);
+    expect(overridden.weeks[1].weeklySetsByMuscle.chest).toBe(30);
+  });
 });

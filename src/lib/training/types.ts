@@ -78,13 +78,21 @@ export interface SpecializationInput {
   targetMuscle: MuscleSlug;
   regionEmphasis?: string;
   blockWeeks: number; // 4-8
+  deloadEnabled?: boolean;
+  startDate?: string;
   targetDaysPerWeek: number; // 3-6
   exercisesPerSession: number;
   sessionsPerDay: 1 | 2;
+  startingSetsPerExercise?: number; // default 2
+  progressionSetsPerExercise?: number; // default 3
+  allowOverMrvOverride?: boolean;
   availableEquipment: EquipmentSlug[];
   currentWeeklyVolume: Partial<Record<MuscleSlug, number>>;
   otherMuscleFrequency: number; // default 2
+  dropMuscles?: MuscleSlug[];
   daysAvailable: number; // 3-7
+  minutesPerSession?: number;
+  preferredExerciseIds?: string[];
   weakPointNotes?: string;
   landmarks: VolumeLandmarkMap;
   catalog: ExerciseRecord[];
@@ -119,8 +127,18 @@ export interface PlannedWeek {
 export interface SpecializationPlan {
   id: string;
   targetMuscle: MuscleSlug;
+  regionEmphasis?: string;
+  startDate?: string;
   blockWeeks: number;
+  overMrvOverrideActive: boolean;
   warnings: string[];
   alternatives: string[];
   weeks: PlannedWeek[];
+}
+
+export interface BlockEndSummary {
+  totalPlannedSets: number;
+  targetMuscleTotalSets: number;
+  recommendation: 'extend' | 'deload' | 'rotate';
+  recommendationText: string;
 }

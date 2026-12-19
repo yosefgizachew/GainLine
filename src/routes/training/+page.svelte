@@ -2,10 +2,19 @@
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { authState } from '#lib/auth/auth.svelte';
-  import { MUSCLE_GROUPS, type MuscleSlug, type WorkoutRoutineRecord } from '#lib/exercises/index';
+  import { idbGet, idbPut } from '#lib/db/idb';
+  import { can } from '#lib/entitlements/index';
+  import {
+    EQUIPMENT_LABELS,
+    type EquipmentSlug,
+    MUSCLE_GROUPS,
+    type MuscleSlug,
+    type WorkoutRoutineRecord,
+  } from '#lib/exercises/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
   import {
+    buildBlockEndSummary,
     evaluateMuscleAutoregulation,
     type ExperienceLevel,
     generateSpecializationBlock,
@@ -13,31 +22,61 @@
     type SpecializationPlan,
     type VolumeLandmarkMap,
   } from '#lib/training/index';
-  import { uuid } from '#lib/units/convert';
+  import { todayIso, uuid } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
+  import NumberStepper from '../../components/ui/NumberStepper.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
   import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
+  import Switch from '../../components/ui/Switch.svelte';
 
-  let tab = $state<'generator' | 'landmarks' | 'autoregulate'>('generator');
+  const META_KEY = 'training_engine_v1';
+  const engineUnlocked = can('adaptive_training_engine');
+  const blocksUnlocked = can('specialization_blocks');
+
+  let tab = $state<'blocks' | 'landmarks' | 'autoregulate'>('blocks');
+  let wizardStep = $state<1 | 2 | 3 | 4 | 5 | 6>(1);
   let musclePickerOpen = $state(false);
   let regionPickerOpen = $state(false);
+  let datePickerOpen = $state(false);
+  let equipPickerOpen = $state(false);
   let fbMusclePickerOpen = $state(false);
+
   let expLevel = $state<ExperienceLevel>('intermediate');
   let landmarks = $state<VolumeLandmarkMap>(getDefaultLandmarks('intermediate'));
 
-  // Generator inputs
+  // Wizard inputs
   let targetMuscle = $state<MuscleSlug>('chest');
   let regionEmphasis = $state('upper_chest');
-  let blockWeeks = $state(5);
-  let targetDaysPerWeek = $state(4);
+  let blockWeeks = $state(4);
+  let deloadEnabled = $state(true);
+  let startDate = $state(todayIso());
+  let targetDaysPerWeek = $state(5);
+  let sessionsPerDay = $state<1 | 2>(2);
   let exercisesPerSession = $state(2);
-  let daysAvailable = $state(5);
+  let startingSetsPerExercise = $state(2);
+  let progressionSetsPerExercise = $state(3);
   let otherMuscleFrequency = $state(2);
+  let dropMuscles = $state<MuscleSlug[]>(['quads', 'hamstrings', 'glutes', 'calves']);
+  let daysAvailable = $state(6);
+  let minutesPerSession = $state(60);
+  let allowOverMrvOverride = $state(false);
+  let selectedEquipment = $state<EquipmentSlug[]>([
+    'barbell',
+    'dumbbell',
+    'cable',
+    'selectorized-machine',
+    'smith-machine',
+    'bench',
+  ]);
   let weakPointNotes = $state('');
-  let plan = $state<SpecializationPlan | null>(null);
-  let activeBlockWeek = $state(1);
 
-  // Autoregulation feedback inputs
+  let plan = $state<SpecializationPlan | null>(null);
+  let activePlan = $state<SpecializationPlan | null>(null);
+  let activeBlockWeek = $state(1);
+  let showEndSummary = $state(false);
+
+  // Autoregulation inputs
   let fbMuscle = $state<MuscleSlug>('chest');
   let fbSoreness = $state(2);
   let fbPump = $state(4);
@@ -47,40 +86,117 @@
 
   onMount(() => {
     void liftingState.ensureLoaded();
+    void (async () => {
+      const saved = await idbGet<{
+        key: string;
+        value: { landmarks?: VolumeLandmarkMap; activePlan?: SpecializationPlan | null };
+      }>('meta', META_KEY);
+      if (saved?.value?.landmarks) landmarks = saved.value.landmarks;
+      if (saved?.value?.activePlan) {
+        activePlan = saved.value.activePlan;
+        plan = saved.value.activePlan;
+        wizardStep = 6;
+      }
+      if (liftingState.myEquipment.length > 0) {
+        selectedEquipment = [...liftingState.myEquipment];
+      }
+    })();
   });
 
+  async function saveEngineState() {
+    await idbPut('meta', {
+      key: META_KEY,
+      value: {
+        landmarks: $state.snapshot(landmarks),
+        activePlan: $state.snapshot(activePlan),
+      },
+    });
+  }
+
   const targetMuscleMeta = $derived(MUSCLE_GROUPS.find((m) => m.slug === targetMuscle));
-  const autoregDecision = $derived(
-    evaluateMuscleAutoregulation({
-      muscle: fbMuscle,
-      soreness: fbSoreness,
-      pump: fbPump,
-      jointPain: fbPain,
-      repDelta: fbRepDelta,
-      loadDeltaKg: 0,
-      missedExercises: fbMissed,
-      rirDrift: 0,
-    }),
+  const preferredExerciseIds = $derived(
+    [...new Set(liftingState.sets.filter((s) => !s.deleted_at).map((s) => s.exercise_id))],
   );
 
-  function generate() {
+  const autoregDecision = $derived(
+    evaluateMuscleAutoregulation(
+      {
+        muscle: fbMuscle,
+        soreness: fbSoreness,
+        pump: fbPump,
+        jointPain: fbPain,
+        repDelta: fbRepDelta,
+        loadDeltaKg: 0,
+        missedExercises: fbMissed,
+        rirDrift: 0,
+      },
+      {
+        isSpecializationTarget: activePlan?.targetMuscle === fbMuscle,
+        currentWeeklySets: liftingState.weeklyHardSets[fbMuscle] ?? 0,
+        mrv: landmarks[fbMuscle]?.mrv,
+      },
+    ),
+  );
+
+  const endSummary = $derived(plan ? buildBlockEndSummary(plan) : null);
+
+  function generate(overrideMrv = allowOverMrvOverride) {
+    allowOverMrvOverride = overrideMrv;
     plan = generateSpecializationBlock({
       targetMuscle,
       regionEmphasis: regionEmphasis || undefined,
       blockWeeks,
+      deloadEnabled,
+      startDate,
       targetDaysPerWeek,
       exercisesPerSession,
-      sessionsPerDay: 1,
-      availableEquipment: liftingState.myEquipment,
+      sessionsPerDay,
+      startingSetsPerExercise,
+      progressionSetsPerExercise,
+      allowOverMrvOverride: overrideMrv,
+      availableEquipment: selectedEquipment,
       currentWeeklyVolume: liftingState.weeklyHardSets,
       otherMuscleFrequency,
+      dropMuscles,
       daysAvailable,
+      minutesPerSession,
+      preferredExerciseIds,
       weakPointNotes,
       landmarks,
       catalog: liftingState.allExercises,
     });
     activeBlockWeek = 1;
+    wizardStep = 6;
     appState.toast('Specialization block generated', 'success');
+  }
+
+  function applyQuickFix() {
+    targetDaysPerWeek = Math.max(3, targetDaysPerWeek - 1);
+    generate(false);
+  }
+
+  function editSlotSets(weekIdx: number, sessIdx: number, exIdx: number, nextSets: number) {
+    if (!plan) return;
+    const copy = structuredClone($state.snapshot(plan)) as SpecializationPlan;
+    const slot = copy.weeks[weekIdx]?.sessions[sessIdx]?.exercises[exIdx];
+    if (!slot) return;
+    slot.sets = Math.max(1, Math.min(8, nextSets));
+    // Recompute weeklySetsByMuscle for that week
+    const totals: Partial<Record<MuscleSlug, number>> = {};
+    for (const s of copy.weeks[weekIdx].sessions) {
+      for (const e of s.exercises) {
+        totals[e.muscle] = (totals[e.muscle] ?? 0) + e.sets;
+      }
+    }
+    copy.weeks[weekIdx].weeklySetsByMuscle = totals;
+    plan = copy;
+  }
+
+  function toggleDropMuscle(slug: MuscleSlug) {
+    if (slug === targetMuscle) return;
+    dropMuscles = dropMuscles.includes(slug)
+      ? dropMuscles.filter((m) => m !== slug)
+      : [...dropMuscles, slug];
   }
 
   async function startBlockInLogger() {
@@ -92,7 +208,7 @@
     const newRoutines: WorkoutRoutineRecord[] = wk.sessions.map((s) => ({
       id: uuid(),
       user_id: uid,
-      name: `${plan?.targetMuscle.toUpperCase()} Spec · ${s.label}`,
+      name: `${plan!.targetMuscle.toUpperCase()} Spec · ${s.label}`,
       items: s.exercises.map((e) => ({
         exercise_id: e.exerciseId,
         target_sets: e.sets,
@@ -102,240 +218,448 @@
       deleted_at: null,
     }));
     liftingState.routines = [...newRoutines, ...liftingState.routines];
-    appState.toast(`Pushed ${newRoutines.length} block routines to Lift`, 'success');
+    await liftingState.saveImportedWorkouts([], [], []);
+    activePlan = plan;
+    await saveEngineState();
+    appState.toast(`Started ${plan.targetMuscle} block (${newRoutines.length} sessions added)`, 'success');
   }
 </script>
 
-<div class="space-y-5">
-  <header class="flex items-center gap-2.5">
-    <a
-      href={resolve('/lift')}
-      class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
-      aria-label="Back to Lift"
-    >
-      <Icon name="chevron-left" size={18} />
-    </a>
-    <div>
-      <h1 class="text-xl font-bold tracking-tight">Training Engine</h1>
-      <p class="text-xs text-[var(--text-muted)]">Volume landmarks, autoregulation, and specialization blocks.</p>
+<div class="space-y-4">
+  <header class="flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <a
+        href={resolve('/lift')}
+        class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
+        aria-label="Back to Workout"
+      >
+        <Icon name="chevron-left" size={18} />
+      </a>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Specialization Blocks</h1>
+        <p class="text-xs text-[var(--text-muted)]">Adaptive training engine &amp; block wizard</p>
+      </div>
     </div>
+    <a href={resolve('/lift')} class="h-10 px-3 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold inline-flex items-center">
+      Logger →
+    </a>
   </header>
 
   <div class="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
-    <button type="button" onclick={() => (tab = 'generator')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'generator' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">Specialize</button>
-    <button type="button" onclick={() => (tab = 'landmarks')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'landmarks' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">Landmarks</button>
-    <button type="button" onclick={() => (tab = 'autoregulate')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'autoregulate' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">Feedback</button>
+    {#each ([
+      { k: 'blocks', l: 'Block Wizard' },
+      { k: 'landmarks', l: 'Landmarks' },
+      { k: 'autoregulate', l: 'Weekly Review' },
+    ] as const) as t (t.k)}
+      <button
+        type="button"
+        onclick={() => (tab = t.k)}
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === t.k ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+      >
+        {t.l}
+      </button>
+    {/each}
   </div>
 
-  {#if tab === 'generator'}
-    <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-      <div class="grid grid-cols-2 gap-2.5">
-        <SelectTrigger
-          label="Target muscle"
-          valueLabel={targetMuscleMeta?.name ?? targetMuscle}
-          onclick={() => (musclePickerOpen = true)}
-        />
-        <SelectTrigger
-          label="Region emphasis"
-          valueLabel={regionEmphasis ? regionEmphasis.replace(/_/g, ' ') : 'Balanced'}
-          onclick={() => (regionPickerOpen = true)}
-        />
+  {#if tab === 'blocks'}
+    {#if !blocksUnlocked}
+      <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 text-center text-sm text-[var(--text-muted)]">
+        Specialization block builder is not included in your current plan.
       </div>
-
-      <div class="grid grid-cols-4 gap-2">
-        <div>
-          <label for="sp-wks" class="block text-[10px] text-[var(--text-subtle)] mb-1">Weeks (4–8)</label>
-          <input id="sp-wks" type="number" min="4" max="8" bind:value={blockWeeks} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums" />
-        </div>
-        <div>
-          <label for="sp-td" class="block text-[10px] text-[var(--text-subtle)] mb-1">Target d/wk</label>
-          <input id="sp-td" type="number" min="3" max="6" bind:value={targetDaysPerWeek} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums" />
-        </div>
-        <div>
-          <label for="sp-ex" class="block text-[10px] text-[var(--text-subtle)] mb-1">Ex / sess</label>
-          <input id="sp-ex" type="number" min="1" max="4" bind:value={exercisesPerSession} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums" />
-        </div>
-        <div>
-          <label for="sp-da" class="block text-[10px] text-[var(--text-subtle)] mb-1">Days avail</label>
-          <input id="sp-da" type="number" min="3" max="7" bind:value={daysAvailable} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs tabular-nums" />
-        </div>
-      </div>
-
-      <input bind:value={weakPointNotes} placeholder="Weak-point notes (optional)" class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
-
-      <button type="button" onclick={generate} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
-        Generate specialization block
-      </button>
-    </section>
-
-    {#if plan}
-      {#if plan.warnings.length > 0}
-        <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 p-3.5 space-y-1 text-xs">
-          {#each plan.warnings as w (w)}
-            <p class="text-[var(--warn)] font-medium">⚠ {w}</p>
-          {/each}
-          {#each plan.alternatives as alt (alt)}
-            <p class="text-[var(--text-muted)]">Suggestion: {alt}</p>
-          {/each}
-        </div>
-      {/if}
-
-      <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex gap-1 overflow-x-auto">
-            {#each plan.weeks as wk (wk.weekNumber)}
-              <button
-                type="button"
-                onclick={() => (activeBlockWeek = wk.weekNumber)}
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {activeBlockWeek === wk.weekNumber
-                  ? 'bg-[var(--accent)] text-zinc-950'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
-              >
-                W{wk.weekNumber}{wk.isDeload ? ' (Deload)' : ''}
-              </button>
-            {/each}
-          </div>
+    {:else}
+      <!-- Stepper pills -->
+      <div class="flex gap-1 overflow-x-auto pb-1">
+        {#each ([
+          { s: 1, l: '1. Target' },
+          { s: 2, l: '2. Dates' },
+          { s: 3, l: '3. Volume' },
+          { s: 4, l: '4. Others' },
+          { s: 5, l: '5. Gear' },
+          { s: 6, l: '6. Review' },
+        ] as const) as item (item.s)}
           <button
             type="button"
-            onclick={startBlockInLogger}
-            class="shrink-0 h-9 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold cursor-pointer"
+            onclick={() => {
+              if (item.s === 6 && !plan) generate();
+              else wizardStep = item.s;
+            }}
+            class="shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold cursor-pointer {wizardStep === item.s
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
           >
-            Start block
+            {item.l}
           </button>
-        </div>
+        {/each}
+      </div>
 
-        {#each plan.weeks.filter((w) => w.weekNumber === activeBlockWeek) as wk (wk.weekNumber)}
-          <div class="text-xs text-[var(--text-muted)] flex items-center justify-between">
-            <span>Target RIR: <strong class="text-[var(--text)]">{wk.targetRir}</strong></span>
-            <span>{plan.targetMuscle} sets: <strong class="text-[var(--accent)]">{wk.weeklySetsByMuscle[plan.targetMuscle] ?? 0}</strong></span>
+      {#if wizardStep === 1}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold">1. Target Muscle &amp; Weak Point</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Target muscle</p>
+              <SelectTrigger valueLabel={targetMuscleMeta?.name ?? targetMuscle} onclick={() => (musclePickerOpen = true)} />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Weak-point region</p>
+              <SelectTrigger valueLabel={regionEmphasis ? regionEmphasis.replaceAll('_', ' ') : 'Balanced'} onclick={() => (regionPickerOpen = true)} />
+            </div>
           </div>
-          <div class="space-y-2.5">
-            {#each wk.sessions as sess (sess.dayIndex)}
-              <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-1.5">
-                <p class="text-xs font-bold">{sess.label}</p>
-                {#each sess.exercises as slot, idx (idx)}
-                  <div class="flex items-center justify-between text-xs gap-2">
-                    <span class="truncate {slot.isTargetMuscle ? 'text-[var(--accent)] font-medium' : 'text-[var(--text-muted)]'}">
-                      {slot.exerciseName}
-                    </span>
-                    <div class="flex items-center gap-1.5 shrink-0 tabular-nums">
-                      <input
-                        type="number"
-                        min="1"
-                        max="8"
-                        bind:value={slot.sets}
-                        class="w-12 rounded border border-[var(--border)] bg-[var(--bg-card)] px-1.5 py-0.5 text-center text-xs"
-                      />
-                      <span class="text-[11px] text-[var(--text-subtle)]">× {slot.repRange[0]}–{slot.repRange[1]}</span>
+          <input
+            bind:value={weakPointNotes}
+            placeholder="Weak-point notes (optional, e.g. upper chest lockout)"
+            class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs outline-none focus:border-[var(--accent)]"
+          />
+          <button type="button" onclick={() => (wizardStep = 2)} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+            Next: Length &amp; Dates →
+          </button>
+        </section>
+
+      {:else if wizardStep === 2}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold">2. Block Length, Deload &amp; Start Date</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Weeks (4–8)</p>
+              <NumberStepper min={4} max={8} step={1} value={blockWeeks} onchange={(v) => (blockWeeks = v)} ariaLabel="Block weeks" />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Start date</p>
+              <SelectTrigger valueLabel={startDate} onclick={() => (datePickerOpen = true)} />
+            </div>
+          </div>
+          <Switch checked={deloadEnabled} label="Include final deload week (~50% volume)" onchange={(v) => (deloadEnabled = v)} />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => (wizardStep = 1)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
+            <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Volume →</button>
+          </div>
+        </section>
+
+      {:else if wizardStep === 3}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold">3. Target Frequency &amp; Sets</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Target days/wk (3–6)</p>
+              <NumberStepper min={3} max={6} step={1} value={targetDaysPerWeek} onchange={(v) => (targetDaysPerWeek = v)} ariaLabel="Target days per week" />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Exercises/session (1–4)</p>
+              <NumberStepper min={1} max={4} step={1} value={exercisesPerSession} onchange={(v) => (exercisesPerSession = v)} ariaLabel="Exercises per session" />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Week 1 sets/ex</p>
+              <NumberStepper min={1} max={5} step={1} value={startingSetsPerExercise} onchange={(v) => (startingSetsPerExercise = v)} ariaLabel="Starting sets" />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Week 2+ sets/ex</p>
+              <NumberStepper min={1} max={6} step={1} value={progressionSetsPerExercise} onchange={(v) => (progressionSetsPerExercise = v)} ariaLabel="Progression sets" />
+            </div>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Sessions per day</p>
+            <div class="grid grid-cols-2 gap-2">
+              {#each ([1, 2] as const) as spd (spd)}
+                <button
+                  type="button"
+                  onclick={() => (sessionsPerDay = spd)}
+                  class="min-h-[40px] rounded-xl border text-xs font-semibold cursor-pointer {sessionsPerDay === spd
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+                >
+                  {spd === 1 ? '1 session / day' : '2 sessions / day (AM + PM)'}
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => (wizardStep = 2)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
+            <button type="button" onclick={() => (wizardStep = 4)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Other Muscles →</button>
+          </div>
+        </section>
+
+      {:else if wizardStep === 4}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold">4. Other Muscles (Maintain vs Drop)</h2>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Other muscles frequency (x/week)</p>
+            <NumberStepper min={1} max={3} step={1} value={otherMuscleFrequency} onchange={(v) => (otherMuscleFrequency = v)} ariaLabel="Other muscle frequency" />
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1.5">Tap muscles allowed to drop (unselected = maintain at MV–MEV)</p>
+            <div class="flex flex-wrap gap-1.5">
+              {#each MUSCLE_GROUPS.filter((m) => m.slug !== targetMuscle) as m (m.slug)}
+                {@const dropped = dropMuscles.includes(m.slug)}
+                <button
+                  type="button"
+                  onclick={() => toggleDropMuscle(m.slug)}
+                  class="rounded-full border px-3 py-1 text-xs font-medium cursor-pointer {dropped
+                    ? 'border-[var(--warn)]/60 bg-[var(--warn)]/15 text-[var(--warn)]'
+                    : 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'}"
+                >
+                  {m.name} {dropped ? '(Drop)' : '(Maintain)'}
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
+            <button type="button" onclick={() => (wizardStep = 5)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Gear &amp; Time →</button>
+          </div>
+        </section>
+
+      {:else if wizardStep === 5}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <h2 class="text-sm font-bold">5. Available Days, Time &amp; Equipment</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Days/week (3–7)</p>
+              <NumberStepper min={3} max={7} step={1} value={daysAvailable} onchange={(v) => (daysAvailable = v)} ariaLabel="Days available" />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Minutes/session</p>
+              <NumberStepper min={20} max={120} step={5} value={minutesPerSession} onchange={(v) => (minutesPerSession = v)} ariaLabel="Minutes per session" />
+            </div>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Equipment ({selectedEquipment.length} selected)</p>
+            <SelectTrigger
+              valueLabel={selectedEquipment.length > 0 ? selectedEquipment.map((e) => EQUIPMENT_LABELS[e]).slice(0, 3).join(', ') + (selectedEquipment.length > 3 ? ` +${selectedEquipment.length - 3}` : '') : 'All equipment'}
+              onclick={() => (equipPickerOpen = true)}
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => (wizardStep = 4)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
+            <button type="button" onclick={() => generate(false)} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Generate Block →</button>
+          </div>
+        </section>
+
+      {:else if wizardStep === 6 && plan}
+        <section class="space-y-3">
+          {#if plan.warnings.length > 0}
+            <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 p-3.5 text-xs text-[var(--warn)] space-y-2">
+              {#each plan.warnings as w, i (i)}
+                <p class="font-semibold">⚠ {w}</p>
+              {/each}
+              {#each plan.alternatives as alt, i (i)}
+                <p class="text-[var(--text-muted)]">Tip: {alt}</p>
+              {/each}
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick={applyQuickFix} class="px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] text-[var(--text)] font-semibold cursor-pointer">
+                  Auto-fix volume
+                </button>
+                {#if !plan.overMrvOverrideActive}
+                  <button type="button" onclick={() => generate(true)} class="px-3 py-1.5 rounded-xl bg-[var(--warn)] text-zinc-950 font-bold cursor-pointer">
+                    Override MRV warning
+                  </button>
+                {/if}
+              </div>
+            </div>
+          {/if}
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-1 overflow-x-auto">
+              {#each plan.weeks as wk (wk.weekNumber)}
+                <button
+                  type="button"
+                  onclick={() => (activeBlockWeek = wk.weekNumber)}
+                  class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {activeBlockWeek === wk.weekNumber
+                    ? 'bg-[var(--accent)] text-zinc-950'
+                    : 'border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+                >
+                  W{wk.weekNumber}{wk.isDeload ? ' (Deload)' : ''}
+                </button>
+              {/each}
+            </div>
+            <button type="button" onclick={() => (showEndSummary = !showEndSummary)} class="shrink-0 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
+              {showEndSummary ? 'Hide summary' : 'End summary'}
+            </button>
+          </div>
+
+          {#if showEndSummary && endSummary}
+            <div class="rounded-3xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-4 space-y-1.5 text-xs">
+              <p class="font-bold text-[var(--accent)]">Block Summary &amp; Next-Step Recommendation</p>
+              <p>Total planned sets: <span class="font-bold">{endSummary.totalPlannedSets}</span> ({endSummary.targetMuscleTotalSets} for {plan.targetMuscle})</p>
+              <p class="text-[var(--text)]">{endSummary.recommendationText}</p>
+            </div>
+          {/if}
+
+          {#each plan.weeks.filter((w) => w.weekNumber === activeBlockWeek) as wk (wk.weekNumber)}
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-2">
+              <p class="text-xs font-semibold text-[var(--text-muted)]">
+                Week {wk.weekNumber} · Target RIR {wk.targetRir} · Volume vs Landmarks:
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                {#each Object.entries(wk.weeklySetsByMuscle) as [m, sets] (m)}
+                  {@const lm = landmarks[m as MuscleSlug]}
+                  <span class="rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)] px-2 py-0.5 text-[11px] tabular-nums">
+                    {m}: <strong>{sets}</strong> <span class="text-[var(--text-subtle)]">({lm?.mev ?? 0}–{lm?.mrv ?? 20})</span>
+                  </span>
+                {/each}
+              </div>
+            </div>
+
+            {#each wk.sessions as sess, sIdx (sess.dayIndex + '-' + sess.sessionIndex)}
+              <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-2">
+                <p class="text-xs font-bold text-[var(--accent)]">{sess.label}</p>
+                {#each sess.exercises as ex, eIdx (ex.exerciseId + eIdx)}
+                  <div class="flex items-center justify-between gap-2 text-xs py-1 border-t border-[var(--border)]/40">
+                    <span class="font-medium truncate">{ex.exerciseName}</span>
+                    <div class="flex items-center gap-1.5 shrink-0 tabular-nums text-[var(--text-muted)]">
+                      <span>{ex.repRange[0]}–{ex.repRange[1]} @ RIR {ex.targetRir}</span>
+                      <button type="button" onclick={() => editSlotSets(wk.weekNumber - 1, sIdx, eIdx, ex.sets - 1)} class="h-6 w-6 rounded border border-[var(--border)] cursor-pointer">-</button>
+                      <span class="font-bold text-[var(--text)] w-8 text-center">{ex.sets}s</span>
+                      <button type="button" onclick={() => editSlotSets(wk.weekNumber - 1, sIdx, eIdx, ex.sets + 1)} class="h-6 w-6 rounded border border-[var(--border)] cursor-pointer">+</button>
                     </div>
                   </div>
                 {/each}
               </div>
             {/each}
+          {/each}
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => generate(allowOverMrvOverride)} class="min-h-[46px] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
+              Regenerate
+            </button>
+            <button type="button" onclick={startBlockInLogger} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">
+              Start block
+            </button>
           </div>
-        {/each}
-      </section>
+        </section>
+      {/if}
     {/if}
+
   {:else if tab === 'landmarks'}
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-      <div class="grid grid-cols-3 gap-1.5">
-        {#each (['beginner', 'intermediate', 'advanced'] as const) as lvl (lvl)}
-          <button
-            type="button"
-            onclick={() => {
-              expLevel = lvl;
-              landmarks = getDefaultLandmarks(lvl);
-            }}
-            class="min-h-[38px] rounded-xl border text-xs font-semibold capitalize cursor-pointer {expLevel === lvl
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
-          >
-            {lvl}
-          </button>
-        {/each}
-      </div>
-
-      <div class="space-y-2">
-        <div class="grid grid-cols-6 gap-1.5 text-[10px] font-semibold text-[var(--text-subtle)] px-1">
-          <span class="col-span-2">Muscle</span>
-          <span class="text-center">MV</span>
-          <span class="text-center">MEV</span>
-          <span class="text-center">MAV</span>
-          <span class="text-center">MRV</span>
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold">Volume Landmarks (sets/wk)</h2>
+          <p class="text-[11px] text-[var(--text-muted)]">Starting points only (not medical advice).</p>
         </div>
-        {#each MUSCLE_GROUPS as mg (mg.slug)}
-          <div class="grid grid-cols-6 gap-1.5 items-center text-xs">
-            <span class="col-span-2 font-medium truncate">{mg.name}</span>
-            <input type="number" bind:value={landmarks[mg.slug].mv} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-1 text-center tabular-nums" />
-            <input type="number" bind:value={landmarks[mg.slug].mev} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-1 text-center tabular-nums" />
-            <input type="number" bind:value={landmarks[mg.slug].mav} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-1 text-center tabular-nums" />
-            <input type="number" bind:value={landmarks[mg.slug].mrv} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-1 text-center tabular-nums" />
+        <div class="flex gap-1">
+          {#each (['beginner', 'intermediate', 'advanced'] as const) as lvl (lvl)}
+            <button
+              type="button"
+              onclick={async () => {
+                expLevel = lvl;
+                landmarks = getDefaultLandmarks(lvl);
+                await saveEngineState();
+              }}
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize cursor-pointer {expLevel === lvl
+                ? 'bg-[var(--accent)] text-zinc-950'
+                : 'border border-[var(--border)] text-[var(--text-muted)]'}"
+            >
+              {lvl.slice(0, 3)}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="space-y-2">
+        {#each MUSCLE_GROUPS as m (m.slug)}
+          {@const lm = landmarks[m.slug]}
+          <div class="grid grid-cols-5 gap-1.5 items-center text-xs">
+            <span class="font-medium truncate">{m.name}</span>
+            <input type="text" inputmode="numeric" value={lm.mv} onchange={(e) => { lm.mv = Number(e.currentTarget.value) || lm.mv; void saveEngineState(); }} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center tabular-nums" aria-label="{m.name} MV" />
+            <input type="text" inputmode="numeric" value={lm.mev} onchange={(e) => { lm.mev = Number(e.currentTarget.value) || lm.mev; void saveEngineState(); }} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center tabular-nums" aria-label="{m.name} MEV" />
+            <input type="text" inputmode="numeric" value={lm.mav} onchange={(e) => { lm.mav = Number(e.currentTarget.value) || lm.mav; void saveEngineState(); }} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center tabular-nums" aria-label="{m.name} MAV" />
+            <input type="text" inputmode="numeric" value={lm.mrv} onchange={(e) => { lm.mrv = Number(e.currentTarget.value) || lm.mrv; void saveEngineState(); }} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1 text-center tabular-nums" aria-label="{m.name} MRV" />
           </div>
         {/each}
       </div>
     </section>
-  {:else}
-    <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-      <h2 class="text-sm font-semibold">Post-session recovery & autoregulation</h2>
-      <SelectTrigger
-        label="Muscle"
-        valueLabel={MUSCLE_GROUPS.find((m) => m.slug === fbMuscle)?.name ?? fbMuscle}
-        onclick={() => (fbMusclePickerOpen = true)}
-      />
-      <div class="grid grid-cols-2 gap-2.5 text-xs">
-        <div>
-          <label for="fb-s" class="block text-[var(--text-muted)] mb-1">Soreness (1–5)</label>
-          <input id="fb-s" type="number" min="1" max="5" bind:value={fbSoreness} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 tabular-nums" />
-        </div>
-        <div>
-          <label for="fb-p" class="block text-[var(--text-muted)] mb-1">Pump (1–5)</label>
-          <input id="fb-p" type="number" min="1" max="5" bind:value={fbPump} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 tabular-nums" />
-        </div>
-        <div>
-          <label for="fb-j" class="block text-[var(--text-muted)] mb-1">Joint pain (1–5)</label>
-          <input id="fb-j" type="number" min="1" max="5" bind:value={fbPain} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 tabular-nums" />
-        </div>
-        <div>
-          <label for="fb-m" class="block text-[var(--text-muted)] mb-1">Missed exercises</label>
-          <input id="fb-m" type="number" min="0" max="5" bind:value={fbMissed} class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 tabular-nums" />
-        </div>
-      </div>
 
-      <div class="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5 space-y-1">
-        <p class="text-xs font-bold uppercase text-[var(--accent)]">{autoregDecision.action.replace('_', ' ')}</p>
-        <p class="text-xs text-[var(--text)] leading-relaxed">{autoregDecision.reason}</p>
+  {:else}
+    {#if !engineUnlocked}
+      <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 text-center text-sm text-[var(--text-muted)]">
+        Adaptive training engine is not unlocked on your plan.
       </div>
-    </section>
+    {:else}
+      <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+        <h2 class="text-sm font-bold">Weekly Muscle Autoregulation</h2>
+        <SelectTrigger valueLabel={MUSCLE_GROUPS.find((m) => m.slug === fbMuscle)?.name ?? fbMuscle} onclick={() => (fbMusclePickerOpen = true)} />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Soreness (1–5)</p>
+            <NumberStepper min={1} max={5} step={1} value={fbSoreness} onchange={(v) => (fbSoreness = v)} ariaLabel="Soreness" />
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Pump (1–5)</p>
+            <NumberStepper min={1} max={5} step={1} value={fbPump} onchange={(v) => (fbPump = v)} ariaLabel="Pump" />
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Joint pain (1–5)</p>
+            <NumberStepper min={1} max={5} step={1} value={fbPain} onchange={(v) => (fbPain = v)} ariaLabel="Joint pain" />
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Missed exercises</p>
+            <NumberStepper min={0} max={5} step={1} value={fbMissed} onchange={(v) => (fbMissed = v)} ariaLabel="Missed exercises" />
+          </div>
+        </div>
+        <div class="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3.5 space-y-1">
+          <p class="text-xs font-bold uppercase text-[var(--accent)]">
+            Decision: {autoregDecision.action.replaceAll('_', ' ')} ({autoregDecision.setDelta >= 0 ? `+${autoregDecision.setDelta}` : autoregDecision.setDelta} sets)
+          </p>
+          <p class="text-xs text-[var(--text)]">{autoregDecision.reason}</p>
+          {#if autoregDecision.overMrvWarning}
+            <p class="text-xs font-semibold text-[var(--warn)]">⚠ {autoregDecision.overMrvWarning}</p>
+          {/if}
+        </div>
+      </section>
+    {/if}
   {/if}
+
+  <p class="px-2 text-[11px] text-center text-[var(--text-subtle)]">
+    Adaptive training recommendations are educational guidance, not medical advice.
+  </p>
 </div>
 
 <PickerSheet
   open={musclePickerOpen}
-  title="Target Muscle"
+  title="Target muscle"
   value={targetMuscle}
   options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
   onSelect={(v) => {
     targetMuscle = v as MuscleSlug;
-    regionEmphasis = MUSCLE_GROUPS.find((m) => m.slug === v)?.regions[0] ?? '';
+    regionEmphasis = '';
   }}
   onClose={() => (musclePickerOpen = false)}
 />
 
 <PickerSheet
   open={regionPickerOpen}
-  title="Region Emphasis"
+  title="Weak-point region"
   value={regionEmphasis}
   options={[
-    { value: '', label: 'Balanced' },
-    ...(targetMuscleMeta?.regions ?? []).map((r) => ({ value: r, label: r.replace(/_/g, ' ') })),
+    { value: '', label: 'Balanced (all regions)' },
+    ...(targetMuscleMeta?.regions ?? []).map((r) => ({ value: r, label: r.replaceAll('_', ' ') })),
   ]}
   onSelect={(v) => (regionEmphasis = v)}
   onClose={() => (regionPickerOpen = false)}
 />
 
 <PickerSheet
+  open={equipPickerOpen}
+  title="Available equipment"
+  multiple={true}
+  values={selectedEquipment}
+  options={(Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]).map((eq) => ({
+    value: eq,
+    label: EQUIPMENT_LABELS[eq],
+  }))}
+  onApply={(vals) => (selectedEquipment = vals as EquipmentSlug[])}
+  onClose={() => (equipPickerOpen = false)}
+/>
+
+<DatePickerSheet
+  open={datePickerOpen}
+  value={startDate}
+  onSelect={(d) => (startDate = d)}
+  onClose={() => (datePickerOpen = false)}
+/>
+
+<PickerSheet
   open={fbMusclePickerOpen}
-  title="Muscle Feedback"
+  title="Review muscle"
   value={fbMuscle}
   options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
   onSelect={(v) => (fbMuscle = v as MuscleSlug)}
