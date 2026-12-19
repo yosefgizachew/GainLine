@@ -13,7 +13,13 @@ pnpm check        # SvelteKit sync + svelte-check (TypeScript 7)
 pnpm test         # Vitest unit tests (adaptive expenditure engine)
 pnpm lint         # Biome check
 pnpm build        # Pure static PWA build -> ./build
+pnpm media:audit  # Audit exercise media licenses (pass `--production` before commercial launch)
 ```
+
+## Launch Checklist
+- [ ] Run `pnpm test`, `pnpm check`, `pnpm build`
+- [ ] Pass `pnpm media:audit --production` (or replace unverified media with commercial-licensed/in-house assets)
+- [ ] Apply all SQL migrations in `supabase/migrations/` and verify RLS policies
 
 ## Supabase Setup (Phase 1)
 

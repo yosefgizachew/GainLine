@@ -144,9 +144,14 @@ const foodsBySlot = $derived.by(() => {
           <span class="text-[var(--text-muted)]">
             Est. TDEE <span class="font-semibold text-[var(--text)] tabular-nums">{appState.profile?.estimated_tdee_kcal ?? '—'}</span>
           </span>
-          <a href={resolve('/checkin')} class="font-semibold text-[var(--accent)] hover:underline">
-            Weekly check-in →
-          </a>
+          <div class="flex items-center gap-3">
+            <a href={resolve('/dashboard')} class="font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
+              Dashboard
+            </a>
+            <a href={resolve('/checkin')} class="font-semibold text-[var(--accent)] hover:underline">
+              Check-in →
+            </a>
+          </div>
         </div>
       </div>
     </div>
