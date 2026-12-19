@@ -58,12 +58,20 @@
       <h1 class="text-xl font-bold tracking-tight">Lift</h1>
       <p class="text-xs text-[var(--text-muted)]">Workout logger, routines, PRs, and weekly volume.</p>
     </div>
-    <a
-      href={resolve('/exercises')}
-      class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
-    >
-      Library ({liftingState.allExercises.length})
-    </a>
+    <div class="flex items-center gap-1.5">
+      <a
+        href={resolve('/cardio')}
+        class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
+      >
+        Cardio
+      </a>
+      <a
+        href={resolve('/exercises')}
+        class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
+      >
+        Library ({liftingState.allExercises.length})
+      </a>
+    </div>
   </header>
 
   {#if liftingState.restSecondsLeft > 0}

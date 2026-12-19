@@ -1,0 +1,218 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import type { CardioActivityType } from '#lib/cardio/index';
+  import { appState } from '#lib/state/app.svelte';
+  import { cardioState } from '#lib/state/cardio.svelte';
+  import { formatShortDate, todayIso } from '#lib/units/convert';
+  import Icon from '../../components/Icon.svelte';
+
+  let date = $state(todayIso());
+  let activityType = $state<CardioActivityType>('run');
+  let durationMin = $state('30');
+  let distanceKm = $state('');
+  let avgHr = $state('');
+  let maxHr = $state('');
+  let calories = $state('');
+  let rpe = $state('6');
+  let z2 = $state('');
+  let z3 = $state('');
+  let z4 = $state('');
+  let notes = $state('');
+  let stepsInput = $state('');
+
+  onMount(() => {
+    void cardioState.ensureLoaded();
+  });
+
+  const activities: Array<{ value: CardioActivityType; label: string }> = [
+    { value: 'run', label: 'Run' },
+    { value: 'walk', label: 'Walk' },
+    { value: 'cycle', label: 'Cycle' },
+    { value: 'row', label: 'Row' },
+    { value: 'swim', label: 'Swim' },
+    { value: 'stairs', label: 'Stairs' },
+    { value: 'other', label: 'Other' },
+  ];
+
+  const currentWeek = $derived(cardioState.weeklySummaries[cardioState.weeklySummaries.length - 1]);
+
+  async function submitCardio(e: SubmitEvent) {
+    e.preventDefault();
+    const dur = Number(durationMin);
+    if (!Number.isFinite(dur) || dur <= 0) return;
+
+    await cardioState.addCardio({
+      date,
+      activity_type: activityType,
+      duration_min: dur,
+      distance_km: distanceKm ? Number(distanceKm) : null,
+      avg_hr: avgHr ? Number(avgHr) : null,
+      max_hr: maxHr ? Number(maxHr) : null,
+      calories: calories ? Number(calories) : null,
+      rpe: rpe ? Number(rpe) : null,
+      zone_minutes: {
+        z2: z2 ? Number(z2) : undefined,
+        z3: z3 ? Number(z3) : undefined,
+        z4: z4 ? Number(z4) : undefined,
+      },
+      notes: notes.trim(),
+    });
+    distanceKm = '';
+    avgHr = '';
+    maxHr = '';
+    calories = '';
+    z2 = '';
+    z3 = '';
+    z4 = '';
+    notes = '';
+    appState.toast('Cardio session logged', 'success');
+  }
+
+  async function submitSteps(e: SubmitEvent) {
+    e.preventDefault();
+    const s = Number(stepsInput);
+    if (!Number.isFinite(s) || s < 0) return;
+    await cardioState.logSteps(date, s);
+    stepsInput = '';
+    appState.toast(`Logged ${Math.round(s).toLocaleString()} steps`, 'success');
+  }
+</script>
+
+<div class="space-y-5">
+  <header class="flex items-center gap-2.5">
+    <a
+      href={resolve('/lift')}
+      class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
+      aria-label="Back to Lift"
+    >
+      <Icon name="chevron-left" size={18} />
+    </a>
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Cardio & Steps</h1>
+      <p class="text-xs text-[var(--text-muted)]">Tracked separately — not double-counted in adaptive TDEE.</p>
+    </div>
+  </header>
+
+  {#if currentWeek}
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+        <p class="text-[11px] text-[var(--text-subtle)]">This week</p>
+        <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--accent)]">{currentWeek.totalMinutes} min</p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+        <p class="text-[11px] text-[var(--text-subtle)]">Distance</p>
+        <p class="mt-0.5 text-base font-bold tabular-nums">{currentWeek.totalDistanceKm} km</p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
+        <p class="text-[11px] text-[var(--text-subtle)]">Avg steps</p>
+        <p class="mt-0.5 text-base font-bold tabular-nums">{currentWeek.avgDailySteps.toLocaleString()}</p>
+      </div>
+    </div>
+  {/if}
+
+  <!-- Steps quick entry -->
+  <form onsubmit={submitSteps} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 flex items-end gap-2.5">
+    <div class="flex-1">
+      <label for="c-steps" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Daily steps ({formatShortDate(date)})</label>
+      <input
+        id="c-steps"
+        type="number"
+        inputmode="numeric"
+        min="0"
+        bind:value={stepsInput}
+        placeholder="e.g. 9500"
+        class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+      />
+    </div>
+    <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+      Save steps
+    </button>
+  </form>
+
+  <!-- Cardio form -->
+  <form onsubmit={submitCardio} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <h2 class="text-sm font-semibold">Log cardio session</h2>
+
+    <div class="flex flex-wrap gap-1.5">
+      {#each activities as act (act.value)}
+        <button
+          type="button"
+          onclick={() => (activityType = act.value)}
+          class="px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer {activityType === act.value
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+        >
+          {act.label}
+        </button>
+      {/each}
+    </div>
+
+    <div class="grid grid-cols-3 gap-2">
+      <div>
+        <label for="c-date" class="block text-[11px] text-[var(--text-muted)] mb-1">Date</label>
+        <input id="c-date" type="date" bind:value={date} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 text-xs" />
+      </div>
+      <div>
+        <label for="c-dur" class="block text-[11px] text-[var(--text-muted)] mb-1">Minutes</label>
+        <input id="c-dur" type="number" step="0.5" min="1" bind:value={durationMin} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      </div>
+      <div>
+        <label for="c-dist" class="block text-[11px] text-[var(--text-muted)] mb-1">Distance (km)</label>
+        <input id="c-dist" type="number" step="0.05" min="0" bind:value={distanceKm} placeholder="0" class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4 gap-2">
+      <input type="number" bind:value={avgHr} placeholder="Avg HR" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      <input type="number" bind:value={maxHr} placeholder="Max HR" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      <input type="number" bind:value={calories} placeholder="kcal" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      <input type="number" step="0.5" min="1" max="10" bind:value={rpe} placeholder="RPE" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+    </div>
+
+    <div class="grid grid-cols-3 gap-2">
+      <input type="number" bind:value={z2} placeholder="Zone 2 min" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      <input type="number" bind:value={z3} placeholder="Zone 3 min" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+      <input type="number" bind:value={z4} placeholder="Zone 4 min" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs tabular-nums" />
+    </div>
+
+    <input bind:value={notes} placeholder="Notes (optional)" class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
+
+    <button type="submit" class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+      Save cardio
+    </button>
+  </form>
+
+  <!-- Recent sessions -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+    <div class="px-4 py-3 border-b border-[var(--border)]/70">
+      <h2 class="text-sm font-semibold">Recent sessions</h2>
+    </div>
+    {#if cardioState.activeCardio.length === 0}
+      <p class="p-6 text-sm text-center text-[var(--text-muted)]">No cardio sessions yet.</p>
+    {:else}
+      <ul class="divide-y divide-[var(--border)]/50">
+        {#each cardioState.activeCardio.slice(0, 12) as c (c.id)}
+          <li class="flex items-center justify-between px-4 py-3">
+            <div>
+              <p class="text-sm font-semibold capitalize">{c.activity_type} · {c.duration_min} min</p>
+              <p class="text-xs text-[var(--text-muted)] tabular-nums">
+                {formatShortDate(c.date)}
+                {#if c.distance_km} · {c.distance_km} km{/if}
+                {#if c.avg_hr} · {c.avg_hr} bpm{/if}
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick={() => cardioState.deleteCardio(c.id)}
+              class="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
+              aria-label="Delete session"
+            >
+              <Icon name="trash" size={14} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</div>
