@@ -1,10 +1,9 @@
 import type { ExerciseMediaItem, ExerciseRecord } from '#lib/exercises/types';
 
 export interface MediaPlaybackPlan {
-  mode: 'video' | 'frames' | 'image' | 'muscle-map';
-  primaryUrl?: string;
+  mode: 'frames' | 'image' | 'muscle-map';
+  frames: string[];
   posterUrl?: string;
-  endFrameUrl?: string;
   attributionText?: string;
   commercialOk: boolean;
   startPaused: boolean;
@@ -22,7 +21,8 @@ export function isDataSaverEnabled(): boolean {
 }
 
 /**
- * Provider-agnostic media resolver. All UI components read media strictly through `/lib/media`.
+ * Provider-agnostic media resolver. Reads self-hosted Free Exercise DB WebP frames
+ * and falls back cleanly to MuscleMap when an exercise has no images.
  */
 export function resolveExerciseMedia(
   exercise: Pick<ExerciseRecord, 'media'>,
@@ -33,33 +33,33 @@ export function resolveExerciseMedia(
     (m) => allowUnverified || m.commercialOk,
   );
   const startPaused = prefersReducedMotion() || isDataSaverEnabled();
+  const frames = candidates.map((c) => c.url).filter(Boolean);
 
-  const video = candidates.find((m) => m.type === 'mp4' || m.type === 'webm');
-  if (video && !isDataSaverEnabled()) {
+  if (frames.length >= 2) {
     return {
-      mode: 'video',
-      primaryUrl: video.url,
-      posterUrl: video.posterUrl,
-      attributionText: video.attributionText,
-      commercialOk: video.commercialOk,
+      mode: 'frames',
+      frames,
+      posterUrl: candidates[0]?.posterUrl,
+      attributionText: candidates[0]?.attributionText,
+      commercialOk: candidates.every((c) => c.commercialOk),
       startPaused,
     };
   }
 
-  const image = candidates.find((m) => m.type === 'image' || m.type === 'gif');
-  if (image) {
+  if (frames.length === 1) {
     return {
-      mode: image.endFrameUrl ? 'frames' : 'image',
-      primaryUrl: image.url,
-      endFrameUrl: image.endFrameUrl,
-      attributionText: image.attributionText,
-      commercialOk: image.commercialOk,
-      startPaused,
+      mode: 'image',
+      frames,
+      posterUrl: candidates[0]?.posterUrl,
+      attributionText: candidates[0]?.attributionText,
+      commercialOk: Boolean(candidates[0]?.commercialOk),
+      startPaused: true,
     };
   }
 
   return {
     mode: 'muscle-map',
+    frames: [],
     commercialOk: true,
     startPaused: true,
   };

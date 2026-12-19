@@ -208,6 +208,22 @@ async function handleDeleteAccount() {
     </div>
   </section>
 
+  <!-- About & Licenses -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
+    <p class="text-sm font-semibold">About &amp; Data Attributions</p>
+    <ul class="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+      <li>
+        <span class="font-medium text-[var(--text)]">USDA FoodData Central</span> — Foundation, SR Legacy &amp; Survey (FNDDS) datasets (Public Domain / CC0).
+      </li>
+      <li>
+        <span class="font-medium text-[var(--text)]">Open Food Facts</span> — Packaged food &amp; barcode lookups licensed under ODbL 1.0 (openfoodfacts.org).
+      </li>
+      <li>
+        <span class="font-medium text-[var(--text)]">Free Exercise DB</span> — Exercise catalog and demonstration frames (Unlicense; personal/educational use).
+      </li>
+    </ul>
+  </section>
+
   <!-- Medical disclaimer -->
   <p class="px-2 text-[11px] leading-relaxed text-[var(--text-subtle)] text-center">
     TrackFuel is a personal nutrition and training tracking tool, not medical advice. Consult a qualified healthcare professional before making significant dietary or exercise changes.

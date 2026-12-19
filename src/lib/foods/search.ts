@@ -1,0 +1,212 @@
+import type { CustomFoodRecord } from '#lib/db/types';
+import { idbGet, idbPut } from '#lib/db/idb';
+import type { EthiopianPreset } from '#lib/foodPresets/types';
+
+export type FoodSearchSource = 'favorite' | 'custom' | 'ethiopian' | 'usda' | 'openfoodfacts';
+
+export interface FoodSearchHit {
+  id: string;
+  source: FoodSearchSource;
+  name: string;
+  servingDesc: string;
+  gramsPerServing: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  barcode?: string;
+  isEstimate?: boolean;
+}
+
+export type CompactUsdaTuple = [
+  id: string,
+  source: string,
+  name: string,
+  kcal: number,
+  protein: number,
+  carbs: number,
+  fat: number,
+  portions: Array<[string, number]>,
+];
+
+let usdaCache: CompactUsdaTuple[] | null = null;
+let usdaPromise: Promise<CompactUsdaTuple[]> | null = null;
+
+export async function loadUsdaCompactIndex(): Promise<CompactUsdaTuple[]> {
+  if (usdaCache) return usdaCache;
+  if (!usdaPromise) {
+    usdaPromise = fetch('./data/usda-foods-compact.json')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: CompactUsdaTuple[]) => {
+        usdaCache = rows;
+        return rows;
+      })
+      .catch(() => []);
+  }
+  return usdaPromise;
+}
+
+export function rankLocalFoodHits(
+  query: string,
+  opts: {
+    customFoods: CustomFoodRecord[];
+    ethiopianPresets: EthiopianPreset[];
+    usdaRows: CompactUsdaTuple[];
+    limit?: number;
+  },
+): FoodSearchHit[] {
+  const q = query.toLowerCase().trim();
+  if (!q) return [];
+  const limit = opts.limit ?? 30;
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const matches = (name: string) => {
+    const low = name.toLowerCase();
+    return tokens.every((t) => low.includes(t));
+  };
+
+  const favHits: FoodSearchHit[] = [];
+  const customHits: FoodSearchHit[] = [];
+  for (const cf of opts.customFoods) {
+    if (cf.deleted_at || !matches(cf.name)) continue;
+    const hit: FoodSearchHit = {
+      id: cf.id,
+      source: cf.is_favorite ? 'favorite' : 'custom',
+      name: cf.name,
+      servingDesc: cf.serving_desc,
+      gramsPerServing: 100,
+      kcal: cf.kcal,
+      protein_g: cf.protein_g,
+      carbs_g: cf.carbs_g,
+      fat_g: cf.fat_g,
+    };
+    if (cf.is_favorite) favHits.push(hit);
+    else customHits.push(hit);
+  }
+
+  const ethHits: FoodSearchHit[] = [];
+  for (const ep of opts.ethiopianPresets) {
+    if (!matches(ep.name)) continue;
+    ethHits.push({
+      id: ep.id,
+      source: 'ethiopian',
+      name: ep.name,
+      servingDesc: ep.servingDesc,
+      gramsPerServing: 100,
+      kcal: ep.typical.kcal,
+      protein_g: ep.typical.protein_g,
+      carbs_g: ep.typical.carbs_g,
+      fat_g: ep.typical.fat_g,
+      isEstimate: ep.source === 'estimate',
+    });
+  }
+
+  const usdaHits: FoodSearchHit[] = [];
+  for (const row of opts.usdaRows) {
+    if (!matches(row[2])) continue;
+    const firstPortion = row[7]?.[0];
+    usdaHits.push({
+      id: `usda-${row[0]}`,
+      source: 'usda',
+      name: row[2],
+      servingDesc: firstPortion ? `${firstPortion[0]} (${firstPortion[1]} g)` : '100 g',
+      gramsPerServing: firstPortion ? firstPortion[1] : 100,
+      kcal: row[3],
+      protein_g: row[4],
+      carbs_g: row[5],
+      fat_g: row[6],
+    });
+    if (usdaHits.length >= limit) break;
+  }
+
+  return [...favHits, ...customHits, ...ethHits, ...usdaHits].slice(0, limit);
+}
+
+export async function lookupOpenFoodFactsBarcode(
+  barcode: string,
+  signal?: AbortSignal,
+): Promise<FoodSearchHit | null> {
+  const clean = barcode.trim();
+  if (!clean) return null;
+
+  const cacheKey = `off_barcode_${clean}`;
+  const cached = await idbGet<{ key: string; value: FoodSearchHit }>('meta', cacheKey);
+  if (cached?.value) return cached.value;
+
+  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`;
+  const res = await fetch(url, {
+    signal,
+    headers: { 'User-Agent': 'TrackFuel/1.0 (https://trackfuel.local)' },
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    status?: number;
+    product?: {
+      product_name?: string;
+      serving_size?: string;
+      nutriments?: Record<string, number>;
+    };
+  };
+  if (data.status !== 1 || !data.product?.product_name) return null;
+
+  const n = data.product.nutriments ?? {};
+  const kcal = Math.round(Number(n['energy-kcal_100g'] ?? n['energy-kcal'] ?? 0));
+  const hit: FoodSearchHit = {
+    id: `off-${clean}`,
+    source: 'openfoodfacts',
+    name: data.product.product_name,
+    servingDesc: data.product.serving_size || '100 g',
+    gramsPerServing: 100,
+    kcal,
+    protein_g: Number((n.proteins_100g ?? 0).toFixed(1)),
+    carbs_g: Number((n.carbohydrates_100g ?? 0).toFixed(1)),
+    fat_g: Number((n.fat_100g ?? 0).toFixed(1)),
+    barcode: clean,
+  };
+  await idbPut('meta', { key: cacheKey, value: hit });
+  return hit;
+}
+
+export async function searchOpenFoodFactsText(
+  query: string,
+  signal?: AbortSignal,
+): Promise<FoodSearchHit[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const cacheKey = `off_search_${q.toLowerCase()}`;
+  const cached = await idbGet<{ key: string; value: FoodSearchHit[] }>('meta', cacheKey);
+  if (cached?.value) return cached.value;
+
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10`;
+  const res = await fetch(url, {
+    signal,
+    headers: { 'User-Agent': 'TrackFuel/1.0 (https://trackfuel.local)' },
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as {
+    products?: Array<{
+      code?: string;
+      product_name?: string;
+      serving_size?: string;
+      nutriments?: Record<string, number>;
+    }>;
+  };
+  const hits: FoodSearchHit[] = (data.products ?? [])
+    .filter((p) => p.product_name)
+    .map((p) => {
+      const n = p.nutriments ?? {};
+      return {
+        id: `off-${p.code ?? p.product_name}`,
+        source: 'openfoodfacts' as const,
+        name: p.product_name!,
+        servingDesc: p.serving_size || '100 g',
+        gramsPerServing: 100,
+        kcal: Math.round(Number(n['energy-kcal_100g'] ?? 0)),
+        protein_g: Number((n.proteins_100g ?? 0).toFixed(1)),
+        carbs_g: Number((n.carbohydrates_100g ?? 0).toFixed(1)),
+        fat_g: Number((n.fat_100g ?? 0).toFixed(1)),
+        barcode: p.code,
+      };
+    });
+  await idbPut('meta', { key: cacheKey, value: hits });
+  return hits;
+}

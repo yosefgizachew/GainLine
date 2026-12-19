@@ -21,6 +21,27 @@
     ariaLabel = 'Value',
   }: Props = $props();
 
+  let draft = $state('');
+  let focused = $state(false);
+
+  $effect(() => {
+    if (!focused) {
+      draft = String(value);
+    }
+  });
+
+  function commit(raw: string) {
+    const normalized = raw.replace(',', '.').trim();
+    const parsed = Number(normalized);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.max(min, Math.min(max, parsed));
+      onchange(clamped);
+      draft = String(clamped);
+    } else {
+      draft = String(value);
+    }
+  }
+
   function bump(delta: number) {
     const next = Math.max(min, Math.min(max, Number((value + delta).toFixed(2))));
     void getPlatform().haptics.impact('light');
@@ -28,7 +49,7 @@
   }
 </script>
 
-<div class="flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] overflow-hidden min-h-[40px]">
+<div class="flex items-center rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] overflow-hidden min-h-[42px]">
   <button
     type="button"
     onclick={() => bump(-step)}
@@ -38,17 +59,21 @@
     −
   </button>
   <input
-    type="number"
+    type="text"
     inputmode={decimal ? 'decimal' : 'numeric'}
-    step="any"
-    {min}
-    {max}
-    {value}
+    value={focused ? draft : String(value)}
     aria-label={ariaLabel}
-    onfocus={(e) => e.currentTarget.select()}
-    onchange={(e) => {
-      const v = Number(e.currentTarget.value);
-      onchange(Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : min);
+    onfocus={(e) => {
+      focused = true;
+      draft = String(value);
+      e.currentTarget.select();
+    }}
+    oninput={(e) => {
+      draft = e.currentTarget.value;
+    }}
+    onblur={() => {
+      focused = false;
+      commit(draft);
     }}
     class="w-full min-w-0 bg-transparent text-center text-xs font-semibold tabular-nums outline-none"
   />

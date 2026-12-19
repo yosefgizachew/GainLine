@@ -22,7 +22,7 @@ describe('Ethiopian food presets', () => {
     for (const r of required) {
       expect(names.some((n) => n.includes(r))).toBe(true);
     }
-    expect(DEFAULT_ETHIOPIAN_PRESETS).toHaveLength(13);
+    expect(DEFAULT_ETHIOPIAN_PRESETS.length).toBeGreaterThanOrEqual(100);
   });
 
   it('has monotonically increasing low <= typical <= high calories and fat', () => {

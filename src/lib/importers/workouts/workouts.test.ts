@@ -13,7 +13,7 @@ describe('Workouts CSV importer & exporter', () => {
     expect(preview.rows).toHaveLength(3);
     expect(preview.issues).toHaveLength(1);
     expect(preview.rows[0].setType).toBe('warm-up');
-    expect(preview.rows[1].resolvedExerciseId).toBe('barbell-bench-press');
+    expect(preview.rows[1].resolvedExerciseId).toBe('barbell-bench-press-medium-grip');
     expect(preview.rows[1].weight_kg).toBeCloseTo(102.06, 1);
     expect(preview.unmatchedExercises).toEqual(['Mystery Lift']);
 
@@ -38,7 +38,7 @@ describe('Workouts CSV importer & exporter', () => {
           user_id: 'u1',
           workout_id: 'w1',
           workout_exercise_id: 'we1',
-          exercise_id: 'barbell-bench-press',
+          exercise_id: 'barbell-bench-press-medium-grip',
           set_number: 1,
           weight_kg: 100,
           reps: 5,
@@ -63,7 +63,7 @@ describe('Workouts CSV importer & exporter', () => {
       new Set(),
     );
     expect(reimport.rows).toHaveLength(1);
-    expect(reimport.rows[0].resolvedExerciseId).toBe('barbell-bench-press');
+    expect(reimport.rows[0].resolvedExerciseId).toBe('barbell-bench-press-medium-grip');
     expect(reimport.rows[0].weight_kg).toBe(100);
     expect(reimport.rows[0].reps).toBe(5);
   });

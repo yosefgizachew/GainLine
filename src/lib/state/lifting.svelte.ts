@@ -26,6 +26,9 @@ interface LiftingBlob {
   myEquipment: EquipmentSlug[];
   recentExerciseIds: string[];
   exerciseNotes: Record<string, string>;
+  exerciseRestSeconds: Record<string, number>;
+  defaultRestSeconds: number;
+  autoStartRest: boolean;
 }
 
 const META_KEY = 'lifting_data_v1';
@@ -41,6 +44,9 @@ function emptyBlob(): LiftingBlob {
     myEquipment: [],
     recentExerciseIds: [],
     exerciseNotes: {},
+    exerciseRestSeconds: {},
+    defaultRestSeconds: 90,
+    autoStartRest: true,
   };
 }
 
@@ -55,8 +61,14 @@ class LiftingState {
   myEquipment = $state<EquipmentSlug[]>([]);
   recentExerciseIds = $state<string[]>([]);
   exerciseNotes = $state<Record<string, string>>({});
+  exerciseRestSeconds = $state<Record<string, number>>({});
+  defaultRestSeconds = $state(90);
+  autoStartRest = $state(true);
 
   activeWorkoutId = $state<string | null>(null);
+  restEndAtMs = $state<number | null>(null);
+  restTotalSeconds = $state(90);
+  restForSetId = $state<string | null>(null);
   restSecondsLeft = $state(0);
   private restInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -96,6 +108,9 @@ class LiftingState {
     this.myEquipment = data.myEquipment ?? [];
     this.recentExerciseIds = data.recentExerciseIds ?? [];
     this.exerciseNotes = data.exerciseNotes ?? {};
+    this.exerciseRestSeconds = data.exerciseRestSeconds ?? {};
+    this.defaultRestSeconds = data.defaultRestSeconds ?? 90;
+    this.autoStartRest = data.autoStartRest ?? true;
 
     const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
     this.activeWorkoutId = openWorkout?.id ?? null;
@@ -113,22 +128,43 @@ class LiftingState {
       myEquipment: $state.snapshot(this.myEquipment),
       recentExerciseIds: $state.snapshot(this.recentExerciseIds),
       exerciseNotes: $state.snapshot(this.exerciseNotes),
+      exerciseRestSeconds: $state.snapshot(this.exerciseRestSeconds),
+      defaultRestSeconds: this.defaultRestSeconds,
+      autoStartRest: this.autoStartRest,
     };
     await idbPut('meta', { key: META_KEY, value: blob });
   }
 
-  startRestTimer(seconds = 90): void {
+  startRestTimer(seconds = this.defaultRestSeconds, setId: string | null = null): void {
     if (this.restInterval) clearInterval(this.restInterval);
-    this.restSecondsLeft = seconds;
+    this.restTotalSeconds = Math.max(5, seconds);
+    this.restEndAtMs = Date.now() + this.restTotalSeconds * 1000;
+    this.restForSetId = setId;
+    this.restSecondsLeft = this.restTotalSeconds;
+
     this.restInterval = setInterval(() => {
-      if (this.restSecondsLeft <= 1) {
+      if (!this.restEndAtMs) {
+        this.stopRestTimer();
+        return;
+      }
+      const rem = Math.ceil((this.restEndAtMs - Date.now()) / 1000);
+      if (rem <= 0) {
         this.stopRestTimer();
         void getPlatform().haptics.impact('success');
+        void getPlatform().notifications.scheduleLocal('Rest complete', 'Time for your next set!', new Date());
         appState.toast('Rest timer complete', 'info');
       } else {
-        this.restSecondsLeft -= 1;
+        this.restSecondsLeft = rem;
       }
-    }, 1000);
+    }, 250);
+  }
+
+  adjustRestTimer(deltaSeconds: number): void {
+    if (!this.restEndAtMs) return;
+    const nextMs = Math.max(Date.now() + 1000, this.restEndAtMs + deltaSeconds * 1000);
+    this.restEndAtMs = nextMs;
+    this.restTotalSeconds = Math.max(this.restTotalSeconds, Math.ceil((nextMs - Date.now()) / 1000));
+    this.restSecondsLeft = Math.ceil((nextMs - Date.now()) / 1000);
   }
 
   stopRestTimer(): void {
@@ -136,7 +172,21 @@ class LiftingState {
       clearInterval(this.restInterval);
       this.restInterval = null;
     }
+    this.restEndAtMs = null;
+    this.restForSetId = null;
     this.restSecondsLeft = 0;
+  }
+
+  async setExerciseRest(exerciseId: string, seconds: number): Promise<void> {
+    await this.ensureLoaded();
+    this.exerciseRestSeconds = { ...this.exerciseRestSeconds, [exerciseId]: seconds };
+    await this.persist();
+  }
+
+  async setAutoStartRest(enabled: boolean): Promise<void> {
+    await this.ensureLoaded();
+    this.autoStartRest = enabled;
+    await this.persist();
   }
 
   async toggleFavoriteExercise(id: string): Promise<void> {
@@ -337,7 +387,10 @@ class LiftingState {
     await this.updateSet(setId, { completed_at });
     if (completed_at) {
       void getPlatform().haptics.impact('light');
-      this.startRestTimer(90);
+      if (this.autoStartRest) {
+        const restSec = this.exerciseRestSeconds[s.exercise_id] ?? this.defaultRestSeconds;
+        this.startRestTimer(restSec, s.id);
+      }
     }
   }
 
@@ -345,13 +398,91 @@ class LiftingState {
     await this.updateSet(setId, { deleted_at: new Date().toISOString() });
   }
 
-  async finishWorkout(workoutId: string): Promise<void> {
+  async moveWorkoutExercise(workoutId: string, workoutExerciseId: string, dir: -1 | 1): Promise<void> {
+    const list = this.workoutExercises
+      .filter((we) => we.workout_id === workoutId && !we.deleted_at)
+      .sort((a, b) => a.sort_order - b.sort_order);
+    const idx = list.findIndex((we) => we.id === workoutExerciseId);
+    const targetIdx = idx + dir;
+    if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+    const reordered = [...list];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(targetIdx, 0, moved);
+    const orderMap = new Map(reordered.map((we, i) => [we.id, i]));
     const now = new Date().toISOString();
-    this.sets = this.sets.map((s) =>
-      s.workout_id === workoutId && !s.deleted_at && !s.completed_at
-        ? { ...s, completed_at: now, updated_at: now }
-        : s,
+    this.workoutExercises = this.workoutExercises.map((we) =>
+      orderMap.has(we.id) ? { ...we, sort_order: orderMap.get(we.id)!, updated_at: now } : we,
     );
+    void getPlatform().haptics.impact('light');
+    await this.persist();
+  }
+
+  async reorderWorkoutExercises(workoutId: string, orderedIds: string[]): Promise<void> {
+    const orderMap = new Map(orderedIds.map((id, i) => [id, i]));
+    const now = new Date().toISOString();
+    this.workoutExercises = this.workoutExercises.map((we) =>
+      we.workout_id === workoutId && orderMap.has(we.id)
+        ? { ...we, sort_order: orderMap.get(we.id)!, updated_at: now }
+        : we,
+    );
+    void getPlatform().haptics.impact('light');
+    await this.persist();
+  }
+
+  async removeWorkoutExercise(workoutExerciseId: string): Promise<void> {
+    const now = new Date().toISOString();
+    this.workoutExercises = this.workoutExercises.map((we) =>
+      we.id === workoutExerciseId ? { ...we, deleted_at: now, updated_at: now } : we,
+    );
+    this.sets = this.sets.map((s) =>
+      s.workout_exercise_id === workoutExerciseId ? { ...s, deleted_at: now, updated_at: now } : s,
+    );
+    await this.persist();
+  }
+
+  async deleteWorkouts(workoutIds: string[]): Promise<void> {
+    const idSet = new Set(workoutIds);
+    const now = new Date().toISOString();
+    this.workouts = this.workouts.map((w) =>
+      idSet.has(w.id) ? { ...w, deleted_at: now, updated_at: now } : w,
+    );
+    this.sets = this.sets.map((s) =>
+      idSet.has(s.workout_id) ? { ...s, deleted_at: now, updated_at: now } : s,
+    );
+    if (this.activeWorkoutId && idSet.has(this.activeWorkoutId)) {
+      this.activeWorkoutId = null;
+      this.stopRestTimer();
+    }
+    await this.persist();
+  }
+
+  async restoreWorkouts(workoutIds: string[]): Promise<void> {
+    const idSet = new Set(workoutIds);
+    const now = new Date().toISOString();
+    this.workouts = this.workouts.map((w) =>
+      idSet.has(w.id) ? { ...w, deleted_at: null, updated_at: now } : w,
+    );
+    this.sets = this.sets.map((s) =>
+      idSet.has(s.workout_id) ? { ...s, deleted_at: null, updated_at: now } : s,
+    );
+    await this.persist();
+  }
+
+  async finishWorkout(workoutId: string, removeUnfinishedSets = false): Promise<void> {
+    const now = new Date().toISOString();
+    if (removeUnfinishedSets) {
+      this.sets = this.sets.map((s) =>
+        s.workout_id === workoutId && !s.deleted_at && !s.completed_at
+          ? { ...s, deleted_at: now, updated_at: now }
+          : s,
+      );
+    } else {
+      this.sets = this.sets.map((s) =>
+        s.workout_id === workoutId && !s.deleted_at && !s.completed_at
+          ? { ...s, completed_at: now, updated_at: now }
+          : s,
+      );
+    }
     this.workouts = this.workouts.map((w) =>
       w.id === workoutId ? { ...w, completed_at: now, updated_at: now } : w,
     );

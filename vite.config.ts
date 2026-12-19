@@ -51,13 +51,22 @@ export default defineConfig({
         },
         generateSW: {
           navigateFallback: 'index.html',
+          globIgnores: ['**/media/exercises/**', '**/data/**'],
           runtimeCaching: [
             {
               urlPattern: /\.(?:mp4|webm|gif|png|jpg|jpeg|webp)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'exercise-media-cache',
-                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                expiration: { maxEntries: 250, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              },
+            },
+            {
+              urlPattern: /\/data\/.*\.json$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'food-index-cache',
+                expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 30 },
               },
             },
           ],

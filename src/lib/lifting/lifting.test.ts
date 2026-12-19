@@ -47,10 +47,10 @@ describe('Exercise catalog & alias lookup', () => {
   });
 
   it('resolves common aliases for CSV importers and search', () => {
-    expect(findExerciseByAlias('BB bench')?.slug).toBe('barbell-bench-press');
-    expect(findExerciseByAlias('lat pull-down')?.slug).toBe('lat-pulldown');
+    expect(findExerciseByAlias('BB bench')?.slug).toBe('barbell-bench-press-medium-grip');
+    expect(findExerciseByAlias('lat pull-down')?.slug).toBe('wide-grip-lat-pulldown');
     expect(findExerciseByAlias('RDL')?.slug).toBe('romanian-deadlift');
-    expect(findExerciseByAlias('Bench Press (Barbell)')?.slug).toBe('barbell-bench-press');
+    expect(findExerciseByAlias('Bench Press (Barbell)')?.slug).toBe('barbell-bench-press-medium-grip');
   });
 
   it('keeps custom exercises private to their owner and filters by My Equipment', () => {
@@ -129,9 +129,9 @@ describe('PR math & weekly hard sets', () => {
   it('counts primary = 1 and secondary = 0.5 weekly hard sets', () => {
     const map = new Map(BUILTIN_EXERCISES.map((e) => [e.id, e]));
     const sets = [
-      makeSet({ id: 's1', exercise_id: 'barbell-bench-press', completed_at: '2026-12-18T10:00:00Z' }),
-      makeSet({ id: 's2', exercise_id: 'barbell-bench-press', completed_at: '2026-12-18T10:05:00Z' }),
-      makeSet({ id: 's3', exercise_id: 'barbell-bench-press', set_type: 'warm-up', completed_at: '2026-12-18T09:55:00Z' }),
+      makeSet({ id: 's1', exercise_id: 'barbell-bench-press-medium-grip', completed_at: '2026-12-18T10:00:00Z' }),
+      makeSet({ id: 's2', exercise_id: 'barbell-bench-press-medium-grip', completed_at: '2026-12-18T10:05:00Z' }),
+      makeSet({ id: 's3', exercise_id: 'barbell-bench-press-medium-grip', set_type: 'warm-up', completed_at: '2026-12-18T09:55:00Z' }),
     ];
     const counts = computeWeeklyHardSetsByMuscle(sets, map, '2026-12-19');
     expect(counts.chest).toBe(2);

@@ -2,6 +2,13 @@
 import * as v from 'valibot';
 import type { MealSlot } from '#lib/db/types';
 import { type EthiopianPreset, getPresetMacros } from '#lib/foodPresets/index';
+import {
+  type CompactUsdaTuple,
+  type FoodSearchHit,
+  loadUsdaCompactIndex,
+  rankLocalFoodHits,
+  searchOpenFoodFactsText,
+} from '#lib/foods/search';
 import type { OilLevel } from '#lib/photoPrompt/types';
 import { appState } from '#lib/state/app.svelte';
 import { CustomFoodSchema } from '#lib/validation/schemas';
@@ -11,8 +18,16 @@ import PickerSheet from '../../components/ui/PickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 import Switch from '../../components/ui/Switch.svelte';
 
-let tab = $state<'ethiopian' | 'foods' | 'meals'>('ethiopian');
+let tab = $state<'all' | 'ethiopian' | 'foods' | 'meals'>('ethiopian');
 let search = $state('');
+let globalSearch = $state('');
+let usdaRows = $state<CompactUsdaTuple[]>([]);
+let usdaLoading = $state(false);
+let offHits = $state<FoodSearchHit[]>([]);
+let offLoading = $state(false);
+let offTimer: ReturnType<typeof setTimeout> | null = null;
+let offCtrl: AbortController | null = null;
+let scannerOpen = $state(false);
 let oilLevel = $state<OilLevel>('typical');
 let mealSlot = $state<MealSlot>('lunch');
 let slotPickerOpen = $state(false);
@@ -179,15 +194,75 @@ function togglePick(id: string) {
     ? selectedFoodIds.filter((x) => x !== id)
     : [...selectedFoodIds, id];
 }
+
+function ensureUsdaLoaded() {
+  if (usdaRows.length === 0 && !usdaLoading) {
+    usdaLoading = true;
+    void loadUsdaCompactIndex()
+      .then((rows) => {
+        usdaRows = rows;
+      })
+      .finally(() => {
+        usdaLoading = false;
+      });
+  }
+}
+
+const globalLocalHits = $derived.by(() => {
+  const q = globalSearch.trim();
+  if (!q) return [];
+  return rankLocalFoodHits(q, {
+    customFoods: appState.activeCustomFoods,
+    ethiopianPresets: appState.ethiopianPresets,
+    usdaRows,
+    limit: 40,
+  });
+});
+
+const globalCombinedHits = $derived.by(() => {
+  if (offHits.length === 0) return globalLocalHits;
+  const seen = new Set(globalLocalHits.map((h) => h.name.toLowerCase()));
+  return [...globalLocalHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))];
+});
+
+function handleGlobalSearchInput() {
+  ensureUsdaLoaded();
+  if (offTimer) clearTimeout(offTimer);
+  if (offCtrl) offCtrl.abort();
+  offHits = [];
+  const q = globalSearch.trim();
+  if (q.length < 3 || !appState.isOnline) return;
+  offTimer = setTimeout(async () => {
+    const ctrl = new AbortController();
+    offCtrl = ctrl;
+    offLoading = true;
+    try {
+      const hits = await searchOpenFoodFactsText(q, ctrl.signal);
+      if (!ctrl.signal.aborted) offHits = hits;
+    } catch {
+      // Ignore abort/network
+    } finally {
+      if (!ctrl.signal.aborted) offLoading = false;
+    }
+  }, 350);
+}
 </script>
 
 <div class="space-y-5">
   <header class="flex items-center justify-between">
     <div>
       <h1 class="text-xl font-bold tracking-tight">Foods</h1>
-      <p class="text-xs text-[var(--text-muted)]">Ethiopian presets, custom foods, and saved meals.</p>
+      <p class="text-xs text-[var(--text-muted)]">USDA, Ethiopian presets, barcode scan &amp; custom foods.</p>
     </div>
     <div class="flex items-center gap-1.5">
+      <button
+        type="button"
+        onclick={() => (scannerOpen = true)}
+        class="inline-flex h-10 items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--accent)] cursor-pointer"
+      >
+        <Icon name="camera" size={14} />
+        Scan
+      </button>
       <button
         type="button"
         onclick={() => (csvOpen = true)}
@@ -208,7 +283,19 @@ function togglePick(id: string) {
     </div>
   </header>
 
-  <div class="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+  <div class="grid grid-cols-4 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+    <button
+      type="button"
+      onclick={() => {
+        tab = 'all';
+        ensureUsdaLoaded();
+      }}
+      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'all'
+        ? 'bg-[var(--accent)] text-zinc-950'
+        : 'text-[var(--text-muted)]'}"
+    >
+      Search
+    </button>
     <button
       type="button"
       onclick={() => (tab = 'ethiopian')}
@@ -238,7 +325,76 @@ function togglePick(id: string) {
     </button>
   </div>
 
-  {#if tab === 'ethiopian'}
+  {#if tab === 'all'}
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-3">
+      <div class="flex items-center gap-2">
+        <input
+          bind:value={globalSearch}
+          oninput={handleGlobalSearchInput}
+          placeholder="Search 13,500+ USDA, Ethiopian & Open Food Facts..."
+          class="flex-1 min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+        />
+        <div class="w-28 shrink-0">
+          <SelectTrigger
+            valueLabel={mealSlot.charAt(0).toUpperCase() + mealSlot.slice(1)}
+            onclick={() => (slotPickerOpen = true)}
+          />
+        </div>
+      </div>
+      {#if usdaLoading}
+        <div class="space-y-2">
+          {#each [1, 2, 3] as n (n)}
+            <div class="h-14 rounded-xl bg-[var(--bg-elevated)] animate-pulse"></div>
+          {/each}
+        </div>
+      {:else if !globalSearch.trim()}
+        <p class="text-xs text-[var(--text-muted)]">
+          Type a food name (e.g. "chicken", "injera", "shiro", "oatmeal") or tap Scan above for packaged foods.
+        </p>
+      {:else if globalCombinedHits.length === 0 && !offLoading}
+        <p class="text-xs text-[var(--text-muted)]">No results for "{globalSearch}".</p>
+      {:else}
+        <div class="space-y-2">
+          {#each globalCombinedHits as hit (hit.id)}
+            <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <p class="text-sm font-semibold truncate">{hit.name}</p>
+                  <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase bg-[var(--bg-card)] text-[var(--text-subtle)] shrink-0">
+                    {hit.source === 'openfoodfacts' ? 'OFF' : hit.source}
+                  </span>
+                </div>
+                <p class="text-xs text-[var(--text-muted)] tabular-nums truncate">
+                  {hit.servingDesc} · {Math.round(hit.kcal)} kcal · P {hit.protein_g}g C {hit.carbs_g}g F {hit.fat_g}g
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick={async () => {
+                  await appState.addFoodLog({
+                    meal_slot: mealSlot,
+                    name: hit.name,
+                    kcal: hit.kcal,
+                    protein_g: hit.protein_g,
+                    carbs_g: hit.carbs_g,
+                    fat_g: hit.fat_g,
+                    servings: 1,
+                  });
+                  appState.toast(`Logged "${hit.name}"`, 'success');
+                }}
+                class="h-9 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold shrink-0 cursor-pointer"
+              >
+                Log
+              </button>
+            </div>
+          {/each}
+          {#if offLoading}
+            <p class="text-center text-xs text-[var(--text-subtle)] py-1">Searching Open Food Facts…</p>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {:else if tab === 'ethiopian'}
     <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-3">
       <input
         bind:value={search}
@@ -279,24 +435,24 @@ function togglePick(id: string) {
         <div class="space-y-2 text-[11px]">
           <p class="font-semibold text-[var(--text-muted)]">Low oil (kcal / P / C / F)</p>
           <div class="grid grid-cols-4 gap-1.5">
-            <input type="number" bind:value={editLowKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editLowP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editLowC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editLowF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editLowKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editLowP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editLowC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editLowF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
           </div>
           <p class="font-semibold text-[var(--text-muted)]">Typical oil (kcal / P / C / F)</p>
           <div class="grid grid-cols-4 gap-1.5">
-            <input type="number" bind:value={editTypKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editTypP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editTypC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editTypF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editTypKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editTypP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editTypC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editTypF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
           </div>
           <p class="font-semibold text-[var(--text-muted)]">High oil (kcal / P / C / F)</p>
           <div class="grid grid-cols-4 gap-1.5">
-            <input type="number" bind:value={editHighKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editHighP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editHighC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
-            <input type="number" step="0.1" bind:value={editHighF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editHighKcal} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editHighP} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editHighC} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
+            <input type="text" inputmode="decimal" bind:value={editHighF} class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5 tabular-nums" />
           </div>
         </div>
 
@@ -392,18 +548,17 @@ function togglePick(id: string) {
             class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
           />
           <input
-            type="number"
+            type="text"
             inputmode="decimal"
-            step="any"
             bind:value={kcal}
             placeholder="Calories (kcal)"
             class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
           />
         </div>
         <div class="grid grid-cols-3 gap-2">
-          <input type="number" inputmode="decimal" step="any" bind:value={protein} placeholder="Protein (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--protein)]" />
-          <input type="number" inputmode="decimal" step="any" bind:value={carbs} placeholder="Carbs (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--carbs)]" />
-          <input type="number" inputmode="decimal" step="any" bind:value={fat} placeholder="Fat (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--fat)]" />
+          <input type="text" inputmode="decimal" bind:value={protein} placeholder="Protein (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--protein)]" />
+          <input type="text" inputmode="decimal" bind:value={carbs} placeholder="Carbs (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--carbs)]" />
+          <input type="text" inputmode="decimal" bind:value={fat} placeholder="Fat (g)" class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs tabular-nums outline-none focus:border-[var(--fat)]" />
         </div>
         <Switch checked={isFavorite} label="Pin to one-tap quick log" onchange={(v) => (isFavorite = v)} />
         {#if error}
@@ -547,3 +702,13 @@ function togglePick(id: string) {
 />
 
 <SectionCsvSheet open={csvOpen} section="food" onClose={() => (csvOpen = false)} />
+
+{#if scannerOpen}
+  {#await import('../../components/BarcodeScannerSheet.svelte') then mod}
+    <mod.default
+      open={scannerOpen}
+      mealSlot={mealSlot}
+      onClose={() => (scannerOpen = false)}
+    />
+  {/await}
+{/if}

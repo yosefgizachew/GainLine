@@ -1,13 +1,13 @@
+import { MORE_ETHIOPIAN_PRESETS } from './ethiopianMore';
 import type { EthiopianPreset, PresetOverrideMap } from './types';
 
 /**
- * Seed Ethiopian food presets with low / typical / high oil or niter kibbeh ranges.
- * - Injera uses USDA FoodData Central (1 large ~127 g round sheet).
- * - Shiro references Open Food Facts roasted chickpea flour base + oil/kibbeh stew range.
- * - Prepared stews/platters without standardized FDC/OFF entries are marked `estimate`.
- * Users can edit any preset locally or save items to Quick Log (`custom_foods`).
+ * Seed Ethiopian & Eritrean food presets (115 dishes & ingredients) with low / typical / high oil ranges.
+ * - Injera & whole staples reference USDA FoodData Central.
+ * - Shiro powder references Open Food Facts.
+ * - Prepared dishes/stews are marked `estimate`.
  */
-export const DEFAULT_ETHIOPIAN_PRESETS: EthiopianPreset[] = [
+const CORE_ETHIOPIAN_PRESETS: EthiopianPreset[] = [
   {
     id: 'eth-injera',
     name: 'Injera (per piece)',
@@ -138,6 +138,11 @@ export const DEFAULT_ETHIOPIAN_PRESETS: EthiopianPreset[] = [
     typical: { kcal: 185, protein_g: 5.0, carbs_g: 20.0, fat_g: 9.5 },
     high: { kcal: 235, protein_g: 5.0, carbs_g: 21.0, fat_g: 14.5 },
   },
+];
+
+export const DEFAULT_ETHIOPIAN_PRESETS: EthiopianPreset[] = [
+  ...CORE_ETHIOPIAN_PRESETS,
+  ...MORE_ETHIOPIAN_PRESETS,
 ];
 
 export function mergePresetOverrides(

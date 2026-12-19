@@ -69,3 +69,8 @@ TrackFuel is already configured for Capacitor: pure static output (`build/`), re
 5. Build native binaries:
    - **Android (debug APK):** `npx cap open android` (or `cd android && ./gradlew assembleDebug`)
    - **iOS:** `npx cap open ios` (requires macOS + Xcode)
+
+## Camera Barcode Scanning & Media Audit
+
+- **HTTPS requirement:** Camera access (`navigator.mediaDevices.getUserMedia`) for food barcode scanning requires a secure context (`https://` or `http://localhost` / `127.0.0.1`). Manual barcode entry works everywhere.
+- **Launch checklist (`media:audit`):** Run `pnpm media:audit` (and `pnpm media:audit --production` before commercial release) to verify all exercise demonstration assets have verified commercial licenses (`commercial_ok = true`).

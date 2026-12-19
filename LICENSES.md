@@ -1,16 +1,16 @@
 # TrackFuel Third-Party & Media Licenses
 
-## Exercise Metadata
+## Exercise Metadata & Images
 - **Free Exercise DB** (`github.com/yuhonas/free-exercise-db`)
-  - **License:** The Unlicense (Public Domain)
-  - **Commercial use:** Allowed for JSON metadata.
-  - **Images:** Upstream images in `free-exercise-db` carry separate upstream copyright considerations; `commercial_ok` remains `false` until individually verified or replaced with in-house assets.
+  - **Metadata License:** The Unlicense (Public Domain) — commercial and non-commercial use allowed.
+  - **Images:** Self-hosted WebP frames in `static/media/exercises/`. Because upstream image provenance is not fully documented, `commercial_ok = false` is set for all imported images; `pnpm media:audit --production` fails until commercial-verified assets are supplied. Personal use is never blocked.
 
-## Animated Exercise Media Provider (Optional / Self-Hosted)
-- **ExerciseDB V1** (`oss.exercisedb.dev/api/v1`)
-  - **License / Terms:** AscendAPI / ExerciseDB V1 Free Tier — allowed for personal, educational, and non-commercial prototypes with attribution (`"Exercise media via ExerciseDB"`). Commercial / monetized production use requires a paid AscendAPI commercial license.
-  - **Status in TrackFuel:** `commercial_ok = false` by default. `pnpm media:audit` flags all `commercial_ok = false` or missing media and exits non-zero under `--production`. Personal use is never blocked.
+## Nutrition & Food Databases
+- **USDA FoodData Central** (`fdc.nal.usda.gov`) — SR Legacy, Survey Foods (FNDDS), and Foundation Foods.
+  - **License:** Public Domain (CC0 / U.S. Government Work). Commercial and non-commercial use allowed.
+- **Open Food Facts** (`world.openfoodfacts.org`) — Live barcode lookup and packaged food search.
+  - **License:** Open Database License (ODbL v1.0). Attribution: *"Food data from Open Food Facts, available under ODbL."*
 
 ## Original In-House Assets
 - **MuscleMap SVG (`src/components/MuscleMap.svelte`)**: Original front/back vector anatomy diagram authored for TrackFuel.
-- **Instructions, Cues, Common Mistakes, Aliases**: Original text authored for TrackFuel.
+- **Ethiopian / Eritrean Food Presets (`src/lib/foodPresets/ethiopian.ts`)**: Original curated dataset referencing USDA FDC / Open Food Facts where available and marked `estimate` for traditional prepared dishes.

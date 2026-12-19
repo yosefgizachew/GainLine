@@ -1,25 +1,35 @@
 # TrackFuel — Phase Report (Phases 1–7, excluding Phase 8)
 
-## Build & Test Status
-- **`pnpm test` (Vitest 5.1.2):** **38 / 38 passed** across 7 test files (`358 ms`)
+## Build & Test Status (after `fix-pass-1`)
+- **`pnpm test` (Vitest 5.1.2):** **40 / 40 passed** across **11 test files** (`656 ms`)
   - `src/lib/adaptive/expenditure.test.ts` (11)
   - `src/lib/photoPrompt/photoPrompt.test.ts` (6)
   - `src/lib/foodPresets/presets.test.ts` (3)
+  - `src/lib/foods/search.test.ts` (2)
   - `src/lib/lifting/lifting.test.ts` (8, including 2,000-set PR perf test < 25ms)
   - `src/lib/cardio/cardio.test.ts` (1)
-  - `src/lib/importers/importers.test.ts` (4)
+  - `src/lib/importers/food/food.test.ts` (1)
+  - `src/lib/importers/workouts/workouts.test.ts` (1)
+  - `src/lib/importers/cardio/cardio.test.ts` (1)
+  - `src/lib/importers/weight/weight.test.ts` (1)
   - `src/lib/training/training.test.ts` (5)
-- **`pnpm check` (`svelte-check` + TS 7.1.2):** **0 errors, 0 warnings**
-- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 109 PWA precache entries)
-- **`pnpm media:audit`:** **PASS (personal mode)** — 113 curated exercises audited (`0` verified `commercial_ok=true`, `113` using `MuscleMap` fallback; `--production` exits 1 until commercial media is added).
+- **`pnpm check` (`svelte-check` + TS 7.1.2):** **0 errors** (1 a11y warning in `PickerSheet.svelte`)
+- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 118 PWA precache entries / 2,931.45 KiB; `media/exercises/**` and `data/**` served via `runtimeCaching`)
+- **`pnpm media:audit`:** **PASS (personal mode)** — 889 exercises audited (`0` verified `commercial_ok=true`, `875` with Free Exercise DB WebP frames, `14` using `MuscleMap` fallback; `--production` exits 1 until commercial media is verified).
+
+## Fix + Feature Pass (`fix-pass-1`) Summary
+1. **Free Exercise DB Media (`pnpm seed:exercises`):** Imported **889 exercises** (**875** with **1,746** self-hosted WebP frames in `static/media/exercises/`, **14** using `MuscleMap` fallback; `55 MB` local media storage). Alternating 0.8s crossfade loop, pause/play, fullscreen stepper, `approximate_demo` badge, and `LICENSES.md` / `MISSING_MEDIA.md` updated.
+2. **Numeric Inputs & Reorder:** Removed native spinners and mouse-wheel value changes globally; `NumberStepper` uses `type="text"` + `inputmode="decimal"|"numeric"`, select-all on focus, and comma-to-decimal normalization; kept exercise up/down arrows + added drag-to-reorder handle.
+3. **Workout Logger:** Added multi-add exercise sheet (muscle chips, gear filter, order badges, sticky "Add N exercises"), empty/unfinished workout guard sheet, crash-safe IDB active workout resume, inline timestamp-based rest timer under completed sets (`-15s`/`+15s`/Skip + sticky mini-timer), and delete saved workouts with confirm + Undo + bulk delete.
+4. **Barcode Scanner:** Lazy-loaded `BarcodeScannerSheet` (`BarcodeDetector` native + `barcode-detector` zxing-wasm fallback) with Open Food Facts lookup, IDB cache, torch toggle, and manual entry.
+5. **Large Food Library (`pnpm seed:foods`):** Seeded **13,446** USDA FoodData Central foods (`usda_foundation`: 423, `usda_sr_legacy`: 7,697, `usda_survey`: 5,326) into `static/data/usda-foods-compact.json` (`1.9 MB`) + `supabase/migrations/0004_phase5_foods.sql` (`tsvector` + `pg_trgm` + `search_foods` RPC), expanded Ethiopian/Eritrean presets to **115**, and wired ranked debounced search (`favorite` → `custom` → `ethiopian` → `usda` → `openfoodfacts`) into `QuickLogSheet` and `/foods`.
+6. **UI Stability & Attributions:** Added `+error.svelte`, offline banner, double-submit guards, and **About & Data Attributions** in `/settings` (USDA Public Domain, Open Food Facts ODbL 1.0, Free Exercise DB Unlicense).
 
 ## Bundle & Chunk Sizes (Gzipped)
-- **Initial JS (entry + layout + Today):** **154.88 KB gz** *(before polish/CSV split: 140.53 KB gz; delta +14.35 KB gz; 0 KB external UI-library weight)*
-- **Initial CSS:** **6.97 KB gz** *(before: 6.43 KB gz)*
-- **Lazy Chart Chunks (LayerChart v2):**
-  - `Chart.svelte`: **125.98 KB gz**
-  - `BarSeriesChart.svelte`: **115.29 KB gz**
-  - `ExerciseProgressChart.svelte`: **125.97 KB gz**
+- **Initial JS (entry + layout + `/` preloads):** **74.30 KB gz** (`205.52 KB` raw across 23 chunks)
+- **Lazy `BarcodeScannerSheet` chunk:** **2.88 KB gz** (`7.39 KB` raw) + `barcode-detector` fallback chunk: **14.96 KB gz**
+- **Lazy `generatedCatalog` chunk (`/lift`, `/exercises`):** **225.19 KB gz** (`1,781.13 KB` raw)
+- **Lazy Chart chunks (`Chart`, `BarSeriesChart`, `ExerciseProgressChart`):** ~**115–126 KB gz** (previously measured; `Chart` wrapper chunk `9.66 KB gz` + LayerChart vendor)
 
 ## UI Polish & Per-Section CSV Update
 - **Custom Picker Family (`/components/ui`):** `PickerSheet`, `SelectTrigger`, `DatePickerSheet`, `SetTypeSheet`, `RestTimerSheet`, `RirSheet`, `NumberStepper`, `Switch`, `RangeSlider` (0 KB external UI deps). Removed all native `<select>`, `<input type="date">`, `<input type="checkbox">`, and `<input type="range">` controls. Added `/dev/ui` style guide and upgraded Exercise `How to` tab + personal exercise notes.

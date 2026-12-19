@@ -1,11 +1,7 @@
-import { buildCatalog, CHEST_BACK_SHOULDERS } from './catalogPart1';
-import { ARMS_LEGS_CORE } from './catalogPart2';
+import generatedCatalog from './generatedCatalog.json';
 import type { EquipmentSlug, ExerciseRecord, MuscleSlug } from './types';
 
-export const BUILTIN_EXERCISES: ExerciseRecord[] = buildCatalog([
-  ...CHEST_BACK_SHOULDERS,
-  ...ARMS_LEGS_CORE,
-]);
+export const BUILTIN_EXERCISES: ExerciseRecord[] = generatedCatalog as ExerciseRecord[];
 
 export function normalizeExerciseQuery(s: string): string {
   return s
@@ -31,7 +27,6 @@ export function findExerciseByAlias(
     }
   }
 
-  // Fallback substring match on name/aliases
   for (const ex of catalog) {
     if (normalizeExerciseQuery(ex.name).includes(norm)) return ex;
     if (ex.aliases.some((a) => normalizeExerciseQuery(a).includes(norm))) return ex;
@@ -59,7 +54,6 @@ export function filterExercises(
 
   return catalog
     .filter((ex) => {
-      // Custom exercise privacy: only visible if global (user_id === null) or owned by current user
       if (ex.user_id !== null && ex.user_id !== opts.userId) return false;
       if (opts.muscle && opts.muscle !== 'all' && ex.primary_muscle !== opts.muscle) return false;
       if (opts.region && opts.region !== 'all' && ex.region_emphasis !== opts.region) return false;

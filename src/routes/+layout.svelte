@@ -31,9 +31,20 @@ onMount(() => {
   const handleOffline = () => {
     appState.isOnline = false;
   };
+  const handleWheel = (e: WheelEvent) => {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLInputElement &&
+      (active.type === 'number' || active.inputMode === 'decimal' || active.inputMode === 'numeric')
+    ) {
+      active.blur();
+      e.preventDefault();
+    }
+  };
   appState.isOnline = typeof navigator !== 'undefined' ? navigator.onLine : true;
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
+  window.addEventListener('wheel', handleWheel, { passive: false });
 
   void (async () => {
     await authState.init();
@@ -46,6 +57,7 @@ onMount(() => {
   return () => {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+    window.removeEventListener('wheel', handleWheel);
   };
 });
 
@@ -93,6 +105,11 @@ const showNav = $derived(
       <p class="text-sm font-medium text-[var(--text-muted)]">Loading TrackFuel...</p>
     </div>
   {:else}
+    {#if !appState.isOnline}
+      <div class="bg-[var(--warn)]/15 border-b border-[var(--warn)]/40 px-4 py-1.5 text-center text-xs font-medium text-[var(--warn)]">
+        Offline mode — changes are saved locally and will sync when back online.
+      </div>
+    {/if}
     <main class="mx-auto max-w-lg px-4 pt-4 {showNav ? 'pb-28' : 'pb-10'}">
       {@render children()}
     </main>

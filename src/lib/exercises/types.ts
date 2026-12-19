@@ -28,6 +28,8 @@ export type EquipmentSlug =
   | 'bodyweight'
   | 'trx'
   | 'medicine-ball'
+  | 'exercise-ball'
+  | 'foam-roll'
   | 'bench'
   | 'pull-up-bar'
   | 'dip-station'
@@ -77,6 +79,8 @@ export const EQUIPMENT_LABELS: Record<EquipmentSlug, string> = {
   bodyweight: 'Bodyweight',
   trx: 'TRX',
   'medicine-ball': 'Med Ball',
+  'exercise-ball': 'Exercise Ball',
+  'foam-roll': 'Foam Roll',
   bench: 'Bench',
   'pull-up-bar': 'Pull-up Bar',
   'dip-station': 'Dip Station',
@@ -111,6 +115,8 @@ export interface ExerciseRecord {
   aliases: string[];
   popularity_rank: number;
   is_featured: boolean;
+  approximate_demo?: boolean;
+  source_id?: string;
   source: ExerciseSource;
   user_id: string | null;
   media: ExerciseMediaItem[];
