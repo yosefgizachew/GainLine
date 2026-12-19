@@ -13,12 +13,14 @@ import {
 import { WeightEntrySchema } from '#lib/validation/schemas';
 import type { TrendChartPoint } from '../../components/charts/Chart.svelte';
 import Icon from '../../components/Icon.svelte';
+import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
 import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
 let range = $state<'2w' | '1m' | '3m'>('1m');
 let date = $state(todayIso());
 let datePickerOpen = $state(false);
+let csvOpen = $state(false);
 let weightInput = $state('');
 let note = $state('');
 let error = $state<string | null>(null);
@@ -78,9 +80,18 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
 </script>
 
 <div class="space-y-5">
-  <header>
-    <h1 class="text-xl font-bold tracking-tight">Weight</h1>
-    <p class="text-xs text-[var(--text-muted)]">Smoothed EMA trend (α = 0.1) filters daily water noise.</p>
+  <header class="flex items-center justify-between gap-2">
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Weight</h1>
+      <p class="text-xs text-[var(--text-muted)]">Smoothed EMA trend (α = 0.1) filters daily water noise.</p>
+    </div>
+    <button
+      type="button"
+      onclick={() => (csvOpen = true)}
+      class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer shrink-0"
+    >
+      CSV
+    </button>
   </header>
 
   <!-- Summary stats -->
@@ -215,3 +226,5 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
   onSelect={(d) => (date = d)}
   onClose={() => (datePickerOpen = false)}
 />
+
+<SectionCsvSheet open={csvOpen} section="weight" onClose={() => (csvOpen = false)} />

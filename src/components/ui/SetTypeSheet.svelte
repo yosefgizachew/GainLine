@@ -15,12 +15,12 @@
 
   let { open, setNumber, value, onSelect, onRemove, onClose }: Props = $props();
 
-  const items: Array<{ type: SetType; badge: string; color: string; title: string; desc: string }> = [
+  const items = $derived<Array<{ type: SetType; badge: string; color: string; title: string; desc: string }>>([
     { type: 'working', badge: String(setNumber), color: '#10b981', title: 'Normal Set', desc: 'Counts toward volume, PRs, and weekly hard sets.' },
     { type: 'warm-up', badge: 'W', color: '#f59e0b', title: 'Warm-up Set', desc: 'Excluded from volume, PRs, and hard-set counts.' },
     { type: 'drop', badge: 'D', color: '#c084fc', title: 'Drop Set', desc: 'Reduced load immediately after failure; counts as volume.' },
     { type: 'failure', badge: 'F', color: '#f43f5e', title: 'Failure Set', desc: 'Taken to 0 RIR / momentary muscular failure.' },
-  ];
+  ]);
 
   function choose(t: SetType) {
     void getPlatform().haptics.impact('light');

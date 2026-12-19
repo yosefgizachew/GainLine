@@ -6,6 +6,7 @@ import type { OilLevel } from '#lib/photoPrompt/types';
 import { appState } from '#lib/state/app.svelte';
 import { CustomFoodSchema } from '#lib/validation/schemas';
 import Icon from '../../components/Icon.svelte';
+import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
 import PickerSheet from '../../components/ui/PickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 import Switch from '../../components/ui/Switch.svelte';
@@ -15,6 +16,7 @@ let search = $state('');
 let oilLevel = $state<OilLevel>('typical');
 let mealSlot = $state<MealSlot>('lunch');
 let slotPickerOpen = $state(false);
+let csvOpen = $state(false);
 
 let editingPreset = $state<EthiopianPreset | null>(null);
 let editServing = $state('');
@@ -185,16 +187,25 @@ function togglePick(id: string) {
       <h1 class="text-xl font-bold tracking-tight">Foods</h1>
       <p class="text-xs text-[var(--text-muted)]">Ethiopian presets, custom foods, and saved meals.</p>
     </div>
-    {#if tab === 'foods'}
+    <div class="flex items-center gap-1.5">
       <button
         type="button"
-        onclick={() => (showForm = !showForm)}
-        class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-zinc-950 active:scale-95 transition cursor-pointer"
+        onclick={() => (csvOpen = true)}
+        class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer"
       >
-        <Icon name={showForm ? 'x' : 'plus'} size={15} />
-        {showForm ? 'Close' : 'New food'}
+        CSV
       </button>
-    {/if}
+      {#if tab === 'foods'}
+        <button
+          type="button"
+          onclick={() => (showForm = !showForm)}
+          class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-zinc-950 active:scale-95 transition cursor-pointer"
+        >
+          <Icon name={showForm ? 'x' : 'plus'} size={15} />
+          {showForm ? 'Close' : 'New food'}
+        </button>
+      {/if}
+    </div>
   </header>
 
   <div class="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
@@ -534,3 +545,5 @@ function togglePick(id: string) {
   onSelect={(v) => (mealSlot = v as MealSlot)}
   onClose={() => (slotPickerOpen = false)}
 />
+
+<SectionCsvSheet open={csvOpen} section="food" onClose={() => (csvOpen = false)} />

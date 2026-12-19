@@ -132,29 +132,21 @@ async function handleDeleteAccount() {
     </div>
   </section>
 
-  <!-- Data Export & Import -->
+  <!-- Full JSON Backup -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
     <div class="flex items-center justify-between">
       <div>
-        <p class="text-sm font-semibold">CSV Import & Data Export</p>
-        <p class="text-xs text-[var(--text-muted)]">CSV per dataset, Hevy/Strong import, or full JSON backup.</p>
+        <p class="text-sm font-semibold">Full JSON Backup</p>
+        <p class="text-xs text-[var(--text-muted)]">Complete backup of all TrackFuel data. Per-section CSVs live inside Foods, Lift, Cardio, and Weight.</p>
       </div>
-      <div class="flex items-center gap-2">
-        <a
-          href={resolve('/data')}
-          class="rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] px-3 py-2 text-xs font-semibold"
-        >
-          Open
-        </a>
-        <button
-          type="button"
-          onclick={exportAllJson}
-          class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
-        >
-          <Icon name="download" size={14} />
-          JSON
-        </button>
-      </div>
+      <button
+        type="button"
+        onclick={exportAllJson}
+        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
+      >
+        <Icon name="download" size={14} />
+        Export
+      </button>
     </div>
   </section>
 

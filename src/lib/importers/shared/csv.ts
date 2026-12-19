@@ -1,6 +1,18 @@
-/**
- * RFC-4180 compliant zero-dependency CSV parser & serializer.
- */
+export type DuplicateStrategy = 'skip' | 'overwrite' | 'import';
+
+export interface RowIssue {
+  rowNumber: number;
+  severity: 'error' | 'warning';
+  reason: string;
+}
+
+export interface SectionImportPreview<T> {
+  rows: T[];
+  skippedDuplicates: number;
+  overwrittenDuplicates: number;
+  issues: RowIssue[];
+}
+
 export function parseCsv(text: string): { headers: string[]; rows: string[][] } {
   const clean = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const records: string[][] = [];
@@ -54,9 +66,34 @@ function escapeCsvCell(v: unknown): string {
 }
 
 export function toCsv(headers: string[], rows: Array<Array<unknown>>): string {
-  const lines = [headers.map(escapeCsvCell).join(',')];
-  for (const r of rows) {
-    lines.push(r.map(escapeCsvCell).join(','));
+  const chunks: string[] = [headers.map(escapeCsvCell).join(',')];
+  const CHUNK_SIZE = 500;
+  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+    const slice = rows.slice(i, i + CHUNK_SIZE);
+    for (const r of slice) {
+      chunks.push(r.map(escapeCsvCell).join(','));
+    }
   }
-  return `${lines.join('\n')}\n`;
+  return `${chunks.join('\n')}\n`;
+}
+
+export function normalizeCsvDate(raw: string): string | null {
+  const s = raw.trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
+export function filterByDateRange<T extends { date: string }>(
+  items: T[],
+  fromDate?: string,
+  toDate?: string,
+): T[] {
+  return items.filter((item) => {
+    if (fromDate && item.date < fromDate) return false;
+    if (toDate && item.date > toDate) return false;
+    return true;
+  });
 }

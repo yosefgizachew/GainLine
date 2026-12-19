@@ -14,12 +14,17 @@
 - **`pnpm media:audit`:** **PASS (personal mode)** — 113 curated exercises audited (`0` verified `commercial_ok=true`, `113` using `MuscleMap` fallback; `--production` exits 1 until commercial media is added).
 
 ## Bundle & Chunk Sizes (Gzipped)
-- **Initial JS (entry + layout + Today):** **140.53 KB gz** *(under 150 KB budget)*
-- **Initial CSS:** **6.43 KB gz**
+- **Initial JS (entry + layout + Today):** **154.88 KB gz** *(before polish/CSV split: 140.53 KB gz; delta +14.35 KB gz; 0 KB external UI-library weight)*
+- **Initial CSS:** **6.97 KB gz** *(before: 6.43 KB gz)*
 - **Lazy Chart Chunks (LayerChart v2):**
-  - `Chart.svelte` (Trend weight): **125.98 KB gz**
-  - `BarSeriesChart.svelte` (Weekly intake & cardio): **115.29 KB gz**
-  - `ExerciseProgressChart.svelte` (Exercise detail): **125.97 KB gz**
+  - `Chart.svelte`: **125.98 KB gz**
+  - `BarSeriesChart.svelte`: **115.29 KB gz**
+  - `ExerciseProgressChart.svelte`: **125.97 KB gz**
+
+## UI Polish & Per-Section CSV Update
+- **Custom Picker Family (`/components/ui`):** `PickerSheet`, `SelectTrigger`, `DatePickerSheet`, `SetTypeSheet`, `RestTimerSheet`, `RirSheet`, `NumberStepper`, `Switch`, `RangeSlider` (0 KB external UI deps). Removed all native `<select>`, `<input type="date">`, `<input type="checkbox">`, and `<input type="range">` controls. Added `/dev/ui` style guide and upgraded Exercise `How to` tab + personal exercise notes.
+- **Per-Section CSV Import/Export (`/lib/importers/{food,workouts,cardio,weight}` + `SectionCsvSheet.svelte`):** Replaced combined `/data` screen with per-section `CSV` sheets on Foods, Lift, Cardio, and Weight (Settings keeps JSON backup + account deletion). Added `tests/fixtures/*` and 4 section test suites (`38 / 38` passing).
+- **Sample files still needed from user to finalize third-party formats:** Real **Hevy** CSV export, real **Strong** CSV export, and any real **MyFitnessPal / ProFactor** food CSV export.
 
 ## What's Built Per Phase
 - **Phase 1 (Nutrition + Weight + Adaptive Calories):** Onboarding, Mifflin-St Jeor + goal rate, EMA trend weight (`α = 0.1`), food log + custom foods + saved meals + favorites, rolling 14–28d adaptive TDEE engine, weekly check-in, Supabase RLS schema (`0001_phase1_schema.sql`), IndexedDB offline cache + LWW outbox sync, `/lib/entitlements`, `/lib/platform`.

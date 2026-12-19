@@ -1,0 +1,4 @@
+date,activity_type,duration_min,distance,distance_unit,avg_hr,calories,notes
+2026-12-18,run,35,4.0,mi,152,410,Tempo
+2026-12-19,cycle,45,12.5,mi,138,380,Zone 2
+bad-date,run,-10,2,mi,120,100,Invalid

@@ -1,0 +1,5 @@
+date,meal_slot,name,kcal,protein_g,carbs_g,fat_g,servings
+2026-12-18,breakfast,"Oats, Whey & Berries",460,36,54,10,1
+2026-12-18,lunch,Shiro & Injera,520,20,76,14,1
+bad-date,dinner,,abc,10,10,10,1
+2026-12-18,breakfast,"Oats, Whey & Berries",460,36,54,10,1

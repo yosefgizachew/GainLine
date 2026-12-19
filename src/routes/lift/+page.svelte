@@ -13,6 +13,7 @@
   import { liftingState } from '#lib/state/lifting.svelte';
   import { displayToKg, formatShortDate, kgToDisplay } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
   import NumberStepper from '../../components/ui/NumberStepper.svelte';
   import RestTimerSheet from '../../components/ui/RestTimerSheet.svelte';
   import RirSheet from '../../components/ui/RirSheet.svelte';
@@ -26,6 +27,7 @@
   let setTypeTarget = $state<WorkoutSetRecord | null>(null);
   let rirTarget = $state<WorkoutSetRecord | null>(null);
   let restSheetOpen = $state(false);
+  let csvOpen = $state(false);
 
   onMount(() => {
     void liftingState.ensureLoaded();
@@ -93,6 +95,13 @@
       >
         Library
       </a>
+      <button
+        type="button"
+        onclick={() => (csvOpen = true)}
+        class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold text-[var(--text-muted)] cursor-pointer"
+      >
+        CSV
+      </button>
     </div>
   </header>
 
@@ -371,6 +380,8 @@
   onStart={(s) => liftingState.startRestTimer(s)}
   onClose={() => (restSheetOpen = false)}
 />
+
+<SectionCsvSheet open={csvOpen} section="workouts" onClose={() => (csvOpen = false)} />
 
 {#if showPicker}
   <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs">

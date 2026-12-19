@@ -1,0 +1,5 @@
+date,workout_name,exercise_name,muscle_group,set_number,set_type,weight,unit,reps,rir,rpe,superset_id,notes
+2026-12-18,Push A,BB bench,chest,1,warm-up,135,lb,8,,,
+2026-12-18,Push A,BB bench,chest,2,working,225,lb,5,2,,Top set
+2026-12-18,Push A,Mystery Lift,other,1,working,50,lb,12,1,,
+2026-12-18,Push A,BB bench,chest,3,working,bad,5,2,,

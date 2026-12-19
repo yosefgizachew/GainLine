@@ -6,6 +6,7 @@
   import { cardioState } from '#lib/state/cardio.svelte';
   import { formatShortDate, todayIso } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
   import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
   import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
@@ -14,6 +15,7 @@
   let activityType = $state<CardioActivityType>('run');
   let datePickerOpen = $state(false);
   let activityPickerOpen = $state(false);
+  let csvOpen = $state(false);
   let durationMin = $state('30');
   let distanceKm = $state('');
   let avgHr = $state('');
@@ -85,18 +87,27 @@
 </script>
 
 <div class="space-y-5">
-  <header class="flex items-center gap-2.5">
-    <a
-      href={resolve('/lift')}
-      class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
-      aria-label="Back to Lift"
-    >
-      <Icon name="chevron-left" size={18} />
-    </a>
-    <div>
-      <h1 class="text-xl font-bold tracking-tight">Cardio & Steps</h1>
-      <p class="text-xs text-[var(--text-muted)]">Tracked separately — not double-counted in adaptive TDEE.</p>
+  <header class="flex items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2.5">
+      <a
+        href={resolve('/lift')}
+        class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
+        aria-label="Back to Lift"
+      >
+        <Icon name="chevron-left" size={18} />
+      </a>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Cardio & Steps</h1>
+        <p class="text-xs text-[var(--text-muted)]">Tracked separately — not double-counted in adaptive TDEE.</p>
+      </div>
     </div>
+    <button
+      type="button"
+      onclick={() => (csvOpen = true)}
+      class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer shrink-0"
+    >
+      CSV
+    </button>
   </header>
 
   {#if currentWeek}
@@ -231,3 +242,5 @@
   onSelect={(v) => (activityType = v as CardioActivityType)}
   onClose={() => (activityPickerOpen = false)}
 />
+
+<SectionCsvSheet open={csvOpen} section="cardio" onClose={() => (csvOpen = false)} />
