@@ -1,72 +1,209 @@
 <script lang="ts">
-import type { FoodLogRecord, MealSlot } from '#lib/db/types';
+import { onMount } from 'svelte';
+import { fade, fly } from 'svelte/transition';
+import { authState } from '#lib/auth/auth.svelte';
+import { idbGet, idbPut } from '#lib/db/idb';
+import { MUSCLE_GROUPS } from '#lib/exercises/index';
+import {
+  buildMuscleSetBars,
+  computeNutritionConsistency,
+  computeRecentPrs,
+  computeStrengthTrends,
+  computeWeeklyWorkoutSummaries,
+  DEFAULT_HOME_CARDS,
+  type HomeCardId,
+  type HomeCardSetting,
+} from '#lib/lifting/summaries';
 import { appState } from '#lib/state/app.svelte';
-import { addDaysIso, formatShortDate, formatWeight, todayIso } from '#lib/units/convert';
+import { cardioState } from '#lib/state/cardio.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
+import { getDefaultLandmarks, type SpecializationPlan } from '#lib/training/index';
+import {
+  addDaysIso,
+  formatShortDate,
+  formatWeight,
+  formatWeightDelta,
+  kgToDisplay,
+  todayIso,
+} from '#lib/units/convert';
 import { resolve } from '$app/paths';
 import Icon from '../components/Icon.svelte';
 import MacroBars from '../components/MacroBars.svelte';
 import ProgressRing from '../components/ProgressRing.svelte';
-import QuickLogSheet from '../components/QuickLogSheet.svelte';
 import ThemeToggle from '../components/ThemeToggle.svelte';
 
-let sheetOpen = $state(false);
-let sheetSlot = $state<MealSlot>('breakfast');
-let editingFood = $state<FoodLogRecord | null>(null);
+const CARDS_KEY_PREFIX = 'home_card_settings_v1';
+const landmarks = getDefaultLandmarks('intermediate');
 
-const slots: Array<{ key: MealSlot; label: string }> = [
-  { key: 'breakfast', label: 'Breakfast' },
-  { key: 'lunch', label: 'Lunch' },
-  { key: 'dinner', label: 'Dinner' },
-  { key: 'snack', label: 'Snacks' },
-];
+let cardSettings = $state<HomeCardSetting[]>(DEFAULT_HOME_CARDS.map((c) => ({ ...c })));
+let customizeOpen = $state(false);
+let strengthRange = $state<'4w' | '12w' | '1y' | 'all'>('12w');
+let activePlan = $state<SpecializationPlan | null>(null);
 
-const isToday = $derived(appState.selectedDate === todayIso());
-const dateLabel = $derived(isToday ? 'Today' : formatShortDate(appState.selectedDate));
+const trendChartMod = import('../components/charts/Chart.svelte');
+const barChartMod = import('../components/charts/BarSeriesChart.svelte');
+const muscleBarsMod = import('../components/charts/HorizontalMuscleBars.svelte');
+const strengthChartMod = import('../components/charts/StrengthTrendChart.svelte');
 
-function openAdd(slot: MealSlot) {
-  editingFood = null;
-  sheetSlot = slot;
-  sheetOpen = true;
+function cardsKey(): string {
+  return `${CARDS_KEY_PREFIX}:${authState.user?.id ?? 'local'}`;
 }
 
-function openEdit(food: FoodLogRecord) {
-  editingFood = food;
-  sheetSlot = food.meal_slot;
-  sheetOpen = true;
-}
-
-async function quickLogFavorite(id: string) {
-  const f = appState.favoriteQuickLogs.find((item) => item.id === id);
-  if (!f) return;
-  await appState.addFoodLog({
-    meal_slot: 'snack',
-    name: f.name,
-    kcal: f.kcal,
-    protein_g: f.protein_g,
-    carbs_g: f.carbs_g,
-    fat_g: f.fat_g,
-    servings: 1,
-    source_food_id: f.id,
-  });
-  appState.toast(`Quick-logged "${f.name}"`, 'success');
-}
-
-const foodsBySlot = $derived.by(() => {
-  const map: Record<MealSlot, FoodLogRecord[]> = {
-    breakfast: [],
-    lunch: [],
-    dinner: [],
-    snack: [],
-  };
-  for (const f of appState.activeFoodsForDate) {
-    map[f.meal_slot].push(f);
-  }
-  return map;
+onMount(() => {
+  void liftingState.ensureLoaded();
+  void cardioState.ensureLoaded();
+  void (async () => {
+    const saved = await idbGet<{ key: string; value: HomeCardSetting[] }>('meta', cardsKey());
+    if (saved?.value?.length) {
+      const byId = new Map(saved.value.map((c) => [c.id, c]));
+      const merged: HomeCardSetting[] = [];
+      for (const s of saved.value) {
+        const def = DEFAULT_HOME_CARDS.find((d) => d.id === s.id);
+        if (def) merged.push({ ...def, visible: s.visible });
+      }
+      for (const def of DEFAULT_HOME_CARDS) {
+        if (!byId.has(def.id)) merged.push({ ...def });
+      }
+      cardSettings = merged;
+    }
+    const planRow = await idbGet<{ key: string; value: { activePlan?: SpecializationPlan | null } }>(
+      'meta',
+      'training_engine_v1',
+    );
+    activePlan = planRow?.value?.activePlan ?? null;
+  })();
 });
+
+async function saveCardSettings(next: HomeCardSetting[]) {
+  cardSettings = next;
+  await idbPut('meta', { key: cardsKey(), value: JSON.parse(JSON.stringify(next)) });
+}
+
+function toggleCard(id: HomeCardId) {
+  void saveCardSettings(cardSettings.map((c) => (c.id === id ? { ...c, visible: !c.visible } : c)));
+}
+
+function moveCard(index: number, delta: -1 | 1) {
+  const target = index + delta;
+  if (target < 0 || target >= cardSettings.length) return;
+  const copy = [...cardSettings];
+  const [item] = copy.splice(index, 1);
+  copy.splice(target, 0, item);
+  void saveCardSettings(copy);
+}
+
+// Nutrition read-only metrics
+const targetKcal = $derived(appState.profile?.target_kcal ?? 2000);
+const eatenKcal = $derived(appState.dailyTotals.kcal);
+const nutritionConsistency = $derived(
+  computeNutritionConsistency(appState.foods, appState.profile?.protein_g ?? 150),
+);
+
+// Weight & adaptive check-in read-only status
+const trendSparkData = $derived(
+  appState.weightTrend
+    .filter((p) => p.date >= addDaysIso(todayIso(), -29))
+    .map((p) => {
+      const [y, m, d] = p.date.split('-').map(Number);
+      return {
+        date: new Date(Date.UTC(y, m - 1, d)),
+        dateIso: p.date,
+        raw: Number(kgToDisplay(p.rawKg, appState.units).toFixed(2)),
+        trend: Number(kgToDisplay(p.trendKg, appState.units).toFixed(2)),
+      };
+    }),
+);
+
+const weeklyWeightDeltaKg = $derived.by(() => {
+  const pts = appState.weightTrend.filter((p) => p.date >= addDaysIso(todayIso(), -7));
+  if (pts.length < 2) return null;
+  return pts[pts.length - 1].trendKg - pts[0].trendKg;
+});
+
+const checkinReady = $derived.by(() => {
+  if (!appState.profile) return false;
+  if (appState.weights.filter((w) => !w.deleted_at).length < 4) return false;
+  const last = appState.checkins[0]?.date;
+  if (!last) return true;
+  return (Date.now() - new Date(last).getTime()) / (1000 * 60 * 60 * 24) >= 7;
+});
+
+// Active block + Next workout read-only preview
+const activeBlockProgress = $derived.by(() => {
+  if (!activePlan) return null;
+  const totalSessions = activePlan.weeks.reduce((s, w) => s + w.sessions.length, 0);
+  const completedCount = liftingState.completedWorkouts.filter((w) =>
+    w.name.toLowerCase().includes(activePlan!.targetMuscle),
+  ).length;
+  const clampedDone = Math.min(totalSessions, completedCount);
+  const firstWeekCount = Math.max(1, activePlan.weeks[0]?.sessions.length ?? 3);
+  const currentWeek = Math.min(activePlan.weeks.length, Math.floor(clampedDone / firstWeekCount) + 1);
+  return {
+    title: `${activePlan.targetMuscle.charAt(0).toUpperCase() + activePlan.targetMuscle.slice(1)} specialization`,
+    currentWeek,
+    totalWeeks: activePlan.weeks.length,
+    doneSessions: clampedDone,
+    totalSessions,
+  };
+});
+
+const nextWorkoutPreview = $derived.by(() => {
+  if (activePlan) {
+    const firstSess = activePlan.weeks[0]?.sessions[0];
+    if (firstSess) {
+      return {
+        title: `${activePlan.targetMuscle.toUpperCase()} · ${firstSess.label}`,
+        exercises: firstSess.exercises.map((e) => e.exerciseName),
+        estMinutes: Math.max(25, firstSess.exercises.reduce((s, e) => s + e.sets * 3 + 4, 0)),
+        source: 'Active block',
+      };
+    }
+  }
+  const latestRoutine = liftingState.routines.find((r) => !r.deleted_at);
+  if (latestRoutine) {
+    return {
+      title: latestRoutine.name,
+      exercises: latestRoutine.items.map(
+        (item) => liftingState.exerciseById.get(item.exercise_id)?.name ?? item.exercise_id,
+      ),
+      estMinutes: Math.max(25, latestRoutine.items.length * 12),
+      source: 'Routine',
+    };
+  }
+  const lastWorkout = liftingState.completedWorkouts[0];
+  if (lastWorkout) {
+    const wes = liftingState.workoutExercises.filter((we) => we.workout_id === lastWorkout.id);
+    return {
+      title: lastWorkout.name,
+      exercises: wes.map((we) => liftingState.exerciseById.get(we.exercise_id)?.name ?? we.exercise_id),
+      estMinutes: Math.max(25, wes.length * 12),
+      source: 'Last workout',
+    };
+  }
+  return null;
+});
+
+// Training summary charts
+const muscleSetBars = $derived(buildMuscleSetBars(liftingState.weeklyHardSets, MUSCLE_GROUPS));
+const workoutSummaries = $derived(
+  computeWeeklyWorkoutSummaries(liftingState.workouts, liftingState.sets, 12),
+);
+const strengthSeries = $derived(
+  computeStrengthTrends(liftingState.allExercises, liftingState.sets, strengthRange, 5),
+);
+const recentPrs = $derived(computeRecentPrs(liftingState.allExercises, liftingState.sets, 5));
+const cardioBars = $derived(
+  cardioState.weeklySummaries.map((w) => ({
+    label: formatShortDate(w.weekStart),
+    value: w.totalMinutes,
+  })),
+);
+const todaySteps = $derived(
+  cardioState.activeSteps.find((s) => s.date === todayIso())?.steps ?? null,
+);
 </script>
 
-<div class="space-y-5">
-  <!-- Header -->
+<div class="space-y-4">
   <header class="flex items-center justify-between">
     <div class="flex items-center gap-2.5">
       <div class="h-10 w-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
@@ -74,13 +211,7 @@ const foodsBySlot = $derived.by(() => {
       </div>
       <div>
         <h1 class="text-lg font-bold tracking-tight leading-tight">TrackFuel</h1>
-        <p class="text-xs text-[var(--text-muted)]">
-          {#if appState.latestTrendKg !== null}
-            Trend {formatWeight(appState.latestTrendKg, appState.units)}
-          {:else}
-            Adaptive Nutrition
-          {/if}
-        </p>
+        <p class="text-xs text-[var(--text-muted)]">Read-only progress dashboard</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
@@ -90,175 +221,327 @@ const foodsBySlot = $derived.by(() => {
           {!appState.isOnline ? 'Offline' : `${appState.pendingOutbox} queued`}
         </span>
       {/if}
+      <button
+        type="button"
+        onclick={() => (customizeOpen = true)}
+        class="h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+      >
+        Customize
+      </button>
       <ThemeToggle />
     </div>
   </header>
 
-  <!-- Date switcher -->
-  <div class="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5">
-    <button
-      type="button"
-      onclick={() => (appState.selectedDate = addDaysIso(appState.selectedDate, -1))}
-      class="h-10 w-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] active:scale-95 transition cursor-pointer"
-      aria-label="Previous day"
-    >
-      <Icon name="chevron-left" size={18} />
-    </button>
-    <button
-      type="button"
-      onclick={() => (appState.selectedDate = todayIso())}
-      class="px-4 py-2 text-sm font-semibold rounded-xl hover:bg-[var(--bg-hover)] transition cursor-pointer"
-    >
-      {dateLabel}
-      {#if isToday}
-        <span class="ml-1.5 text-xs font-normal text-[var(--text-subtle)]">{formatShortDate(appState.selectedDate)}</span>
-      {/if}
-    </button>
-    <button
-      type="button"
-      onclick={() => (appState.selectedDate = addDaysIso(appState.selectedDate, 1))}
-      class="h-10 w-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] active:scale-95 transition cursor-pointer"
-      aria-label="Next day"
-    >
-      <Icon name="chevron-right" size={18} />
-    </button>
-  </div>
-
-  <!-- Summary Card: Ring + Macro Bars -->
-  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5">
-    <div class="flex flex-col sm:flex-row items-center gap-6">
-      <ProgressRing
-        consumed={appState.dailyTotals.kcal}
-        target={appState.profile?.target_kcal ?? 2000}
-      />
-      <div class="flex-1 w-full">
-        <MacroBars
-          protein={appState.dailyTotals.protein}
-          proteinTarget={appState.profile?.protein_g ?? 150}
-          carbs={appState.dailyTotals.carbs}
-          carbsTarget={appState.profile?.carbs_g ?? 200}
-          fat={appState.dailyTotals.fat}
-          fatTarget={appState.profile?.fat_g ?? 65}
-        />
-        <div class="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs">
-          <span class="text-[var(--text-muted)]">
-            Est. TDEE <span class="font-semibold text-[var(--text)] tabular-nums">{appState.profile?.estimated_tdee_kcal ?? '—'}</span>
-          </span>
-          <div class="flex items-center gap-3">
-            <a href={resolve('/dashboard')} class="font-semibold text-[var(--text-muted)] hover:text-[var(--text)]">
-              Dashboard
-            </a>
-            <a href={resolve('/checkin')} class="font-semibold text-[var(--accent)] hover:underline">
-              Check-in →
-            </a>
+  {#each cardSettings as card (card.id)}
+    {#if card.visible}
+      {#if card.id === 'nutrition_today'}
+        <a
+          href={resolve('/foods')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4 hover:border-[var(--accent)]/40 transition"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Nutrition Today</h2>
+            <span class="text-xs font-semibold text-[var(--accent)]">Log food →</span>
           </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <!-- Quick Actions: Photo Log & Ethiopian Presets -->
-  <div class="grid grid-cols-2 gap-2.5">
-    <a
-      href={resolve('/photo')}
-      class="flex items-center justify-center gap-2 min-h-[46px] rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold hover:bg-[var(--accent)]/20 active:scale-[0.98] transition"
-    >
-      <Icon name="camera" size={16} />
-      Log by photo
-    </a>
-    <a
-      href={resolve('/foods')}
-      class="flex items-center justify-center gap-2 min-h-[46px] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text)] text-xs font-semibold hover:bg-[var(--bg-hover)] active:scale-[0.98] transition"
-    >
-      <Icon name="foods" size={16} class="text-[var(--accent)]" />
-      Ethiopian presets
-    </a>
-  </div>
-
-  <!-- One-tap favorites -->
-  {#if appState.favoriteQuickLogs.length > 0}
-    <section class="space-y-2">
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-subtle)] px-1">
-        One-tap quick log
-      </h2>
-      <div class="flex gap-2 overflow-x-auto pb-1">
-        {#each appState.favoriteQuickLogs as fav (fav.id)}
-          <button
-            type="button"
-            onclick={() => quickLogFavorite(fav.id)}
-            class="shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs font-medium hover:border-[var(--accent)]/60 active:scale-95 transition cursor-pointer"
-          >
-            <Icon name="plus" size={14} class="text-[var(--accent)]" />
-            <span>{fav.name}</span>
-            <span class="tabular-nums text-[var(--text-subtle)]">{Math.round(fav.kcal)}</span>
-          </button>
-        {/each}
-      </div>
-    </section>
-  {/if}
-
-  <!-- Meal Slots -->
-  <section class="space-y-3">
-    {#each slots as slot (slot.key)}
-      {@const items = foodsBySlot[slot.key]}
-      {@const slotKcal = Math.round(items.reduce((sum, f) => sum + Number(f.kcal) * (Number(f.servings) || 1), 0))}
-      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/70">
-          <div>
-            <h3 class="text-sm font-semibold">{slot.label}</h3>
-            <p class="text-[11px] text-[var(--text-subtle)] tabular-nums">{slotKcal} kcal</p>
+          <div class="flex flex-col sm:flex-row items-center gap-5">
+            <ProgressRing consumed={eatenKcal} target={targetKcal} size={152} />
+            <div class="flex-1 w-full">
+              <MacroBars
+                protein={appState.dailyTotals.protein}
+                proteinTarget={appState.profile?.protein_g ?? 150}
+                carbs={appState.dailyTotals.carbs}
+                carbsTarget={appState.profile?.carbs_g ?? 200}
+                fat={appState.dailyTotals.fat}
+                fatTarget={appState.profile?.fat_g ?? 65}
+                showRemaining={true}
+              />
+            </div>
           </div>
-          <button
-            type="button"
-            onclick={() => openAdd(slot.key)}
-            class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)]/20 active:scale-95 transition cursor-pointer"
-          >
-            <Icon name="plus" size={15} />
-            Add
-          </button>
-        </div>
 
-        {#if items.length > 0}
-          <ul class="divide-y divide-[var(--border)]/50">
-            {#each items as item (item.id)}
-              {@const s = Number(item.servings) || 1}
-              <li class="flex items-center justify-between gap-2 px-4 py-3 hover:bg-[var(--bg-hover)]/40 transition">
-                <button
-                  type="button"
-                  onclick={() => openEdit(item)}
-                  class="min-w-0 flex-1 text-left cursor-pointer"
-                >
-                  <p class="text-sm font-medium truncate">
-                    {item.name}
-                    {#if s !== 1}
-                      <span class="text-xs font-normal text-[var(--text-subtle)]">×{s}</span>
-                    {/if}
-                  </p>
-                  <p class="text-[11px] text-[var(--text-muted)] tabular-nums">
-                    P {Math.round(Number(item.protein_g) * s)}g · C {Math.round(Number(item.carbs_g) * s)}g · F {Math.round(Number(item.fat_g) * s)}g
-                  </p>
-                </button>
-                <span class="text-sm font-semibold tabular-nums shrink-0">{Math.round(Number(item.kcal) * s)}</span>
-                <button
-                  type="button"
-                  onclick={() => appState.deleteFoodLog(item.id)}
-                  class="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] hover:bg-[var(--danger)]/10 active:scale-95 transition cursor-pointer shrink-0"
-                  aria-label="Delete {item.name}"
-                >
-                  <Icon name="trash" size={15} />
-                </button>
-              </li>
-            {/each}
-          </ul>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)] text-xs">
+            <div class="rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
+              <p class="text-[11px] text-[var(--text-muted)]">7-day avg intake</p>
+              <p class="font-bold tabular-nums">
+                {nutritionConsistency.avgIntake > 0 ? `${nutritionConsistency.avgIntake} / ${targetKcal} kcal` : 'No logs yet'}
+              </p>
+            </div>
+            <div class="rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
+              <p class="text-[11px] text-[var(--text-muted)]">Protein consistency</p>
+              <p class="font-bold tabular-nums">
+                {nutritionConsistency.proteinStreakDays} day streak
+              </p>
+            </div>
+          </div>
+        </a>
+
+      {:else if card.id === 'body_trend'}
+        <a
+          href={resolve(checkinReady ? '/checkin' : '/weight')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3 hover:border-[var(--accent)]/40 transition"
+        >
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold">Body &amp; Adaptive Target</h2>
+              <p class="text-xs text-[var(--text-muted)]">
+                {#if appState.latestTrendKg !== null}
+                  Trend {formatWeight(appState.latestTrendKg, appState.units)}
+                  {#if weeklyWeightDeltaKg !== null}
+                    · 7d {formatWeightDelta(weeklyWeightDeltaKg, appState.units)}
+                  {/if}
+                {:else}
+                  Log weigh-ins in Progress to compute trend
+                {/if}
+              </p>
+            </div>
+            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {checkinReady
+              ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'}">
+              {checkinReady ? 'New target ready →' : `TDEE ${appState.profile?.estimated_tdee_kcal ?? '—'}`}
+            </span>
+          </div>
+          {#if trendSparkData.length >= 2}
+            {#await trendChartMod}
+              <div class="h-[140px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default data={trendSparkData} unitLabel={appState.units} height={140} />
+            {/await}
+          {:else}
+            <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Log at least 2 weigh-ins in the Progress tab to display your trend sparkline.
+            </div>
+          {/if}
+        </a>
+
+      {:else if card.id === 'active_block'}
+        {#if activeBlockProgress}
+          <a
+            href={resolve('/training')}
+            class="block rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-3 hover:bg-[var(--accent)]/20 transition"
+          >
+            <div class="flex items-center justify-between text-xs font-semibold text-[var(--accent)]">
+              <span>{activeBlockProgress.title}, week {activeBlockProgress.currentWeek} of {activeBlockProgress.totalWeeks}</span>
+              <span class="tabular-nums">{activeBlockProgress.doneSessions}/{activeBlockProgress.totalSessions} sessions</span>
+            </div>
+          </a>
         {/if}
-      </div>
-    {/each}
-  </section>
+
+      {:else if card.id === 'next_workout'}
+        <a
+          href={resolve('/lift')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Next Workout</h2>
+            <span class="text-xs font-semibold text-[var(--accent)]">Open Workout →</span>
+          </div>
+          {#if nextWorkoutPreview}
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">{nextWorkoutPreview.title}</span>
+              <span class="text-[var(--text-muted)]">{nextWorkoutPreview.source} · ~{nextWorkoutPreview.estMinutes} min</span>
+            </div>
+            <p class="text-xs text-[var(--text-muted)] line-clamp-2">
+              {nextWorkoutPreview.exercises.join(' · ')}
+            </p>
+          {:else}
+            <p class="text-xs text-[var(--text-muted)]">
+              No scheduled session yet. Open the Workout tab to start a workout or create a specialization block.
+            </p>
+          {/if}
+        </a>
+
+      {:else if card.id === 'weekly_sets'}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Weekly Sets per Muscle</h2>
+            <a href={resolve('/exercises')} class="text-xs font-semibold text-[var(--accent)]">Library →</a>
+          </div>
+          {#if muscleSetBars.length > 0}
+            {#await muscleBarsMod}
+              <div class="h-32 rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default items={muscleSetBars} {landmarks} />
+            {/await}
+          {:else}
+            <a href={resolve('/lift')} class="block rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Log working sets in Workout to track weekly volume against MEV/MAV/MRV landmarks.
+            </a>
+          {/if}
+        </section>
+
+      {:else if card.id === 'strength_trend'}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Strength Trend (e1RM)</h2>
+            <a href={resolve('/lift')} class="text-xs font-semibold text-[var(--accent)]">Workout →</a>
+          </div>
+          {#if strengthSeries.length > 0}
+            {#await strengthChartMod}
+              <div class="h-[220px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default
+                series={strengthSeries}
+                units={appState.units}
+                range={strengthRange}
+                onRangeChange={(r) => (strengthRange = r)}
+              />
+            {/await}
+          {:else}
+            <a href={resolve('/lift')} class="block rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Log lifting sets in Workout to track estimated 1RM progression on your top lifts.
+            </a>
+          {/if}
+        </section>
+
+      {:else if card.id === 'workouts_per_week'}
+        <a
+          href={resolve('/lift')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Workouts per Week</h2>
+            <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+              {workoutSummaries.currentStreakWeeks} wk streak
+            </span>
+          </div>
+          {#if workoutSummaries.buckets.some((b) => b.workouts > 0)}
+            {#await barChartMod}
+              <div class="h-[180px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default
+                data={workoutSummaries.buckets.map((b) => ({ label: b.label, value: b.workouts }))}
+                unit="sessions / week (12w)"
+                height={180}
+              />
+            {/await}
+          {:else}
+            <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Complete workouts in the Workout tab to build your 12-week consistency chart.
+            </p>
+          {/if}
+        </a>
+
+      {:else if card.id === 'weekly_volume_load'}
+        <a
+          href={resolve('/lift')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+        >
+          <h2 class="text-sm font-bold">Weekly Volume Load</h2>
+          {#if workoutSummaries.buckets.some((b) => b.volumeKg > 0)}
+            {#await barChartMod}
+              <div class="h-[180px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default
+                data={workoutSummaries.buckets.map((b) => ({
+                  label: b.label,
+                  value: Math.round(kgToDisplay(b.volumeKg, appState.units)),
+                }))}
+                unit="{appState.units} × reps (12w)"
+                height={180}
+              />
+            {/await}
+          {:else}
+            <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Log weighted sets in Workout to see your 12-week tonnage trend.
+            </p>
+          {/if}
+        </a>
+
+      {:else if card.id === 'recent_prs'}
+        <a
+          href={resolve('/lift')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+        >
+          <h2 class="text-sm font-bold">Recent PRs</h2>
+          {#if recentPrs.length > 0}
+            <div class="divide-y divide-[var(--border)]/60">
+              {#each recentPrs as pr (pr.exerciseId + pr.dateIso)}
+                <div class="flex items-center justify-between py-2 text-xs">
+                  <span class="font-medium truncate pr-2">{pr.exerciseName}</span>
+                  <span class="tabular-nums text-[var(--accent)] font-semibold shrink-0">
+                    {formatWeight(pr.weightKg, appState.units)} · {formatShortDate(pr.dateIso)}
+                  </span>
+                </div>
+              {/each}
+            </div>
+          {:else}
+            <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              PRs will appear here automatically as you log working sets in Workout.
+            </p>
+          {/if}
+        </a>
+
+      {:else if card.id === 'cardio_steps'}
+        <a
+          href={resolve('/cardio')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+        >
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold">Cardio &amp; Steps</h2>
+            {#if todaySteps !== null}
+              <span class="text-xs font-semibold tabular-nums text-[var(--accent)]">{todaySteps.toLocaleString()} steps today</span>
+            {/if}
+          </div>
+          {#if cardioBars.length > 0}
+            {#await barChartMod}
+              <div class="h-[170px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default data={cardioBars} unit="weekly cardio minutes" height={170} />
+            {/await}
+          {:else}
+            <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+              Log cardio or daily steps in the Progress tab to track weekly endurance minutes.
+            </p>
+          {/if}
+        </a>
+      {/if}
+    {/if}
+  {/each}
 </div>
 
-<QuickLogSheet
-  open={sheetOpen}
-  initialSlot={sheetSlot}
-  editing={editingFood}
-  onclose={() => (sheetOpen = false)}
-/>
+{#if customizeOpen}
+  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Customize Home cards">
+    <button
+      type="button"
+      class="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-default"
+      transition:fade={{ duration: 150 }}
+      onclick={() => (customizeOpen = false)}
+      aria-label="Close customize sheet"
+    ></button>
+    <div
+      transition:fly={{ y: 240, duration: 200 }}
+      class="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] px-5 pt-4 pb-6 pb-safe max-h-[82vh] overflow-y-auto space-y-3"
+    >
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Customize Home Cards</h2>
+        <button type="button" onclick={() => (customizeOpen = false)} class="h-9 w-9 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] cursor-pointer" aria-label="Close">
+          <Icon name="x" size={18} />
+        </button>
+      </div>
+      <div class="space-y-2">
+        {#each cardSettings as card, idx (card.id)}
+          <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2.5">
+            <button
+              type="button"
+              onclick={() => toggleCard(card.id)}
+              class="flex items-center gap-2.5 flex-1 text-left cursor-pointer"
+            >
+              <span class="h-5 w-5 rounded-md border flex items-center justify-center {card.visible ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950' : 'border-[var(--border)]'}">
+                {#if card.visible}<Icon name="check" size={12} />{/if}
+              </span>
+              <span class="text-xs font-semibold">{card.label}</span>
+            </button>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick={() => moveCard(idx, -1)} disabled={idx === 0} class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] disabled:opacity-30 cursor-pointer" aria-label="Move up">
+                <Icon name="arrow-up" size={14} />
+              </button>
+              <button type="button" onclick={() => moveCard(idx, 1)} disabled={idx === cardSettings.length - 1} class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-[var(--border)] disabled:opacity-30 cursor-pointer" aria-label="Move down">
+                <Icon name="arrow-down" size={14} />
+              </button>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}

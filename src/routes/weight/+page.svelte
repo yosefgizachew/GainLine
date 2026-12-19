@@ -1,5 +1,6 @@
 <script lang="ts">
 import * as v from 'valibot';
+import { resolve } from '$app/paths';
 import { appState } from '#lib/state/app.svelte';
 import {
   addDaysIso,
@@ -82,8 +83,8 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
 <div class="space-y-5">
   <header class="flex items-center justify-between gap-2">
     <div>
-      <h1 class="text-xl font-bold tracking-tight">Weight</h1>
-      <p class="text-xs text-[var(--text-muted)]">Smoothed EMA trend (α = 0.1) filters daily water noise.</p>
+      <h1 class="text-xl font-bold tracking-tight">Progress</h1>
+      <p class="text-xs text-[var(--text-muted)]">Weight trend, adaptive check-in, cardio &amp; long-range charts.</p>
     </div>
     <button
       type="button"
@@ -93,6 +94,13 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
       CSV
     </button>
   </header>
+
+  <nav aria-label="Progress sections" class="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 text-[11px] font-semibold">
+    <a href={resolve('/weight')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-zinc-950">Weight</a>
+    <a href={resolve('/checkin')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Check-in</a>
+    <a href={resolve('/cardio')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Cardio</a>
+    <a href={resolve('/dashboard')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Charts</a>
+  </nav>
 
   <!-- Summary stats -->
   <div class="grid grid-cols-3 gap-2.5">

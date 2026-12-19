@@ -1,6 +1,7 @@
 <script lang="ts">
 import * as v from 'valibot';
-import type { MealSlot } from '#lib/db/types';
+import { resolve } from '$app/paths';
+import type { FoodLogRecord, MealSlot } from '#lib/db/types';
 import { type EthiopianPreset, getPresetMacros } from '#lib/foodPresets/index';
 import {
   type CompactUsdaTuple,
@@ -11,14 +12,71 @@ import {
 } from '#lib/foods/search';
 import type { OilLevel } from '#lib/photoPrompt/types';
 import { appState } from '#lib/state/app.svelte';
+import { addDaysIso, formatShortDate, todayIso } from '#lib/units/convert';
 import { CustomFoodSchema } from '#lib/validation/schemas';
 import Icon from '../../components/Icon.svelte';
+import MacroBars from '../../components/MacroBars.svelte';
+import ProgressRing from '../../components/ProgressRing.svelte';
+import QuickLogSheet from '../../components/QuickLogSheet.svelte';
 import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
 import PickerSheet from '../../components/ui/PickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 import Switch from '../../components/ui/Switch.svelte';
 
-let tab = $state<'all' | 'ethiopian' | 'foods' | 'meals'>('ethiopian');
+let tab = $state<'log' | 'all' | 'ethiopian' | 'foods' | 'meals'>('log');
+let quickLogOpen = $state(false);
+let quickLogSlot = $state<MealSlot>('breakfast');
+let editingFood = $state<FoodLogRecord | null>(null);
+
+const logSlots: Array<{ key: MealSlot; label: string }> = [
+  { key: 'breakfast', label: 'Breakfast' },
+  { key: 'lunch', label: 'Lunch' },
+  { key: 'dinner', label: 'Dinner' },
+  { key: 'snack', label: 'Snacks' },
+];
+
+const isToday = $derived(appState.selectedDate === todayIso());
+const dateLabel = $derived(isToday ? 'Today' : formatShortDate(appState.selectedDate));
+const foodsBySlot = $derived.by(() => {
+  const map: Record<MealSlot, FoodLogRecord[]> = {
+    breakfast: [],
+    lunch: [],
+    dinner: [],
+    snack: [],
+  };
+  for (const f of appState.activeFoodsForDate) {
+    map[f.meal_slot].push(f);
+  }
+  return map;
+});
+
+function openAdd(slot: MealSlot) {
+  editingFood = null;
+  quickLogSlot = slot;
+  quickLogOpen = true;
+}
+
+function openEdit(food: FoodLogRecord) {
+  editingFood = food;
+  quickLogSlot = food.meal_slot;
+  quickLogOpen = true;
+}
+
+async function quickLogFavorite(id: string) {
+  const f = appState.favoriteQuickLogs.find((item) => item.id === id);
+  if (!f) return;
+  await appState.addFoodLog({
+    meal_slot: 'snack',
+    name: f.name,
+    kcal: f.kcal,
+    protein_g: f.protein_g,
+    carbs_g: f.carbs_g,
+    fat_g: f.fat_g,
+    servings: 1,
+    source_food_id: f.id,
+  });
+  appState.toast(`Quick-logged "${f.name}"`, 'success');
+}
 let search = $state('');
 let globalSearch = $state('');
 let usdaRows = $state<CompactUsdaTuple[]>([]);
@@ -283,14 +341,23 @@ function handleGlobalSearchInput() {
     </div>
   </header>
 
-  <div class="grid grid-cols-4 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+  <div class="grid grid-cols-5 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+    <button
+      type="button"
+      onclick={() => (tab = 'log')}
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'log'
+        ? 'bg-[var(--accent)] text-zinc-950'
+        : 'text-[var(--text-muted)]'}"
+    >
+      Today
+    </button>
     <button
       type="button"
       onclick={() => {
         tab = 'all';
         ensureUsdaLoaded();
       }}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'all'
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'all'
         ? 'bg-[var(--accent)] text-zinc-950'
         : 'text-[var(--text-muted)]'}"
     >
@@ -299,33 +366,169 @@ function handleGlobalSearchInput() {
     <button
       type="button"
       onclick={() => (tab = 'ethiopian')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'ethiopian'
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'ethiopian'
         ? 'bg-[var(--accent)] text-zinc-950'
         : 'text-[var(--text-muted)]'}"
     >
-      Ethiopian ({appState.ethiopianPresets.length})
+      Ethiopian
     </button>
     <button
       type="button"
       onclick={() => (tab = 'foods')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'foods'
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'foods'
         ? 'bg-[var(--accent)] text-zinc-950'
         : 'text-[var(--text-muted)]'}"
     >
-      Custom ({appState.activeCustomFoods.length})
+      Custom
     </button>
     <button
       type="button"
       onclick={() => (tab = 'meals')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === 'meals'
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'meals'
         ? 'bg-[var(--accent)] text-zinc-950'
         : 'text-[var(--text-muted)]'}"
     >
-      Meals ({appState.activeSavedMeals.length})
+      Meals
     </button>
   </div>
 
-  {#if tab === 'all'}
+  {#if tab === 'log'}
+    <!-- Date switcher -->
+    <div class="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5">
+      <button
+        type="button"
+        onclick={() => (appState.selectedDate = addDaysIso(appState.selectedDate, -1))}
+        class="h-10 w-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+        aria-label="Previous day"
+      >
+        <Icon name="chevron-left" size={18} />
+      </button>
+      <button
+        type="button"
+        onclick={() => (appState.selectedDate = todayIso())}
+        class="px-4 py-2 text-sm font-semibold rounded-xl hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
+        {dateLabel}
+        {#if isToday}
+          <span class="ml-1.5 text-xs font-normal text-[var(--text-subtle)]">{formatShortDate(appState.selectedDate)}</span>
+        {/if}
+      </button>
+      <button
+        type="button"
+        onclick={() => (appState.selectedDate = addDaysIso(appState.selectedDate, 1))}
+        class="h-10 w-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-hover)] cursor-pointer"
+        aria-label="Next day"
+      >
+        <Icon name="chevron-right" size={18} />
+      </button>
+    </div>
+
+    <!-- Calorie + Macro Summary -->
+    <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
+      <div class="flex flex-col sm:flex-row items-center gap-5">
+        <ProgressRing consumed={appState.dailyTotals.kcal} target={appState.profile?.target_kcal ?? 2000} size={144} />
+        <div class="flex-1 w-full">
+          <MacroBars
+            protein={appState.dailyTotals.protein}
+            proteinTarget={appState.profile?.protein_g ?? 150}
+            carbs={appState.dailyTotals.carbs}
+            carbsTarget={appState.profile?.carbs_g ?? 200}
+            fat={appState.dailyTotals.fat}
+            fatTarget={appState.profile?.fat_g ?? 65}
+            showRemaining={true}
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Actions -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <a
+        href={resolve('/photo')}
+        class="flex items-center justify-center gap-2 min-h-[44px] rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold"
+      >
+        <Icon name="camera" size={15} />
+        Log by photo
+      </a>
+      <button
+        type="button"
+        onclick={() => (scannerOpen = true)}
+        class="flex items-center justify-center gap-2 min-h-[44px] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+      >
+        <Icon name="camera" size={15} class="text-[var(--accent)]" />
+        Scan barcode
+      </button>
+    </div>
+
+    <!-- One-tap favorites -->
+    {#if appState.favoriteQuickLogs.length > 0}
+      <div class="flex gap-2 overflow-x-auto pb-1">
+        {#each appState.favoriteQuickLogs as fav (fav.id)}
+          <button
+            type="button"
+            onclick={() => quickLogFavorite(fav.id)}
+            class="shrink-0 inline-flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-xs font-medium cursor-pointer"
+          >
+            <Icon name="plus" size={13} class="text-[var(--accent)]" />
+            <span>{fav.name}</span>
+            <span class="tabular-nums text-[var(--text-subtle)]">{Math.round(fav.kcal)}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <!-- Meal Slots -->
+    <section class="space-y-3">
+      {#each logSlots as slot (slot.key)}
+        {@const items = foodsBySlot[slot.key]}
+        {@const slotKcal = Math.round(items.reduce((sum, f) => sum + Number(f.kcal) * (Number(f.servings) || 1), 0))}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]/70">
+            <div>
+              <h3 class="text-sm font-semibold">{slot.label}</h3>
+              <p class="text-[11px] text-[var(--text-subtle)] tabular-nums">{slotKcal} kcal</p>
+            </div>
+            <button
+              type="button"
+              onclick={() => openAdd(slot.key)}
+              class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent)] cursor-pointer"
+            >
+              <Icon name="plus" size={14} />
+              Add
+            </button>
+          </div>
+
+          {#if items.length > 0}
+            <ul class="divide-y divide-[var(--border)]/50">
+              {#each items as item (item.id)}
+                {@const s = Number(item.servings) || 1}
+                <li class="flex items-center justify-between gap-2 px-4 py-3">
+                  <button type="button" onclick={() => openEdit(item)} class="min-w-0 flex-1 text-left cursor-pointer">
+                    <p class="text-sm font-medium truncate">
+                      {item.name}
+                      {#if s !== 1}<span class="text-xs font-normal text-[var(--text-subtle)]">×{s}</span>{/if}
+                    </p>
+                    <p class="text-[11px] text-[var(--text-muted)] tabular-nums">
+                      P {Math.round(Number(item.protein_g) * s)}g · C {Math.round(Number(item.carbs_g) * s)}g · F {Math.round(Number(item.fat_g) * s)}g
+                    </p>
+                  </button>
+                  <span class="text-sm font-semibold tabular-nums shrink-0">{Math.round(Number(item.kcal) * s)}</span>
+                  <button
+                    type="button"
+                    onclick={() => appState.deleteFoodLog(item.id)}
+                    class="h-9 w-9 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer shrink-0"
+                    aria-label="Delete {item.name}"
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/each}
+    </section>
+  {:else if tab === 'all'}
     <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-3">
       <div class="flex items-center gap-2">
         <input
@@ -702,6 +905,13 @@ function handleGlobalSearchInput() {
 />
 
 <SectionCsvSheet open={csvOpen} section="food" onClose={() => (csvOpen = false)} />
+
+<QuickLogSheet
+  open={quickLogOpen}
+  initialSlot={quickLogSlot}
+  editing={editingFood}
+  onclose={() => (quickLogOpen = false)}
+/>
 
 {#if scannerOpen}
   {#await import('../../components/BarcodeScannerSheet.svelte') then mod}

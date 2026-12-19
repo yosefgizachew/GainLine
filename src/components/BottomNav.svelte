@@ -1,24 +1,35 @@
 <script lang="ts">
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
+import { appState } from '#lib/state/app.svelte';
 import Icon, { type IconName } from './Icon.svelte';
 
 const tabs: Array<{
-  href: '/' | '/lift' | '/weight' | '/foods' | '/settings';
+  href: '/' | '/foods' | '/lift' | '/weight' | '/settings';
   label: string;
   icon: IconName;
+  matchPrefixes: string[];
 }> = [
-  { href: '/', label: 'Today', icon: 'home' },
-  { href: '/lift', label: 'Lift', icon: 'flame' },
-  { href: '/weight', label: 'Weight', icon: 'scale' },
-  { href: '/foods', label: 'Foods', icon: 'foods' },
-  { href: '/settings', label: 'Settings', icon: 'settings' },
+  { href: '/', label: 'Home', icon: 'home', matchPrefixes: ['/'] },
+  { href: '/foods', label: 'Food', icon: 'foods', matchPrefixes: ['/foods', '/photo'] },
+  { href: '/lift', label: 'Workout', icon: 'flame', matchPrefixes: ['/lift', '/training', '/exercises'] },
+  { href: '/weight', label: 'Progress', icon: 'checkin', matchPrefixes: ['/weight', '/checkin', '/cardio', '/dashboard'] },
+  { href: '/settings', label: 'Profile', icon: 'user', matchPrefixes: ['/settings', '/dev'] },
 ];
 
-function isActive(href: string, pathname: string): boolean {
-  if (href === '/') return pathname === '/' || pathname === '/index.html';
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isActive(tab: (typeof tabs)[number], pathname: string): boolean {
+  if (tab.href === '/') return pathname === '/' || pathname === '/index.html';
+  return tab.matchPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
+
+const checkinReady = $derived.by(() => {
+  if (!appState.profile) return false;
+  if (appState.weights.filter((w) => !w.deleted_at).length < 4) return false;
+  const last = appState.checkins[0]?.date;
+  if (!last) return true;
+  const daysSince = (Date.now() - new Date(last).getTime()) / (1000 * 60 * 60 * 24);
+  return daysSince >= 7;
+});
 </script>
 
 <nav
@@ -27,15 +38,26 @@ function isActive(href: string, pathname: string): boolean {
 >
   <div class="mx-auto max-w-lg grid grid-cols-5">
     {#each tabs as tab (tab.href)}
-      {@const active = isActive(tab.href, page.url.pathname)}
+      {@const active = isActive(tab, page.url.pathname)}
       <a
         href={resolve(tab.href)}
-        class="flex flex-col items-center justify-center gap-1 min-h-[60px] py-2 text-[11px] font-medium transition active:scale-95 {active
+        class="relative flex flex-col items-center justify-center gap-1 min-h-[60px] py-2 text-[11px] font-medium transition active:scale-95 {active
           ? 'text-[var(--accent)]'
           : 'text-[var(--text-subtle)] hover:text-[var(--text-muted)]'}"
       >
-        <Icon name={tab.icon} size={20} strokeWidth={active ? 2.2 : 1.8} />
+        <span class="relative inline-flex">
+          <Icon name={tab.icon} size={20} strokeWidth={active ? 2.2 : 1.8} />
+          {#if tab.href === '/weight' && checkinReady}
+            <span
+              class="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-elevated)]"
+              aria-label="New check-in ready"
+            ></span>
+          {/if}
+        </span>
         <span>{tab.label}</span>
+        {#if active}
+          <span class="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--accent)] transition-all"></span>
+        {/if}
       </a>
     {/each}
   </div>

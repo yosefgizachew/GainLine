@@ -57,11 +57,22 @@ async function handleDeleteAccount() {
 <div class="space-y-5">
   <header class="flex items-center justify-between">
     <div>
-      <h1 class="text-xl font-bold tracking-tight">Settings</h1>
-      <p class="text-xs text-[var(--text-muted)]">Preferences, sync, data export, and account.</p>
+      <h1 class="text-xl font-bold tracking-tight">Profile</h1>
+      <p class="text-xs text-[var(--text-muted)]">Units, equipment, muscle landmarks, backup &amp; account.</p>
     </div>
     <ThemeToggle />
   </header>
+
+  <section class="grid grid-cols-2 gap-2.5">
+    <a href={resolve('/exercises')} class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold hover:bg-[var(--bg-hover)] transition">
+      My Equipment →
+      <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">Filter usable exercises</span>
+    </a>
+    <a href={resolve('/training')} class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold hover:bg-[var(--bg-hover)] transition">
+      Muscle Landmarks →
+      <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">MV / MEV / MAV / MRV</span>
+    </a>
+  </section>
 
   <!-- Units & Profile -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-4">

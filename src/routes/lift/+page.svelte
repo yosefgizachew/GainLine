@@ -180,16 +180,19 @@
 <div class="space-y-4">
   <header class="flex items-center justify-between gap-2">
     <div>
-      <h1 class="text-xl font-bold tracking-tight">Lift</h1>
-      <p class="text-xs text-[var(--text-muted)]">Workout logger, routines, PRs, and weekly volume.</p>
+      <h1 class="text-xl font-bold tracking-tight">Workout</h1>
+      <p class="text-xs text-[var(--text-muted)]">Logger, routines, specialization blocks, history &amp; library.</p>
     </div>
-    <div class="flex items-center gap-1.5">
-      <a href={resolve('/training')} class="inline-flex h-10 items-center rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent)]">Engine</a>
-      <a href={resolve('/cardio')} class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold">Cardio</a>
-      <a href={resolve('/exercises')} class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold">Library</a>
-      <button type="button" onclick={() => (csvOpen = true)} class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold text-[var(--text-muted)] cursor-pointer">CSV</button>
-    </div>
+    <button type="button" onclick={() => (csvOpen = true)} class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer">CSV</button>
   </header>
+
+  <nav aria-label="Workout sections" class="grid grid-cols-5 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 text-[11px] font-semibold">
+    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-zinc-950">Start</a>
+    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Routines</a>
+    <a href={resolve('/training')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Blocks</a>
+    <a href={resolve('/lift')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">History</a>
+    <a href={resolve('/exercises')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Exercises</a>
+  </nav>
 
   <!-- Sticky mini rest timer when active -->
   {#if liftingState.restSecondsLeft > 0}
