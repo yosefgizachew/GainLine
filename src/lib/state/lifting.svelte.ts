@@ -2,9 +2,14 @@ import { authState } from '#lib/auth/auth.svelte';
 import { idbGet, idbPut } from '#lib/db/idb';
 import {
   BUILTIN_EXERCISES,
+  canonicalKey,
   type EquipmentSlug,
+  type ExerciseNameStyle,
   type ExerciseRecord,
+  formatExerciseName,
+  generateAliases,
   type MuscleSlug,
+  parseExerciseName,
   type SetType,
   type WorkoutExerciseRecord,
   type WorkoutRecord,
@@ -32,6 +37,8 @@ interface LiftingBlob {
   myEquipment: EquipmentSlug[];
   recentExerciseIds: string[];
   exerciseNotes: Record<string, string>;
+  userExerciseNames: Record<string, string>;
+  nameStyle: ExerciseNameStyle;
   exerciseRestSeconds: Record<string, number>;
   exerciseIncrements: Record<string, number>;
   exerciseRepRanges: Record<string, [number, number]>;
@@ -53,6 +60,8 @@ function emptyBlob(): LiftingBlob {
     myEquipment: [],
     recentExerciseIds: [],
     exerciseNotes: {},
+    userExerciseNames: {},
+    nameStyle: 'movement_paren',
     exerciseRestSeconds: {},
     exerciseIncrements: {},
     exerciseRepRanges: {},
@@ -73,6 +82,8 @@ class LiftingState {
   myEquipment = $state<EquipmentSlug[]>([]);
   recentExerciseIds = $state<string[]>([]);
   exerciseNotes = $state<Record<string, string>>({});
+  userExerciseNames = $state<Record<string, string>>({});
+  nameStyle = $state<ExerciseNameStyle>('movement_paren');
   exerciseRestSeconds = $state<Record<string, number>>({});
   exerciseIncrements = $state<Record<string, number>>({});
   exerciseRepRanges = $state<Record<string, [number, number]>>({});
@@ -123,6 +134,8 @@ class LiftingState {
     this.myEquipment = data.myEquipment ?? [];
     this.recentExerciseIds = data.recentExerciseIds ?? [];
     this.exerciseNotes = data.exerciseNotes ?? {};
+    this.userExerciseNames = data.userExerciseNames ?? {};
+    this.nameStyle = data.nameStyle ?? 'movement_paren';
     this.exerciseRestSeconds = data.exerciseRestSeconds ?? {};
     this.exerciseIncrements = data.exerciseIncrements ?? {};
     this.exerciseRepRanges = data.exerciseRepRanges ?? {};
@@ -146,6 +159,8 @@ class LiftingState {
       myEquipment: $state.snapshot(this.myEquipment),
       recentExerciseIds: $state.snapshot(this.recentExerciseIds),
       exerciseNotes: $state.snapshot(this.exerciseNotes),
+      userExerciseNames: $state.snapshot(this.userExerciseNames),
+      nameStyle: this.nameStyle,
       exerciseRestSeconds: $state.snapshot(this.exerciseRestSeconds),
       exerciseIncrements: $state.snapshot(this.exerciseIncrements),
       exerciseRepRanges: $state.snapshot(this.exerciseRepRanges),
@@ -224,6 +239,78 @@ class LiftingState {
     await this.persist();
   }
 
+  displayName(exerciseOrId: ExerciseRecord | string): string {
+    const ex = typeof exerciseOrId === 'string' ? this.exerciseById.get(exerciseOrId) : exerciseOrId;
+    if (!ex) return typeof exerciseOrId === 'string' ? exerciseOrId : '';
+    return formatExerciseName(ex, this.nameStyle, this.userExerciseNames[ex.id]);
+  }
+
+  async setNameStyle(style: ExerciseNameStyle): Promise<void> {
+    await this.ensureLoaded();
+    this.nameStyle = style;
+    await this.persist();
+  }
+
+  async setExerciseCustomName(exerciseId: string, customName: string): Promise<void> {
+    await this.ensureLoaded();
+    const next = { ...this.userExerciseNames };
+    if (customName.trim()) next[exerciseId] = customName.trim();
+    else delete next[exerciseId];
+    this.userExerciseNames = next;
+    await this.persist();
+  }
+
+  async mergeDuplicateExercises(): Promise<number> {
+    await this.ensureLoaded();
+    const builtinByKey = new Map<string, ExerciseRecord>();
+    for (const b of BUILTIN_EXERCISES) {
+      const k = b.canonical_key ?? canonicalKey(b.name, b.equipment[0]);
+      if (k && !builtinByKey.has(k)) builtinByKey.set(k, b);
+    }
+
+    const remap = new Map<string, string>();
+    const nextNames = { ...this.userExerciseNames };
+    const keptCustom: ExerciseRecord[] = [];
+    const customByKey = new Map<string, ExerciseRecord>();
+
+    for (const c of this.customExercises) {
+      const k = c.canonical_key ?? canonicalKey(c.name, c.equipment[0]);
+      const target = builtinByKey.get(k) ?? customByKey.get(k);
+      if (target) {
+        remap.set(c.id, target.id);
+        if (!nextNames[target.id] && c.name.toLowerCase() !== target.name.toLowerCase()) {
+          nextNames[target.id] = c.name;
+        }
+      } else {
+        customByKey.set(k, c);
+        keptCustom.push(c);
+      }
+    }
+
+    if (remap.size === 0) return 0;
+
+    this.customExercises = keptCustom;
+    this.userExerciseNames = nextNames;
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      const nextId = remap.get(we.exercise_id);
+      return nextId ? { ...we, exercise_id: nextId } : we;
+    });
+    this.sets = this.sets.map((s) => {
+      const nextId = remap.get(s.exercise_id);
+      return nextId ? { ...s, exercise_id: nextId } : s;
+    });
+    this.routines = this.routines.map((r) => ({
+      ...r,
+      items: r.items.map((it) => {
+        const nextId = remap.get(it.exercise_id);
+        return nextId ? { ...it, exercise_id: nextId } : it;
+      }),
+    }));
+
+    await this.persist();
+    return remap.size;
+  }
+
   async setExerciseNote(exerciseId: string, note: string): Promise<void> {
     await this.ensureLoaded();
     this.exerciseNotes = { ...this.exerciseNotes, [exerciseId]: note };
@@ -234,14 +321,24 @@ class LiftingState {
     await this.ensureLoaded();
     const uid = authState.user?.id ?? 'local-user';
     const id = input.id ?? `custom-${uuid().slice(0, 8)}`;
-    const rec: ExerciseRecord = {
+    const parsed = parseExerciseName(input.name);
+    const baseRec: ExerciseRecord = {
       ...input,
       id,
       slug: id,
+      movement: input.movement ?? parsed.movement,
+      variant: input.variant ?? parsed.variant,
+      laterality: input.laterality ?? parsed.laterality,
+      implied_equipment: input.implied_equipment ?? parsed.implied_equipment,
+      canonical_key: input.canonical_key ?? canonicalKey(input.name, input.equipment[0]),
       popularity_rank: 500,
       is_featured: false,
       source: 'custom',
       user_id: uid,
+    };
+    const rec: ExerciseRecord = {
+      ...baseRec,
+      aliases: generateAliases(baseRec),
     };
     this.customExercises = [...this.customExercises.filter((e) => e.id !== id), rec];
     await this.persist();

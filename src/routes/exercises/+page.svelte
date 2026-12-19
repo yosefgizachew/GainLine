@@ -16,6 +16,7 @@
   import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 
   let selectedMuscle = $state<MuscleSlug | null>(null);
+  let browseMode = $state<'muscle' | 'equipment'>('muscle');
   let search = $state('');
   let regionFilter = $state<string>('all');
   let equipmentFilter = $state<EquipmentSlug | 'all'>('all');
@@ -52,6 +53,8 @@
       myEquipment: useMyEquipment ? liftingState.myEquipment : null,
       favoritesOnly,
       favoriteIds: liftingState.favoriteExerciseIds,
+      recentIds: liftingState.recentExerciseIds,
+      userNames: liftingState.userExerciseNames,
       search,
     }),
   );
@@ -226,46 +229,85 @@
     </div>
   </div>
 
-  <!-- Either Muscles Grid OR Filtered Exercise List -->
+  <!-- Either Muscles/Equipment Grid OR Filtered Exercise List -->
   {#if !selectedMuscle && !search.trim() && !favoritesOnly && equipmentFilter === 'all' && !useMyEquipment}
-    <div class="grid grid-cols-2 gap-3">
-      {#each MUSCLE_GROUPS as mg (mg.slug)}
-        {@const count = liftingState.allExercises.filter((e) => e.primary_muscle === mg.slug).length}
-        {@const weekSets = liftingState.weeklyHardSets[mg.slug] ?? 0}
-        <button
-          type="button"
-          onclick={() => (selectedMuscle = mg.slug)}
-          class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 text-left hover:border-[var(--accent)]/50 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-2"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-bold truncate">{mg.name}</p>
-            <p class="text-[11px] text-[var(--text-muted)]">{count} exercises</p>
-            <p class="mt-1 text-[11px] font-semibold text-[var(--accent)] tabular-nums">
-              {weekSets} sets / wk
-            </p>
-          </div>
-          <div class="shrink-0 opacity-85">
-            <MuscleMap primary={mg.slug} size={58} />
-          </div>
-        </button>
-      {/each}
+    <div class="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
+      <button
+        type="button"
+        onclick={() => (browseMode = 'muscle')}
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'muscle' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+      >
+        By Muscle
+      </button>
+      <button
+        type="button"
+        onclick={() => (browseMode = 'equipment')}
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'equipment' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+      >
+        By Equipment
+      </button>
     </div>
+
+    {#if browseMode === 'muscle'}
+      <div class="grid grid-cols-2 gap-3">
+        {#each MUSCLE_GROUPS as mg (mg.slug)}
+          {@const count = liftingState.allExercises.filter((e) => e.primary_muscle === mg.slug).length}
+          {@const weekSets = liftingState.weeklyHardSets[mg.slug] ?? 0}
+          <button
+            type="button"
+            onclick={() => (selectedMuscle = mg.slug)}
+            class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 text-left hover:border-[var(--accent)]/50 active:scale-[0.98] transition cursor-pointer flex items-center justify-between gap-2"
+          >
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate">{mg.name}</p>
+              <p class="text-[11px] text-[var(--text-muted)]">{count} exercises</p>
+              <p class="mt-1 text-[11px] font-semibold text-[var(--accent)] tabular-nums">
+                {weekSets} sets / wk
+              </p>
+            </div>
+            <div class="shrink-0 opacity-85">
+              <MuscleMap primary={mg.slug} size={58} />
+            </div>
+          </button>
+        {/each}
+      </div>
+    {:else}
+      <div class="grid grid-cols-2 gap-2.5">
+        {#each (Object.keys(EQUIPMENT_LABELS) as EquipmentSlug[]) as eqSlug (eqSlug)}
+          {@const eqCount = liftingState.allExercises.filter((e) => e.equipment.includes(eqSlug)).length}
+          <button
+            type="button"
+            onclick={() => (equipmentFilter = eqSlug)}
+            class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 text-left hover:border-[var(--accent)]/50 transition cursor-pointer"
+          >
+            <p class="text-sm font-bold truncate">{EQUIPMENT_LABELS[eqSlug]}</p>
+            <p class="text-[11px] text-[var(--text-muted)]">{eqCount} exercises</p>
+          </button>
+        {/each}
+      </div>
+    {/if}
   {:else}
     <div class="space-y-2">
       {#each filteredList as ex (ex.id)}
         {@const isFav = liftingState.favoriteExerciseIds.includes(ex.id)}
+        {@const dispName = liftingState.displayName(ex)}
         <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
           <a href={resolve('/exercises/[slug]', { slug: ex.slug })} class="min-w-0 flex-1">
-            <p class="text-sm font-semibold truncate">{ex.name}</p>
-            <p class="text-xs text-[var(--text-muted)] truncate">
-              {ex.primary_muscle} · {ex.region_emphasis.replace(/_/g, ' ')} · {ex.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')}
+            <p class="text-sm font-semibold truncate">{dispName}</p>
+            <p class="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1.5">
+              <span class="capitalize">{ex.primary_muscle}</span>
+              {#if ex.equipment[0]}
+                <span class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] border border-[var(--border)]">
+                  {EQUIPMENT_LABELS[ex.equipment[0]]}
+                </span>
+              {/if}
             </p>
           </a>
           <button
             type="button"
             onclick={() => liftingState.toggleFavoriteExercise(ex.id)}
             class="h-9 w-9 inline-flex items-center justify-center rounded-lg cursor-pointer {isFav ? 'text-[var(--warn)]' : 'text-[var(--text-subtle)]'}"
-            aria-label="Favorite {ex.name}"
+            aria-label="Favorite {dispName}"
           >
             <Icon name="star" size={16} filled={isFav} />
           </button>

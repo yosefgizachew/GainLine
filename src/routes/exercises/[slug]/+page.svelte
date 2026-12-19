@@ -25,10 +25,12 @@
   let tipsOpen = $state(true);
   let mistakesOpen = $state(false);
   let personalNote = $state('');
+  let customDisplayName = $state('');
 
   $effect(() => {
     if (exercise) {
       personalNote = liftingState.exerciseNotes[exercise.id] ?? '';
+      customDisplayName = liftingState.userExerciseNames[exercise.id] ?? '';
     }
   });
 
@@ -109,7 +111,7 @@
         <Icon name="chevron-left" size={18} />
       </a>
       <h1 class="text-base font-bold tracking-tight truncate flex-1 text-center">
-        {exercise.name}
+        {liftingState.displayName(exercise)}
       </h1>
       <div class="flex items-center gap-1 shrink-0">
         <button
@@ -140,8 +142,25 @@
     {#if tab === 'summary'}
       <ExerciseMediaPlayer {exercise} />
 
-      <div class="space-y-1 px-1">
-        <h2 class="text-lg font-bold tracking-tight">{exercise.name}</h2>
+      <div class="space-y-1.5 px-1">
+        <h2 class="text-lg font-bold tracking-tight">{liftingState.displayName(exercise)}</h2>
+        <div class="flex items-center gap-2">
+          <input
+            bind:value={customDisplayName}
+            placeholder="My custom name (optional)"
+            class="flex-1 min-h-[36px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs outline-none focus:border-[var(--accent)]"
+          />
+          <button
+            type="button"
+            onclick={() => {
+              void liftingState.setExerciseCustomName(exercise.id, customDisplayName);
+              appState.toast('Saved display name', 'success');
+            }}
+            class="h-[36px] px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
+          >
+            Save
+          </button>
+        </div>
         <p class="text-xs text-[var(--text-muted)] capitalize">
           Primary: <span class="text-[var(--text)] font-medium">{exercise.primary_muscle}</span> ({exercise.region_emphasis.replace(/_/g, ' ')})
         </p>

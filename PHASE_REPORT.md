@@ -1,26 +1,28 @@
 # TrackFuel — Phase Report (Phases 1–7, excluding Phase 8)
 
-## Build & Test Status (after `fix-workout-import`)
-- **`pnpm test` (Vitest 5.1.2):** **49 / 49 passed** across **11 test files** (`600 ms`)
+## Build & Test Status (after `exercise-identity-restructure`)
+- **`pnpm test` (Vitest 5.1.2):** **52 / 52 passed** across **12 test files** (`2.01 s`)
   - `src/lib/adaptive/expenditure.test.ts` (11)
   - `src/lib/photoPrompt/photoPrompt.test.ts` (6)
   - `src/lib/foodPresets/presets.test.ts` (3)
   - `src/lib/foods/search.test.ts` (2)
+  - `src/lib/exercises/naming.test.ts` (3 — equivalence keys, Styles A/B/C, bodyweight/implied equipment, My Name, search ranking)
   - `src/lib/lifting/lifting.test.ts` (8, including 2,000-set PR perf test < 25ms)
   - `src/lib/cardio/cardio.test.ts` (1)
   - `src/lib/importers/food/food.test.ts` (1)
-  - `src/lib/importers/workouts/workouts.test.ts` (6, including real 606-row Hevy fixture: 31 workouts, 239 blocks, 40 exercises -> **21 auto-matched / 19 custom / 0 needs review / 0 dropped rows**, plus guard-rail & deduplication tests)
+  - `src/lib/importers/workouts/workouts.test.ts` (6, including real 606-row Hevy fixture: 31 workouts, 239 blocks, 40 exercises -> **40 auto-matched / 0 needs review / 0 custom / 0 dropped rows**)
   - `src/lib/importers/cardio/cardio.test.ts` (1)
   - `src/lib/importers/weight/weight.test.ts` (1)
   - `src/lib/training/training.test.ts` (9, including hard-set counting, equipment rounding, over-MRV safety, and Chest 4w/5d/2-session acceptance test)
 - **`pnpm check` (`svelte-check` + TS 7.1.2):** **0 errors** (1 a11y warning in `PickerSheet.svelte`)
-- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 123 PWA precache entries / 3,043.01 KiB)
-- **`pnpm media:audit`:** **PASS (personal mode)** — 889 exercises audited (`0` verified `commercial_ok=true`, `875` with Free Exercise DB WebP frames, `14` using `MuscleMap` fallback; `--production` exits 1 until commercial media is verified).
+- **`pnpm build` (Vite 8.4.4 + `adapter-static` + `@vite-pwa/sveltekit`):** **PASS** (14 prerendered routes + `/exercises/[slug]` SPA fallback, 124 PWA precache entries / 3,222.10 KiB)
+- **`pnpm media:audit`:** **PASS (personal mode)** — 889+ exercises audited (`0` verified `commercial_ok=true`, `875` with Free Exercise DB WebP frames, `40` using `MuscleMap` fallback; `--production` exits 1 until commercial media is verified).
 
-## Workout CSV Importer (`fix-workout-import`) Summary
-- **Pipeline (`src/lib/importers/workouts/matcher.ts`):** `import_aliases` saved mappings → 21-entry curated Hevy seed map → O(1) normalized/stemmed canonical key index → lazy-loaded `fuzzball` (`12.82 KB gz` + `14.00 KB gz` runtime) with equipment compatibility & distinguishing-word vetoes → exact-name custom exercise fallback.
-- **Hevy Real Fixture (`tests/fixtures/workouts/hevy_workout_data.csv`):** **606** set rows read, **31** workouts, **239** exercise blocks, **40** distinct exercises (**21** auto-matched, **0** needs review, **19** custom with exact `import_name`), **0** rows dropped, sorted ascending, deduplicated on re-import.
-- **Manual decision:** Any of the 19 custom exercises (e.g. `Chest Press (Machine)`, `Lateral Raise (Cable)`, `Squat (Smith Machine)`) can be mapped to a library exercise in the Resolve sheet with "Save mappings" enabled for future imports.
+## Exercise Identity Restructure (`exercise-identity-restructure`) Summary
+- **Catalog Restructure (`scripts/restructure-exercises.mjs`, `NAMING_REVIEW.md`):** **889** exercises restructured, **25** curated overrides applied (User 40 + `Bench Press (Barbell)`), **26** new curated entries added (**915** total catalog entries), **26** long/ambiguous names flagged in `NAMING_REVIEW.md`.
+- **Unified Name Engine (`src/lib/exercises/naming.ts`):** `parseExerciseName`, `formatExerciseName` (Styles A/B/C), `canonicalKey`, `generateAliases`, equipment/movement synonyms, and curated equivalences; non-destructive migration (`supabase/migrations/0007_exercise_identity.sql`) preserving all existing `exercise_id` history.
+- **Hevy Real Fixture (`tests/fixtures/workouts/hevy_workout_data.csv`):** **606** set rows read, **31** workouts, **239** exercise blocks, **40 / 40** distinct exercises auto-matched (**0** customs, **0** needs review, **0** rows dropped).
+- **Fuzzy Library:** Lazy-loaded `fuzzball` (`12.82 KB gz` + `14.41 KB gz` runtime) used only in the CSV import resolve pipeline.
 
 ## Navigation, Read-Only Home, Training Engine & Block Builder Summary
 1. **Navigation Restructure (`nav-home`):** 5-tab `BottomNav` (**Home** `/`, **Food** `/foods`, **Workout** `/lift`, **Progress** `/weight` with check-in badge dot, **Profile** `/settings`). Moved all food logging/meal slots/favorites into `/foods`.

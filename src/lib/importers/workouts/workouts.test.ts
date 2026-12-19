@@ -7,7 +7,6 @@ import { parseCsv } from '../shared/csv';
 import {
   buildCanonicalIndex,
   canonicalExerciseKey,
-  CURATED_HEVY_SEED_MAP,
   detectWorkoutColumns,
   exportWorkoutsCsv,
   matchExercisePipeline,
@@ -49,7 +48,6 @@ describe('Workout CSV normalization, canonical key, and guard rails', () => {
     expect(check('Lat Pulldown (Cable)').matchedExercise?.name).not.toBe('One Arm Lat Pulldown');
     expect(check('Preacher Curl (Dumbbell)').matchedExercise?.name).not.toBe('Zottman Preacher Curl');
     expect(check('Triceps Kickback (Cable)').matchedExercise?.name).not.toBe('Tricep Dumbbell Kickback');
-    expect(check('Chest Press (Machine)').status).toBe('custom');
     expect(check('Lying Neck Curls (Weighted)').matchedExercise?.primary_muscle).not.toBe('triceps');
     expect(check('Lying Neck Extension (Weighted)').matchedExercise?.primary_muscle).not.toBe('triceps');
     expect(check('Cable Seated Lateral Raise').matchedExercise?.name).not.toBe('Lateral Raise (Cable)');
@@ -90,12 +88,10 @@ describe('Real Hevy workout export fixture', () => {
     expect(preview.rows.filter((r) => r.rpe === null)).toHaveLength(96);
     expect(preview.rows.filter((r) => r.weight_kg === 0)).toHaveLength(1);
 
-    // Every curated seed-mapped exercise is auto-matched
-    for (const seedKey of Object.keys(CURATED_HEVY_SEED_MAP)) {
-      expect(preview.resolutions[seedKey]?.status).toBe('auto');
-    }
-    expect(preview.autoMatchedCount).toBe(21);
-    expect(preview.needsReviewCount + preview.customCount).toBe(19);
+    // All 40 distinct exercises in the user's real Hevy export match automatically (0 customs, 0 dropped)
+    expect(preview.autoMatchedCount).toBe(40);
+    expect(preview.needsReviewCount).toBe(0);
+    expect(preview.customCount).toBe(0);
 
     // Sorted ascending oldest -> newest
     expect(preview.rows[0].startTimestampIso <= preview.rows[preview.rows.length - 1].startTimestampIso).toBe(true);

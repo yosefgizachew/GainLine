@@ -1,0 +1,34 @@
+# Exercise Naming Review
+
+- Total exercises restructured: **889**
+- Curated overrides applied (User 40): **25**
+- New curated entries added: **26**
+- Total catalog size: **915**
+- Ambiguous/long names flagged for review: **26**
+
+- `bottoms-up-clean-from-the-hang-position` ("Bottoms-Up Clean From The Hang Position") → movement="Bottom Up Clean From The Hang Position", eq=["kettlebell"]
+- `palms-up-barbell-wrist-curl-over-a-bench` ("Palms-Up Barbell Wrist Curl Over A Bench") → movement="Palm Up Wrist Curl Over A Bench", eq=["barbell"]
+- `palms-down-wrist-curl-over-a-bench` ("Palms-Down Wrist Curl Over A Bench") → movement="Palm Down Wrist Curl Over A Bench", eq=["barbell"]
+- `bent-over-dumbbell-rear-delt-raise-with-head-on-bench` ("Bent Over Dumbbell Rear Delt Raise With Head On Bench") → movement="Bent Over Rear Delt Raise With Head On Bench", eq=["dumbbell"]
+- `bent-over-one-arm-long-bar-row` ("Bent Over One-Arm Long Bar Row") → movement="Bent Over One Arm Long Bar Row", eq=["barbell"]
+- `bent-over-two-arm-long-bar-row` ("Bent Over Two-Arm Long Bar Row") → movement="Bent Over Two Arm Long Bar Row", eq=["barbell"]
+- `bent-over-two-dumbbell-row-with-palms-in` ("Bent Over Two-Dumbbell Row With Palms In") → movement="Bent Over Two Row With Palm In", eq=["dumbbell"]
+- `close-grip-push-up-off-of-a-dumbbell` ("Close-Grip Push-Up off of a Dumbbell") → movement="Close Grip Push Up Off Of A", eq=["bodyweight"]
+- `decline-close-grip-bench-to-skull-crusher` ("Decline Close-Grip Bench To Skull Crusher") → movement="Decline Close Grip Bench To Skull Crusher", eq=["barbell"]
+- `lying-close-grip-bar-curl-on-high-pulley` ("Lying Close-Grip Bar Curl On High Pulley") → movement="Lying Close Grip Bar Curl On High", eq=["cable"]
+- `lying-close-grip-barbell-triceps-extension-behind-the-head` ("Lying Close-Grip Barbell Triceps Extension Behind The Head") → movement="Lying Close Grip Tricep Extension Behind The Head", eq=["barbell"]
+- `lying-close-grip-barbell-triceps-press-to-chin` ("Lying Close-Grip Barbell Triceps Press To Chin") → movement="Lying Close Grip Tricep Press To Chin", eq=["ez-bar"]
+- `one-arm-kettlebell-military-press-to-the-side` ("One-Arm Kettlebell Military Press To The Side") → movement="One Arm Military Press To The Side", eq=["kettlebell"]
+- `palms-down-dumbbell-wrist-curl-over-a-bench` ("Palms-Down Dumbbell Wrist Curl Over A Bench") → movement="Palm Down Wrist Curl Over A Bench", eq=["dumbbell"]
+- `palms-up-dumbbell-wrist-curl-over-a-bench` ("Palms-Up Dumbbell Wrist Curl Over A Bench") → movement="Palm Up Wrist Curl Over A Bench", eq=["dumbbell"]
+- `push-ups-with-feet-on-an-exercise-ball` ("Push-Ups With Feet On An Exercise Ball") → movement="Push Up With Feet On An Exercise Ball", eq=["exercise-ball"]
+- `seated-bent-over-one-arm-dumbbell-triceps-extension` ("Seated Bent-Over One-Arm Dumbbell Triceps Extension") → movement="Seated Bent Over One Arm Tricep Extension", eq=["dumbbell"]
+- `seated-bent-over-two-arm-dumbbell-triceps-extension` ("Seated Bent-Over Two-Arm Dumbbell Triceps Extension") → movement="Seated Bent Over Two Arm Tricep Extension", eq=["dumbbell"]
+- `seated-one-arm-dumbbell-palms-down-wrist-curl` ("Seated One-Arm Dumbbell Palms-Down Wrist Curl") → movement="Seated One Arm Palm Down Wrist Curl", eq=["dumbbell"]
+- `seated-one-arm-dumbbell-palms-up-wrist-curl` ("Seated One-Arm Dumbbell Palms-Up Wrist Curl") → movement="Seated One Arm Palm Up Wrist Curl", eq=["dumbbell"]
+- `seated-two-arm-palms-up-low-pulley-wrist-curl` ("Seated Two-Arm Palms-Up Low-Pulley Wrist Curl") → movement="Seated Two Arm Palm Up Low Wrist Curl", eq=["cable"]
+- `standing-bent-over-one-arm-dumbbell-triceps-extension` ("Standing Bent-Over One-Arm Dumbbell Triceps Extension") → movement="Standing Bent Over One Arm Tricep Extension", eq=["dumbbell"]
+- `standing-bent-over-two-arm-dumbbell-triceps-extension` ("Standing Bent-Over Two-Arm Dumbbell Triceps Extension") → movement="Standing Bent Over Two Arm Tricep Extension", eq=["dumbbell"]
+- `standing-dumbbell-straight-arm-front-delt-raise-above-head` ("Standing Dumbbell Straight-Arm Front Delt Raise Above Head") → movement="Standing Straight Arm Front Delt Raise Above Head", eq=["dumbbell"]
+- `standing-one-arm-dumbbell-curl-over-incline-bench` ("Standing One-Arm Dumbbell Curl Over Incline Bench") → movement="Standing One Arm Curl Over Incline Bench", eq=["dumbbell"]
+- `standing-palms-up-barbell-behind-the-back-wrist-curl` ("Standing Palms-Up Barbell Behind The Back Wrist Curl") → movement="Standing Palm Up Behind The Back Wrist Curl", eq=["barbell"]

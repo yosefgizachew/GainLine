@@ -1,6 +1,8 @@
 import {
   BUILTIN_EXERCISES,
+  type ExerciseNameStyle,
   type ExerciseRecord,
+  formatExerciseName,
   type SetType,
   type WorkoutRecord,
   type WorkoutSetRecord,
@@ -350,12 +352,20 @@ export function exportWorkoutsCsv(
   workouts: WorkoutRecord[],
   sets: WorkoutSetRecord[],
   catalogById: Map<string, ExerciseRecord>,
-  opts?: { fromDate?: string; toDate?: string; unit?: UnitSystem },
+  opts?: {
+    fromDate?: string;
+    toDate?: string;
+    unit?: UnitSystem;
+    format?: 'trackfuel' | 'hevy';
+    nameStyle?: ExerciseNameStyle;
+    userNames?: Record<string, string>;
+  },
 ): string {
   const unit = opts?.unit ?? 'kg';
+  const format = opts?.format ?? 'trackfuel';
   const workoutMap = new Map(workouts.map((w) => [w.id, w]));
 
-  const rows = sets
+  const filtered = sets
     .filter((s) => !s.deleted_at)
     .map((s) => {
       const w = workoutMap.get(s.workout_id);
@@ -366,25 +376,73 @@ export function exportWorkoutsCsv(
       if (opts?.fromDate && date < opts.fromDate) return false;
       if (opts?.toDate && date > opts.toDate) return false;
       return true;
-    })
-    .map(({ s, w, date }) => {
+    });
+
+  if (format === 'hevy') {
+    const hevyRows = filtered.map(({ s, w }) => {
       const ex = catalogById.get(s.exercise_id);
+      const name = ex
+        ? formatExerciseName(ex, 'movement_paren', opts?.userNames?.[ex.id])
+        : s.exercise_id;
       return [
-        date,
         w?.name ?? 'Workout',
-        ex?.name ?? s.exercise_id,
-        ex?.primary_muscle ?? 'other',
-        s.set_number,
-        s.set_type,
-        Number(kgToDisplay(s.weight_kg, unit).toFixed(2)),
-        unit,
-        s.reps,
-        s.rir ?? '',
-        s.rpe ?? '',
+        w?.started_at ?? s.completed_at ?? s.updated_at,
+        w?.completed_at ?? w?.started_at ?? s.updated_at,
+        w?.notes ?? '',
+        name,
         s.superset_id ?? '',
         s.notes,
+        Math.max(0, s.set_number - 1),
+        s.set_type === 'working' ? 'normal' : s.set_type === 'warm-up' ? 'warmup' : s.set_type === 'drop' ? 'dropset' : s.set_type,
+        Number(kgToDisplay(s.weight_kg, unit).toFixed(2)),
+        s.reps,
+        '',
+        '',
+        s.rpe ?? '',
       ];
     });
+    return toCsv(
+      [
+        'title',
+        'start_time',
+        'end_time',
+        'description',
+        'exercise_title',
+        'superset_id',
+        'exercise_notes',
+        'set_index',
+        'set_type',
+        unit === 'lb' ? 'weight_lbs' : 'weight_kg',
+        'reps',
+        'distance_km',
+        'duration_seconds',
+        'rpe',
+      ],
+      hevyRows,
+    );
+  }
+
+  const rows = filtered.map(({ s, w, date }) => {
+    const ex = catalogById.get(s.exercise_id);
+    const displayName = ex
+      ? formatExerciseName(ex, opts?.nameStyle ?? 'movement_paren', opts?.userNames?.[ex.id])
+      : s.exercise_id;
+    return [
+      date,
+      w?.name ?? 'Workout',
+      displayName,
+      ex?.primary_muscle ?? 'other',
+      s.set_number,
+      s.set_type,
+      Number(kgToDisplay(s.weight_kg, unit).toFixed(2)),
+      unit,
+      s.reps,
+      s.rir ?? '',
+      s.rpe ?? '',
+      s.superset_id ?? '',
+      s.notes,
+    ];
+  });
 
   return toCsv(
     [

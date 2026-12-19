@@ -98,10 +98,20 @@ export interface ExerciseMediaItem {
   attributionText: string;
 }
 
+export type ExerciseNameStyle = 'movement_paren' | 'equipment_first' | 'movement_dash';
+
+export type Laterality = 'bilateral' | 'unilateral';
+
 export interface ExerciseRecord {
   id: string;
   slug: string;
   name: string;
+  movement?: string;
+  variant?: string;
+  laterality?: Laterality;
+  implied_equipment?: boolean;
+  display_name_override?: string | null;
+  canonical_key?: string;
   primary_muscle: MuscleSlug;
   secondary_muscles: MuscleSlug[];
   region_emphasis: string;

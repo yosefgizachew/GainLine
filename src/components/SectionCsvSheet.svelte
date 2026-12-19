@@ -78,6 +78,8 @@
   let resolveTargetName = $state<string | null>(null);
   let customMuscleTargetName = $state<string | null>(null);
   let importTimeZone = $state(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  let exportWorkoutFormat = $state<'trackfuel' | 'hevy'>('trackfuel');
+  let exportFormatPickerOpen = $state(false);
 
   $effect(() => {
     if (open && section === 'workouts') {
@@ -226,6 +228,9 @@
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
         unit: weightUnit,
+        format: exportWorkoutFormat,
+        nameStyle: liftingState.nameStyle,
+        userNames: liftingState.userExerciseNames,
       });
     }
     await getPlatform().files.saveFile(`trackfuel-${section}-${todayIso()}.csv`, csv, 'text/csv');
@@ -483,6 +488,18 @@
           <SelectTrigger label="Duplicates" valueLabel={duplicateStrategy} onclick={() => (dupPickerOpen = true)} />
         </div>
 
+        {#if section === 'workouts'}
+          <p class="text-[11px] text-[var(--text-muted)] px-1">
+            {#if workoutFormat === 'hevy'}
+              Hevy export: Settings → Export &amp; Import Data → Export Workouts (.csv).
+            {:else if workoutFormat === 'strong'}
+              Strong export: Profile → Settings → Export Workout Data (.csv).
+            {:else}
+              Upload any workout CSV and map columns below.
+            {/if}
+          </p>
+        {/if}
+
         {#if lastBatchId}
           <button type="button" onclick={undoLast} class="w-full min-h-[40px] rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 text-[var(--warn)] text-xs font-semibold cursor-pointer">
             Undo last import
@@ -629,6 +646,13 @@
               onclick={() => (unitPickerOpen = true)}
             />
           {/if}
+          {#if section === 'workouts'}
+            <SelectTrigger
+              label="Export format / names"
+              valueLabel={exportWorkoutFormat === 'hevy' ? 'Hevy-compatible' : 'TrackFuel'}
+              onclick={() => (exportFormatPickerOpen = true)}
+            />
+          {/if}
           <button type="button" onclick={runExport} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
             Download {sectionTitle}
           </button>
@@ -690,6 +714,18 @@
     if (mappingFieldOpen) mapping = { ...mapping, [mappingFieldOpen]: v };
   }}
   onClose={() => (mappingFieldOpen = null)}
+/>
+
+<PickerSheet
+  open={exportFormatPickerOpen}
+  title="Export Format & Names"
+  value={exportWorkoutFormat}
+  options={[
+    { value: 'trackfuel', label: 'TrackFuel', description: 'Uses your active Exercise Name Style' },
+    { value: 'hevy', label: 'Hevy-compatible', description: 'Hevy column layout + Movement (Equipment) names' },
+  ]}
+  onSelect={(v) => (exportWorkoutFormat = v as 'trackfuel' | 'hevy')}
+  onClose={() => (exportFormatPickerOpen = false)}
 />
 
 <DatePickerSheet

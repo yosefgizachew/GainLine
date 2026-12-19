@@ -1,8 +1,11 @@
 <script lang="ts">
+import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
 import { getPlanId } from '#lib/entitlements/index';
+import { formatExerciseName, type ExerciseNameStyle } from '#lib/exercises/index';
 import { getPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
 import { todayIso } from '#lib/units/convert';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -11,6 +14,15 @@ import ThemeToggle from '../../components/ThemeToggle.svelte';
 
 let confirmDelete = $state(false);
 let deleteBusy = $state(false);
+
+onMount(() => {
+  void liftingState.ensureLoaded();
+});
+
+const previewSamples = [
+  { name: 'Lateral Raise (Cable)', movement: 'Lateral Raise', equipment: ['cable' as const], variant: '', implied_equipment: false, display_name_override: null },
+  { name: 'Bench Press (Barbell)', movement: 'Bench Press', equipment: ['barbell' as const], variant: '', implied_equipment: false, display_name_override: null },
+];
 
 async function setUnits(units: 'kg' | 'lb') {
   await appState.updateProfile({ units });
@@ -107,6 +119,46 @@ async function handleDeleteAccount() {
       >
         Edit goals
       </a>
+    </div>
+
+    <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+      <div>
+        <p class="text-sm font-semibold">Exercise Name Style</p>
+        <p class="text-xs text-[var(--text-muted)]">Applies across library, logger, history, charts, and exports.</p>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        {#each ([
+          { k: 'movement_paren', l: 'Movement (Eq)' },
+          { k: 'equipment_first', l: 'Eq Movement' },
+          { k: 'movement_dash', l: 'Movement - Eq' },
+        ] as Array<{ k: ExerciseNameStyle; l: string }>) as opt (opt.k)}
+          <button
+            type="button"
+            onclick={() => liftingState.setNameStyle(opt.k)}
+            class="min-h-[38px] rounded-xl border text-[11px] font-semibold cursor-pointer {liftingState.nameStyle === opt.k
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+          >
+            {opt.l}
+          </button>
+        {/each}
+      </div>
+      <div class="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 text-xs text-[var(--text-muted)] space-y-0.5">
+        <p class="text-[10px] uppercase tracking-wider text-[var(--text-subtle)]">Live preview</p>
+        {#each previewSamples as sample (sample.name)}
+          <p class="font-medium text-[var(--text)]">{formatExerciseName(sample, liftingState.nameStyle)}</p>
+        {/each}
+      </div>
+      <button
+        type="button"
+        onclick={async () => {
+          const count = await liftingState.mergeDuplicateExercises();
+          appState.toast(count > 0 ? `Merged ${count} duplicate exercise(s)` : 'No duplicate exercises found', 'info');
+        }}
+        class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
+        Merge duplicate exercises
+      </button>
     </div>
   </section>
 
