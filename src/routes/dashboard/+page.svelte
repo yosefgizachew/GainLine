@@ -216,7 +216,7 @@
       <p class="text-xs text-[var(--text-muted)]">No lifting PRs logged yet.</p>
     {:else}
       <ul class="divide-y divide-[var(--border)]/50">
-        {#each recentPrs as pr (pr.date + pr.exercise)}
+        {#each recentPrs as pr, prIdx (`${pr.date}-${pr.exercise}-${prIdx}`)}
           <li class="flex items-center justify-between py-2 text-xs">
             <span class="font-medium">{pr.exercise}</span>
             <span class="tabular-nums text-[var(--accent)] font-bold">

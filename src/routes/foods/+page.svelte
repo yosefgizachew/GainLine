@@ -11,6 +11,7 @@ import {
   searchOpenFoodFactsText,
 } from '#lib/foods/search';
 import type { OilLevel } from '#lib/photoPrompt/types';
+import { assertUniqueKeys } from '#lib/utils/keys';
 import { appState } from '#lib/state/app.svelte';
 import { addDaysIso, formatShortDate, todayIso } from '#lib/units/convert';
 import { CustomFoodSchema } from '#lib/validation/schemas';
@@ -280,9 +281,13 @@ const globalLocalHits = $derived.by(() => {
 });
 
 const globalCombinedHits = $derived.by(() => {
-  if (offHits.length === 0) return globalLocalHits;
+  if (offHits.length === 0) return assertUniqueKeys(globalLocalHits, (h) => `${h.source}:${h.id}`, 'foodSearchLocal');
   const seen = new Set(globalLocalHits.map((h) => h.name.toLowerCase()));
-  return [...globalLocalHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))];
+  return assertUniqueKeys(
+    [...globalLocalHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))],
+    (h) => `${h.source}:${h.id}`,
+    'foodSearchCombined',
+  );
 });
 
 function openAddMissingFood() {
@@ -566,7 +571,7 @@ function handleGlobalSearchInput() {
         <p class="text-xs text-[var(--text-muted)]">No results for "{globalSearch}".</p>
       {:else}
         <div class="space-y-2">
-          {#each globalCombinedHits as hit (hit.id)}
+          {#each globalCombinedHits as hit (`${hit.source}:${hit.id}`)}
             <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">

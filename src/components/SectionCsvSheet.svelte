@@ -610,7 +610,7 @@
 
               {#if preview.data.issues.length > 0}
                 <ul class="max-h-20 overflow-y-auto text-[11px] text-[var(--danger)]">
-                  {#each preview.data.issues.slice(0, 8) as iss (iss.rowNumber + iss.reason)}
+                  {#each preview.data.issues.slice(0, 8) as iss, issIdx (`${iss.rowNumber}-${issIdx}-${iss.reason}`)}
                     <li>Row {iss.rowNumber}: {iss.reason}</li>
                   {/each}
                 </ul>
@@ -629,7 +629,7 @@
                     </button>
                   </div>
                   <div class="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
-                    {#each preview.data.unmatchedExercises as rawName (rawName)}
+                    {#each [...new Set(preview.data.unmatchedExercises)] as rawName (rawName)}
                       {@const res = preview.data.resolutions[rawName]}
                       {@const choice = unmatchedChoices[rawName]}
                       {@const chosenEx = choice && choice !== '__skip__' && choice !== '__custom__' ? liftingState.exerciseById.get(choice) : null}

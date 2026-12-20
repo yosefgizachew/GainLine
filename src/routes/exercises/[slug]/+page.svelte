@@ -334,7 +334,7 @@
         <!-- Numbered step cards -->
         <section class="space-y-2">
           <h3 class="text-sm font-semibold px-1">Instructions</h3>
-          {#each exercise.instructions as step, idx (step)}
+          {#each exercise.instructions as step, idx (`${idx}-${step}`)}
             <div class="flex gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5">
               <span class="h-6 w-6 shrink-0 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold inline-flex items-center justify-center">
                 {idx + 1}
@@ -374,7 +374,7 @@
           </button>
           {#if tipsOpen}
             <ul class="px-4 pb-4 space-y-1.5 text-xs text-[var(--text-muted)] border-t border-[var(--border)]/50 pt-3">
-              {#each exercise.cues as cue (cue)}
+              {#each exercise.cues as cue, idx (`${idx}-${cue}`)}
                 <li>• {cue}</li>
               {/each}
             </ul>
@@ -394,7 +394,7 @@
           </button>
           {#if mistakesOpen}
             <ul class="px-4 pb-4 space-y-1.5 text-xs text-[var(--text-muted)] border-t border-[var(--border)]/50 pt-3">
-              {#each exercise.common_mistakes as m (m)}
+              {#each exercise.common_mistakes as m, idx (`${idx}-${m}`)}
                 <li>• {m}</li>
               {/each}
             </ul>

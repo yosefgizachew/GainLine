@@ -39,7 +39,7 @@
       class="relative w-full h-full cursor-zoom-in"
       aria-label="View {exercise.name} frames full screen"
     >
-      {#each plan.frames as src, i (src)}
+      {#each plan.frames as src, i (`${i}-${src}`)}
         <img
           src={src}
           alt="{exercise.name} frame {i + 1}"

@@ -284,7 +284,7 @@
                   </p>
                   {#if c.muscles.length > 0}
                     <div class="flex flex-wrap gap-1 pt-0.5">
-                      {#each c.muscles.slice(0, 4) as m (m)}
+                      {#each [...new Set(c.muscles)].slice(0, 4) as m (m)}
                         <span class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] capitalize text-[var(--text-subtle)]">{m}</span>
                       {/each}
                     </div>

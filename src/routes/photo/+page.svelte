@@ -409,7 +409,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
         </button>
       </div>
       <div class="space-y-2">
-        {#each loggedItems as item (item.name + item.portion_description)}
+        {#each loggedItems as item, idx (`${idx}-${item.name}-${item.portion_description}`)}
           {@const alreadySaved = savedQuickNames.includes(item.name)}
           <div class="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] px-3.5 py-2.5">
             <div class="min-w-0">

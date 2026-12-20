@@ -9,6 +9,7 @@ import {
   rankLocalFoodHits,
   searchOpenFoodFactsText,
 } from '#lib/foods/search';
+import { assertUniqueKeys } from '#lib/utils/keys';
 import { appState } from '#lib/state/app.svelte';
 import { FoodEntrySchema } from '#lib/validation/schemas';
 import Icon from './Icon.svelte';
@@ -93,16 +94,22 @@ const localHits = $derived.by(() => {
   if (!q) return [];
   return rankLocalFoodHits(q, {
     customFoods: appState.activeCustomFoods,
-    ethiopianPresets: appState.ethiopianPresets,
+    recentFoods: appState.foods.slice(0, 30),
+    enabledCuisinePacks: appState.enabledCuisinePacks,
+    presetOverrides: appState.presetOverrides,
     usdaRows,
     limit: 30,
   });
 });
 
 const combinedHits = $derived.by(() => {
-  if (offHits.length === 0) return localHits;
+  if (offHits.length === 0) return assertUniqueKeys(localHits, (h) => `${h.source}:${h.id}`, 'quickLogLocal');
   const seen = new Set(localHits.map((h) => h.name.toLowerCase()));
-  return [...localHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))];
+  return assertUniqueKeys(
+    [...localHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))],
+    (h) => `${h.source}:${h.id}`,
+    'quickLogCombined',
+  );
 });
 
 function handleSearchInput() {
@@ -116,7 +123,7 @@ function handleSearchInput() {
     searchAbort = ctrl;
     offLoading = true;
     try {
-      const hits = await searchOpenFoodFactsText(q, ctrl.signal);
+      const hits = await searchOpenFoodFactsText(q, ctrl.signal, appState.region.countryCode);
       if (!ctrl.signal.aborted) {
         offHits = hits;
       }
@@ -355,7 +362,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
               {/each}
             {:else if searchQuery.trim().length === 0}
               <div class="rounded-2xl border border-dashed border-[var(--border)] p-5 text-center text-xs text-[var(--text-muted)] space-y-2">
-                <p>Search 13,500+ USDA, Ethiopian &amp; custom foods, or scan a barcode.</p>
+                <p>Search USDA, Open Food Facts &amp; custom foods, or scan a barcode.</p>
                 <button
                   type="button"
                   onclick={() => (scannerOpen = true)}
@@ -370,7 +377,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
                 No matches for "{searchQuery}". Switch to Manual to log it.
               </div>
             {:else}
-              {#each combinedHits as hit (hit.id)}
+              {#each combinedHits as hit (`${hit.source}:${hit.id}`)}
                 <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2.5">
                   <button
                     type="button"

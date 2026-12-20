@@ -131,3 +131,10 @@
   - `src/routes/lift/+page.svelte:297`: restored `Prev:` / `Target:` header without altering target math, and added `formatPartialHint` (`src/lib/lifting/pr.ts:35`) to show `last: 10 + 3p` only when the previous set had partials.
   - `src/lib/state/lifting.svelte.ts:460,690`: `startWorkout` now carries routine `partial_reps`/`partial_type`, `updateSet` queues `sets` to outbox (`src/lib/db/types.ts:125`, `src/lib/db/idb.ts:4` `DB_VERSION = 2`), and `exercises/[slug]/+page.svelte:278` + `workout/history/[id]/+page.svelte:164` display `partial_type` labels.
 - **Migrations:** Reviewed `0001`–`0013` (no `auth.users` trigger exists; profile creation is client-side upsert with `onConflict: 'user_id'`; `0010` adds `partial_reps` and `partial_type`). No new SQL migration required.
+
+## Fix Pass: `each_key_duplicate` Crash Prevention
+- **Helper added:** `assertUniqueKeys(list, getKey, label)` & `dedupeByKey` in `src/lib/utils/keys.ts` (logs label + duplicate key in dev and deduplicates by first-priority item).
+- **Duplicate key risks fixed (`file:line`):**
+  - `src/routes/+page.svelte:70,481` (`cardSettings` IDB merge could keep duplicate card IDs; `recentPrs` keyed by `exerciseId + dateIso` could collide on same-day PRs -> guarded with `assertUniqueKeys` and composite key).
+  - `src/lib/foods/search.ts:126` & `src/routes/foods/+page.svelte:286,569` & `src/components/QuickLogSheet.svelte:102,373`: merged `recent`/`favorite`/`custom`/`cuisine`/`usda`/`openfoodfacts` hits only deduped by name, not `id`, and OFF results without barcodes shared `id` -> now deduped with `assertUniqueKeys(..., '${h.source}:${h.id}')` and keyed by `${hit.source}:${hit.id}`.
+  - `src/routes/dashboard/+page.svelte:219`, `src/routes/exercises/[slug]/+page.svelte:337,377,397`, `src/components/ExerciseMediaPlayer.svelte:42`, `src/routes/photo/+page.svelte:412`, `src/components/SectionCsvSheet.svelte:613,632`, `src/routes/workout/history/+page.svelte:287`: non-unique text/URL/muscle keys replaced with composite or deduplicated keys.

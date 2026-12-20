@@ -3,6 +3,7 @@ import { idbGet, idbPut } from '#lib/db/idb';
 import type { CustomFoodRecord } from '#lib/db/types';
 import { type CuisinePackId, getEnabledPackPresets } from '#lib/foodPresets/packs';
 import type { EthiopianPreset, PresetOverrideMap } from '#lib/foodPresets/types';
+import { assertUniqueKeys } from '#lib/utils/keys';
 
 export type FoodSearchSource = 'recent' | 'favorite' | 'custom' | 'cuisine' | 'usda' | 'openfoodfacts';
 
@@ -152,7 +153,11 @@ export function rankLocalFoodHits(
     if (usdaHits.length >= limit) break;
   }
 
-  return [...recentHits, ...favHits, ...customHits, ...cuisineHits, ...usdaHits].slice(0, limit);
+  return assertUniqueKeys(
+    [...recentHits, ...favHits, ...customHits, ...cuisineHits, ...usdaHits],
+    (h) => `${h.source}:${h.id}`,
+    'rankLocalFoodHits',
+  ).slice(0, limit);
 }
 
 export async function lookupOpenFoodFactsBarcode(
@@ -229,10 +234,10 @@ export async function searchOpenFoodFactsText(
   };
   const hits: FoodSearchHit[] = (data.products ?? [])
     .filter((p) => p.product_name)
-    .map((p) => {
+    .map((p, idx) => {
       const n = p.nutriments ?? {};
       return {
-        id: `off-${p.code ?? p.product_name}`,
+        id: `off-${p.code || `${idx}-${p.product_name}`}`,
         source: 'openfoodfacts' as const,
         name: p.product_name!,
         servingDesc: p.serving_size || '100 g',

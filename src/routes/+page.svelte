@@ -14,6 +14,7 @@ import {
   type HomeCardId,
   type HomeCardSetting,
 } from '#lib/lifting/summaries';
+import { assertUniqueKeys } from '#lib/utils/keys';
 import { appState } from '#lib/state/app.svelte';
 import { cardioState } from '#lib/state/cardio.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
@@ -67,7 +68,7 @@ onMount(() => {
       for (const def of DEFAULT_HOME_CARDS) {
         if (!byId.has(def.id)) merged.push({ ...def });
       }
-      cardSettings = merged;
+      cardSettings = assertUniqueKeys(merged, (c) => c.id, 'homeCards');
     }
     const planRow = await idbGet<{ key: string; value: { activePlan?: SpecializationPlan | null } }>(
       'meta',
@@ -478,7 +479,7 @@ const todaySteps = $derived(
           <h2 class="text-sm font-bold">Recent PRs</h2>
           {#if recentPrs.length > 0}
             <div class="divide-y divide-[var(--border)]/60">
-              {#each recentPrs as pr (pr.exerciseId + pr.dateIso)}
+              {#each recentPrs as pr, prIdx (`${pr.exerciseId}-${pr.dateIso}-${prIdx}`)}
                 <div class="flex items-center justify-between py-2 text-xs">
                   <span class="font-medium truncate pr-2">{pr.exerciseName}</span>
                   <span class="tabular-nums text-[var(--accent)] font-semibold shrink-0">
