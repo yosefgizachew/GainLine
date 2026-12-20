@@ -12,7 +12,8 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` in `.env` for the client; it is used **
 
 ## 2. Google Cloud Console (Web OAuth)
 1. Go to **Google Cloud Console → APIs & Services → OAuth consent screen**.
-2. Choose **External**, fill in App name (`TrackFuel`), support email, and authorized domain (`supabase.co` + your production domain).
+2. Choose **External**, fill in App name (`TrackFuel`), support email, and authorized domain (`supabase.co` + your live Vercel domain, e.g. `trackfuel.vercel.app`).
+   - **Publishing status:** While in **Testing**, only emails added under **Test users** can sign in. Click **Publish App** (In production) when ready for public sign-in (only basic `email`/`profile` scopes are used, so no sensitive-scope review is needed).
 3. Go to **Credentials → Create Credentials → OAuth client ID → Web application**.
 4. Add **Authorized JavaScript origins**:
    - `http://localhost:5173`
@@ -32,6 +33,8 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` in `.env` for the client; it is used **
      - `http://127.0.0.1:4173/auth/reset-password`
      - `https://<your-production-domain>/auth/callback`
      - `https://<your-production-domain>/auth/reset-password`
+     - `https://*-*.vercel.app/auth/callback`
+     - `https://*-*.vercel.app/auth/reset-password`
 2. **Authentication → Providers → Google**:
    - Enable Google, paste **Client ID** and **Client Secret**.
 3. **Authentication → Settings**:
