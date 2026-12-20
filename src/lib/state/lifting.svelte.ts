@@ -45,6 +45,9 @@ interface LiftingBlob {
   exerciseRepRanges: Record<string, [number, number]>;
   sessionFeedback: SessionFeedbackRecord[];
   routineDraft: Partial<WorkoutRoutineRecord> | null;
+  trackPartialReps: boolean;
+  countPartialsAsHalfVolume: boolean;
+  exerciseTrackPartials: Record<string, boolean>;
   defaultRestSeconds: number;
   autoStartRest: boolean;
 }
@@ -69,6 +72,9 @@ function emptyBlob(): LiftingBlob {
     exerciseRepRanges: {},
     sessionFeedback: [],
     routineDraft: null,
+    trackPartialReps: true,
+    countPartialsAsHalfVolume: false,
+    exerciseTrackPartials: {},
     defaultRestSeconds: 90,
     autoStartRest: true,
   };
@@ -93,6 +99,9 @@ class LiftingState {
   exerciseRepRanges = $state<Record<string, [number, number]>>({});
   sessionFeedback = $state<SessionFeedbackRecord[]>([]);
   routineDraft = $state<Partial<WorkoutRoutineRecord> | null>(null);
+  trackPartialReps = $state(true);
+  countPartialsAsHalfVolume = $state(false);
+  exerciseTrackPartials = $state<Record<string, boolean>>({});
   defaultRestSeconds = $state(90);
   autoStartRest = $state(true);
 
@@ -176,6 +185,9 @@ class LiftingState {
       this.exerciseRepRanges = data.exerciseRepRanges ?? {};
       this.sessionFeedback = data.sessionFeedback ?? [];
       this.routineDraft = data.routineDraft ?? null;
+      this.trackPartialReps = data.trackPartialReps ?? true;
+      this.countPartialsAsHalfVolume = data.countPartialsAsHalfVolume ?? false;
+      this.exerciseTrackPartials = data.exerciseTrackPartials ?? {};
       this.defaultRestSeconds = data.defaultRestSeconds ?? 90;
       this.autoStartRest = data.autoStartRest ?? true;
 
@@ -205,6 +217,9 @@ class LiftingState {
       exerciseRepRanges: $state.snapshot(this.exerciseRepRanges),
       sessionFeedback: $state.snapshot(this.sessionFeedback),
       routineDraft: $state.snapshot(this.routineDraft),
+      trackPartialReps: this.trackPartialReps,
+      countPartialsAsHalfVolume: this.countPartialsAsHalfVolume,
+      exerciseTrackPartials: $state.snapshot(this.exerciseTrackPartials),
       defaultRestSeconds: this.defaultRestSeconds,
       autoStartRest: this.autoStartRest,
     };
@@ -283,6 +298,32 @@ class LiftingState {
     const ex = typeof exerciseOrId === 'string' ? this.exerciseById.get(exerciseOrId) : exerciseOrId;
     if (!ex) return typeof exerciseOrId === 'string' ? exerciseOrId : '';
     return formatExerciseName(ex, this.nameStyle, this.userExerciseNames[ex.id]);
+  }
+
+  shouldTrackPartials(exerciseId: string): boolean {
+    if (this.exerciseTrackPartials[exerciseId] !== undefined) {
+      return this.exerciseTrackPartials[exerciseId];
+    }
+    return this.trackPartialReps;
+  }
+
+  async setPartialTrackingSettings(opts: {
+    trackPartialReps?: boolean;
+    countPartialsAsHalfVolume?: boolean;
+    exerciseOverride?: { exerciseId: string; enabled: boolean };
+  }): Promise<void> {
+    await this.ensureLoaded();
+    if (opts.trackPartialReps !== undefined) this.trackPartialReps = opts.trackPartialReps;
+    if (opts.countPartialsAsHalfVolume !== undefined) {
+      this.countPartialsAsHalfVolume = opts.countPartialsAsHalfVolume;
+    }
+    if (opts.exerciseOverride) {
+      this.exerciseTrackPartials = {
+        ...this.exerciseTrackPartials,
+        [opts.exerciseOverride.exerciseId]: opts.exerciseOverride.enabled,
+      };
+    }
+    await this.persist();
   }
 
   async setNameStyle(style: ExerciseNameStyle): Promise<void> {

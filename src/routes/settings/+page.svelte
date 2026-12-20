@@ -11,6 +11,7 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
 import ThemeToggle from '../../components/ThemeToggle.svelte';
+import Switch from '../../components/ui/Switch.svelte';
 
 let confirmDelete = $state(false);
 let deleteBusy = $state(false);
@@ -213,6 +214,20 @@ async function handleChangePassword(e: SubmitEvent) {
       >
         Merge duplicate exercises
       </button>
+    </div>
+
+    <div class="pt-3 border-t border-[var(--border)] space-y-2">
+      <p class="text-sm font-semibold">Training &amp; Partial Reps</p>
+      <Switch
+        checked={liftingState.trackPartialReps}
+        label="Track partial reps (+ partials)"
+        onchange={(v) => void liftingState.setPartialTrackingSettings({ trackPartialReps: v })}
+      />
+      <Switch
+        checked={liftingState.countPartialsAsHalfVolume}
+        label="Count each partial as 0.5 rep in volume"
+        onchange={(v) => void liftingState.setPartialTrackingSettings({ countPartialsAsHalfVolume: v })}
+      />
     </div>
   </section>
 

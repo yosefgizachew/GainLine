@@ -4,4 +4,5 @@
 - **Current scope:** Parts A → C → D → E → B (skipping F & G for later runs).
 - **Part A (Auth & Account Management):** DONE (`60/60` tests, `0` check errors, build PASS).
   - *Waiting on user (manual dashboard steps):* Google Cloud OAuth Client ID/Secret, Supabase Google Provider + Email Confirmation + MFA + Redirect URLs + Edge Function deploy (`delete-account`), documented in `/docs/auth-setup.md`.
-- **Next:** Part C (Partial reps).
+- **Part C (Partial Reps):** DONE (`61/61` tests, `0` check errors, build PASS).
+- **Next:** Part D (Weekly program & target setting).

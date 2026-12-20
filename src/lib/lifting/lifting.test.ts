@@ -10,8 +10,11 @@ import {
 import {
   computeExerciseRecords,
   computeWeeklyHardSetsByMuscle,
+  effectiveSetRir,
+  effectiveVolumeReps,
   estimate1RmEpley,
   formatRecordValue,
+  formatSetDisplay,
   summarizeExerciseSessions,
 } from './pr';
 
@@ -25,6 +28,8 @@ function makeSet(overrides: Partial<WorkoutSetRecord>): WorkoutSetRecord {
     set_number: overrides.set_number ?? 1,
     weight_kg: overrides.weight_kg ?? 100,
     reps: overrides.reps ?? 5,
+    partial_reps: overrides.partial_reps ?? null,
+    partial_type: overrides.partial_type ?? null,
     rir: overrides.rir ?? 2,
     rpe: null,
     set_type: overrides.set_type ?? 'working',
@@ -154,5 +159,22 @@ describe('PR math & weekly hard sets', () => {
     const dt = performance.now() - t0;
     expect(res.heaviestWeightKg).toBe(109);
     expect(dt).toBeLessThan(25);
+  });
+
+  it('handles partial reps: display "100 kg × 10 + 3p", ignores partials in e1RM/PRs, defaults RIR to 0, optional half-rep volume', () => {
+    expect(formatSetDisplay(100, 10, 'kg', 3)).toBe('100 kg × 10 + 3p');
+    expect(effectiveSetRir(null, 3)).toBe(0);
+    expect(effectiveSetRir(2, 3)).toBe(2);
+    expect(effectiveVolumeReps(10, 4, false)).toBe(10);
+    expect(effectiveVolumeReps(10, 4, true)).toBe(12);
+
+    const setWithPartials = makeSet({ id: 'p1', weight_kg: 100, reps: 10, partial_reps: 3, rir: null });
+    const recDefault = computeExerciseRecords([setWithPartials], { countPartialsAsHalf: false });
+    expect(recDefault.bestE1rmKg).toBe(estimate1RmEpley(100, 10));
+    expect(recDefault.bestSetVolumeKg).toBe(1000);
+    expect(recDefault.totalPartialReps).toBe(3);
+
+    const recHalf = computeExerciseRecords([setWithPartials], { countPartialsAsHalf: true });
+    expect(recHalf.bestSetVolumeKg).toBe(1150);
   });
 });

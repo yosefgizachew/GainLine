@@ -14,7 +14,33 @@ export interface ExercisePersonalRecords {
   heaviestWeightKg: number | null;
   bestE1rmKg: number | null;
   bestSetVolumeKg: number | null;
+  totalPartialReps: number;
   bestByRepsKg: Record<(typeof REP_BENCHMARKS)[number], number | null>;
+}
+
+export function formatSetDisplay(
+  weightKg: number,
+  reps: number,
+  units: UnitSystem,
+  partialReps?: number | null,
+): string {
+  const w = Number(kgToDisplay(weightKg, units).toFixed(1));
+  const base = `${w} ${units} × ${reps}`;
+  return partialReps && partialReps > 0 ? `${base} + ${partialReps}p` : base;
+}
+
+export function effectiveVolumeReps(
+  reps: number,
+  partialReps: number | null | undefined,
+  countPartialsAsHalf = false,
+): number {
+  const p = partialReps && partialReps > 0 ? partialReps : 0;
+  return reps + (countPartialsAsHalf ? p * 0.5 : 0);
+}
+
+export function effectiveSetRir(rir: number | null, partialReps?: number | null): number | null {
+  if (rir !== null) return rir;
+  return partialReps && partialReps > 0 ? 0 : null;
 }
 
 export interface ExerciseSessionSummary {
@@ -47,7 +73,10 @@ export function formatRecordValue(
   return `${kgToDisplay(kg, units).toFixed(decimals)} ${units}`;
 }
 
-export function computeExerciseRecords(sets: WorkoutSetRecord[]): ExercisePersonalRecords {
+export function computeExerciseRecords(
+  sets: WorkoutSetRecord[],
+  opts?: { countPartialsAsHalf?: boolean },
+): ExercisePersonalRecords {
   const working = sets.filter(
     (s) => !s.deleted_at && s.set_type !== 'warm-up' && s.weight_kg > 0 && s.reps > 0,
   );
@@ -61,11 +90,16 @@ export function computeExerciseRecords(sets: WorkoutSetRecord[]): ExercisePerson
     12: null,
   };
 
+  const totalPartialReps = sets
+    .filter((s) => !s.deleted_at && s.set_type !== 'warm-up')
+    .reduce((sum, s) => sum + (s.partial_reps && s.partial_reps > 0 ? s.partial_reps : 0), 0);
+
   if (working.length === 0) {
     return {
       heaviestWeightKg: null,
       bestE1rmKg: null,
       bestSetVolumeKg: null,
+      totalPartialReps,
       bestByRepsKg,
     };
   }
@@ -78,7 +112,7 @@ export function computeExerciseRecords(sets: WorkoutSetRecord[]): ExercisePerson
     if (s.weight_kg > heaviestWeightKg) heaviestWeightKg = s.weight_kg;
     const e1rm = estimate1RmEpley(s.weight_kg, s.reps);
     if (e1rm > bestE1rmKg) bestE1rmKg = e1rm;
-    const vol = s.weight_kg * s.reps;
+    const vol = s.weight_kg * effectiveVolumeReps(s.reps, s.partial_reps, opts?.countPartialsAsHalf);
     if (vol > bestSetVolumeKg) bestSetVolumeKg = vol;
 
     for (const targetRep of REP_BENCHMARKS) {
@@ -95,6 +129,7 @@ export function computeExerciseRecords(sets: WorkoutSetRecord[]): ExercisePerson
     heaviestWeightKg: Number(heaviestWeightKg.toFixed(2)),
     bestE1rmKg: Number(bestE1rmKg.toFixed(2)),
     bestSetVolumeKg: Number(bestSetVolumeKg.toFixed(2)),
+    totalPartialReps,
     bestByRepsKg,
   };
 }
@@ -104,7 +139,10 @@ export function computeExerciseRecords(sets: WorkoutSetRecord[]): ExercisePerson
  * and marks sets that achieved a strict new all-time PR (heaviest weight or e1RM).
  * Ties do NOT re-trigger a new PR badge.
  */
-export function summarizeExerciseSessions(sets: WorkoutSetRecord[]): ExerciseSessionSummary[] {
+export function summarizeExerciseSessions(
+  sets: WorkoutSetRecord[],
+  opts?: { countPartialsAsHalf?: boolean },
+): ExerciseSessionSummary[] {
   const active = sets
     .filter((s) => !s.deleted_at)
     .sort((a, b) => {
@@ -138,7 +176,7 @@ export function summarizeExerciseSessions(sets: WorkoutSetRecord[]): ExerciseSes
     for (const s of wSets) {
       if (s.set_type === 'warm-up' || s.reps <= 0) continue;
       totalReps += s.reps;
-      const vol = s.weight_kg * s.reps;
+      const vol = s.weight_kg * effectiveVolumeReps(s.reps, s.partial_reps, opts?.countPartialsAsHalf);
       sessionVolumeKg += vol;
       if (vol > bestSetVolumeKg) bestSetVolumeKg = vol;
 

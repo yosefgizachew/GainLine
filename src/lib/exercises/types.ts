@@ -41,6 +41,8 @@ export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
 export type ExerciseSource = 'free-exercise-db' | 'provider' | 'curated' | 'custom';
 export type SetType = 'warm-up' | 'working' | 'drop' | 'failure';
 
+export type PartialRepType = 'lengthened' | 'top_range' | 'bottom_range' | 'other';
+
 export interface MuscleGroupMeta {
   slug: MuscleSlug;
   name: string;
@@ -165,6 +167,8 @@ export interface WorkoutSetRecord {
   set_number: number;
   weight_kg: number;
   reps: number;
+  partial_reps?: number | null;
+  partial_type?: PartialRepType | null;
   rir: number | null;
   rpe: number | null;
   set_type: SetType;

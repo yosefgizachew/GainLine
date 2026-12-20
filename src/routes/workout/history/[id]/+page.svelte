@@ -161,7 +161,7 @@
                   />
                 </div>
                 <span class="col-span-2 text-center text-[11px] text-[var(--text-muted)] tabular-nums">
-                  {s.rir !== null ? `RIR ${s.rir}` : s.rpe !== null ? `RPE ${s.rpe}` : '—'}
+                  {s.partial_reps && s.partial_reps > 0 ? `+${s.partial_reps}p · ` : ''}{s.rir !== null ? `RIR ${s.rir}` : s.rpe !== null ? `RPE ${s.rpe}` : '—'}
                 </span>
                 <button type="button" onclick={() => liftingState.deleteSet(s.id)} class="col-span-1 text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer" aria-label="Delete set">
                   <Icon name="trash" size={13} />

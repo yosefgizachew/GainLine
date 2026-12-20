@@ -400,7 +400,7 @@
                       onclick={() => (rirTarget = s)}
                       class="w-full h-10 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold tabular-nums cursor-pointer"
                     >
-                      {s.rir ?? 2}
+                      {s.rir ?? (s.partial_reps && s.partial_reps > 0 ? 0 : 2)}
                     </button>
                   </div>
                   <div class="col-span-1 flex justify-end">
@@ -417,6 +417,31 @@
                     </button>
                   </div>
                 </div>
+                {#if liftingState.shouldTrackPartials(we.exercise_id)}
+                  <div class="flex items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-muted)]">
+                    <span class="tabular-nums">
+                      {kgToDisplay(s.weight_kg, appState.units).toFixed(1)} {appState.units} × {s.reps}{s.partial_reps && s.partial_reps > 0 ? ` + ${s.partial_reps}p` : ''}
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[10px]">+ partials</span>
+                      <input
+                        type="text"
+                        inputmode="numeric"
+                        value={s.partial_reps ?? ''}
+                        placeholder="0"
+                        onchange={(e) => {
+                          const p = Math.max(0, Math.round(Number(e.currentTarget.value) || 0));
+                          void liftingState.updateSet(s.id, {
+                            partial_reps: p > 0 ? p : null,
+                            rir: p > 0 && s.rir === null ? 0 : s.rir,
+                          });
+                        }}
+                        class="w-12 h-7 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-center text-xs tabular-nums outline-none focus:border-[var(--accent)]"
+                        aria-label="Partial reps"
+                      />
+                    </div>
+                  </div>
+                {/if}
 
                 <!-- Inline rest timer right under the completed set -->
                 {#if liftingState.restForSetId === s.id && liftingState.restSecondsLeft > 0}

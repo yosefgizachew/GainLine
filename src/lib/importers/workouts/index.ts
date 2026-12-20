@@ -43,6 +43,7 @@ export interface ParsedWorkoutSetRow {
   setType: SetType;
   weight_kg: number;
   reps: number;
+  partial_reps: number | null;
   distance_km: number | null;
   duration_seconds: number | null;
   rir: number | null;
@@ -96,6 +97,7 @@ export function detectWorkoutColumns(
       setType: pick('set_type'),
       weight: pick('weight_kg', 'weight_lbs', 'weight'),
       reps: pick('reps'),
+      partialReps: pick('partial_reps', 'partials'),
       distance: pick('distance_km', 'distance'),
       duration: pick('duration_seconds', 'seconds', 'duration'),
       rpe: pick('rpe'),
@@ -231,6 +233,11 @@ export function previewWorkoutsImport(
 
     const rawW = hasWeight ? Math.max(0, Number(rawWCell)) : 0;
     const reps = hasReps ? Math.max(0, Math.round(Number(rawRepsCell))) : 0;
+    const rawPartials = (r[idx('partialReps')] ?? '').trim();
+    const partial_reps =
+      rawPartials !== '' && Number.isFinite(Number(rawPartials)) && Number(rawPartials) > 0
+        ? Math.round(Number(rawPartials))
+        : null;
     const distance_km = hasDist ? Number(rawDistCell) : null;
     const duration_seconds = hasDur ? Math.round(Number(rawDurCell)) : null;
 
@@ -306,6 +313,7 @@ export function previewWorkoutsImport(
       setType,
       weight_kg,
       reps,
+      partial_reps,
       distance_km,
       duration_seconds,
       rir,
@@ -437,6 +445,7 @@ export function exportWorkoutsCsv(
       Number(kgToDisplay(s.weight_kg, unit).toFixed(2)),
       unit,
       s.reps,
+      s.partial_reps ?? '',
       s.rir ?? '',
       s.rpe ?? '',
       s.superset_id ?? '',
@@ -455,6 +464,7 @@ export function exportWorkoutsCsv(
       'weight',
       'unit',
       'reps',
+      'partial_reps',
       'rir',
       'rpe',
       'superset_id',

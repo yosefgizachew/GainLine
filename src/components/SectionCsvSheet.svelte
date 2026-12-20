@@ -382,6 +382,7 @@
             set_number: r.setNumber,
             weight_kg: r.weight_kg,
             reps: r.reps,
+            partial_reps: r.partial_reps ?? null,
             rir: r.rir,
             rpe: r.rpe,
             set_type: r.setType,

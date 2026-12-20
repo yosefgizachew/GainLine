@@ -45,8 +45,16 @@
     exercise ? liftingState.sets.filter((s) => s.exercise_id === exercise.id && !s.deleted_at) : [],
   );
 
-  const records = $derived(computeExerciseRecords(exerciseSets));
-  const sessionsChronological = $derived(summarizeExerciseSessions(exerciseSets));
+  const records = $derived(
+    computeExerciseRecords(exerciseSets, {
+      countPartialsAsHalf: liftingState.countPartialsAsHalfVolume,
+    }),
+  );
+  const sessionsChronological = $derived(
+    summarizeExerciseSessions(exerciseSets, {
+      countPartialsAsHalf: liftingState.countPartialsAsHalfVolume,
+    }),
+  );
   const sessionsReversed = $derived([...sessionsChronological].reverse());
   const visibleHistory = $derived(sessionsReversed.slice(0, historyLimit));
 
@@ -235,6 +243,10 @@
             <p class="mt-0.5 text-sm font-bold tabular-nums text-[var(--accent)]">{formatRecordValue(records.bestE1rmKg, appState.units)}</p>
           </div>
           <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] p-3">
+            <p class="text-[11px] text-[var(--text-subtle)]">Total partials</p>
+            <p class="mt-0.5 text-sm font-bold tabular-nums">{records.totalPartialReps}p</p>
+          </div>
+          <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] p-3">
             <p class="text-[11px] text-[var(--text-subtle)]">Best Set Vol</p>
             <p class="mt-0.5 text-sm font-bold tabular-nums">{formatRecordValue(records.bestSetVolumeKg, appState.units, 0)}</p>
           </div>
@@ -263,7 +275,7 @@
               {#each sess.sets as s (s.id)}
                 <li class="flex items-center justify-between text-xs py-1 border-t border-[var(--border)]/40">
                   <span class="tabular-nums font-medium">
-                    {kgToDisplay(s.weight_kg, appState.units).toFixed(1)} {appState.units} × {s.reps}
+                    {kgToDisplay(s.weight_kg, appState.units).toFixed(1)} {appState.units} × {s.reps}{#if s.partial_reps && s.partial_reps > 0}<span class="text-[var(--accent)]"> + {s.partial_reps}p</span>{/if}
                     {#if s.rir !== null}
                       <span class="text-[var(--text-subtle)]"> · {s.rir} RIR</span>
                     {/if}
