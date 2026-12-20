@@ -1,8 +1,11 @@
+import type { User } from '@supabase/supabase-js';
 import { idbClearAll } from '#lib/db/idb';
 import { getSupabase, isSupabaseConfigured } from '#lib/db/supabase';
-import type { AuthProvider, AuthResult, AuthUser } from './providers';
+import type { AuthIdentitySummary, AuthProvider, AuthProviderId, AuthResult, AuthUser } from './providers';
+import { canUnlinkIdentity, ClientRateLimiter, isAllowedRedirectPath, mapAuthError } from './security';
 
 const LOCAL_USER_KEY = 'trackfuel_local_user_id';
+const authRateLimiter = new ClientRateLimiter(6, 60_000);
 
 function getOrCreateLocalUserId(): string {
   if (typeof localStorage === 'undefined') return 'local-user';
@@ -16,13 +19,39 @@ function getOrCreateLocalUserId(): string {
   return id;
 }
 
-/**
- * Email + password provider backed by Supabase Auth (PKCE).
- * Future Google OAuth provider can implement `AuthProvider` and be registered here.
- */
+function mapSupabaseUser(u: User, aal: 'aal1' | 'aal2' = 'aal1'): AuthUser {
+  const identities: AuthIdentitySummary[] = (u.identities ?? []).map((i) => ({
+    id: i.id,
+    provider: i.provider,
+    email: (i.identity_data?.email as string | undefined) ?? u.email ?? undefined,
+  }));
+  const providers = [...new Set(identities.map((i) => i.provider as AuthProviderId))];
+  if (providers.length === 0) providers.push('email');
+  return {
+    id: u.id,
+    email: u.email ?? null,
+    displayName: (u.user_metadata?.full_name as string | undefined) ?? (u.user_metadata?.name as string | undefined) ?? null,
+    avatarUrl: (u.user_metadata?.avatar_url as string | undefined) ?? null,
+    providers,
+    identities,
+    aal,
+    isLocalOnly: false,
+  };
+}
+
+function callbackUrl(nextPath = '/'): string {
+  if (typeof window === 'undefined') return '';
+  const safeNext = isAllowedRedirectPath(nextPath);
+  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+}
+
 export const emailPasswordProvider: AuthProvider = {
   id: 'email',
   async signIn(credentials): Promise<AuthResult> {
+    const rl = authRateLimiter.check();
+    if (!rl.allowed) {
+      return { user: null, error: `Too many attempts. Please wait ${rl.retryAfterSec}s.` };
+    }
     const supabase = getSupabase();
     if (!supabase || !credentials) {
       return { user: null, error: 'Cloud auth is not configured yet.' };
@@ -30,21 +59,18 @@ export const emailPasswordProvider: AuthProvider = {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: credentials.email.trim(),
       password: credentials.password,
+      options: credentials.captchaToken ? { captchaToken: credentials.captchaToken } : undefined,
     });
     if (error || !data.user) {
-      return { user: null, error: error?.message ?? 'Sign in failed.' };
+      return { user: null, error: mapAuthError(error?.message) };
     }
-    return {
-      user: {
-        id: data.user.id,
-        email: data.user.email ?? null,
-        providers: ['email'],
-        isLocalOnly: false,
-      },
-      error: null,
-    };
+    return { user: mapSupabaseUser(data.user), error: null };
   },
   async signUp(credentials): Promise<AuthResult> {
+    const rl = authRateLimiter.check();
+    if (!rl.allowed) {
+      return { user: null, error: `Too many attempts. Please wait ${rl.retryAfterSec}s.` };
+    }
     const supabase = getSupabase();
     if (!supabase) {
       return { user: null, error: 'Cloud auth is not configured yet.' };
@@ -52,42 +78,61 @@ export const emailPasswordProvider: AuthProvider = {
     const { data, error } = await supabase.auth.signUp({
       email: credentials.email.trim(),
       password: credentials.password,
+      options: {
+        emailRedirectTo: credentials.redirectTo ?? callbackUrl('/onboarding'),
+        captchaToken: credentials.captchaToken,
+      },
     });
     if (error) {
-      return { user: null, error: error.message };
+      return { user: null, error: mapAuthError(error.message) };
     }
     if (!data.user) {
       return { user: null, error: 'Could not create account.' };
     }
     if (!data.session) {
-      return {
-        user: null,
-        error: null,
-        needsEmailConfirmation: true,
-      };
+      return { user: null, error: null, needsEmailConfirmation: true };
     }
-    return {
-      user: {
-        id: data.user.id,
-        email: data.user.email ?? null,
-        providers: ['email'],
-        isLocalOnly: false,
+    return { user: mapSupabaseUser(data.user), error: null };
+  },
+};
+
+export const googleOAuthProvider: AuthProvider = {
+  id: 'google',
+  async signIn(opts): Promise<AuthResult> {
+    const supabase = getSupabase();
+    if (!supabase) return { user: null, error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: opts?.redirectTo ?? callbackUrl('/'),
+        queryParams: { access_type: 'offline', prompt: 'select_account' },
       },
-      error: null,
-    };
+    });
+    if (error) return { user: null, error: mapAuthError(error.message) };
+    return { user: null, error: null };
+  },
+  async linkAccount(opts): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.linkIdentity({
+      provider: 'google',
+      options: { redirectTo: opts?.redirectTo ?? callbackUrl('/settings') },
+    });
+    return { error: error ? mapAuthError(error.message) : null };
   },
 };
 
 class AuthState {
   user = $state<AuthUser | null>(null);
   initialized = $state(false);
+  sessionExpired = $state(false);
   isConfigured = isSupabaseConfigured;
+  turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined) ?? '';
 
   async init(): Promise<void> {
     if (this.initialized) return;
     const supabase = getSupabase();
     if (!supabase) {
-      // Allow immediate solo offline testing until Supabase env vars are provided
       this.user = {
         id: getOrCreateLocalUserId(),
         email: null,
@@ -98,26 +143,24 @@ class AuthState {
       return;
     }
 
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user) {
-      this.user = {
-        id: data.session.user.id,
-        email: data.session.user.email ?? null,
-        providers: ['email'],
-        isLocalOnly: false,
-      };
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      this.sessionExpired = true;
+      this.user = null;
+    } else if (data.session?.user) {
+      this.user = mapSupabaseUser(data.session.user);
+      void this.refreshAal();
     } else {
       this.user = null;
     }
 
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        this.sessionExpired = false;
+      }
       if (session?.user) {
-        this.user = {
-          id: session.user.id,
-          email: session.user.email ?? null,
-          providers: ['email'],
-          isLocalOnly: false,
-        };
+        this.user = mapSupabaseUser(session.user);
+        void this.refreshAal();
       } else {
         this.user = null;
       }
@@ -126,16 +169,223 @@ class AuthState {
     this.initialized = true;
   }
 
-  async signInWithEmail(email: string, password: string): Promise<AuthResult> {
-    const res = await emailPasswordProvider.signIn({ email, password });
+  async refreshAal(): Promise<'aal1' | 'aal2'> {
+    const supabase = getSupabase();
+    if (!supabase) return 'aal1';
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const aal = (data?.currentLevel === 'aal2' ? 'aal2' : 'aal1') as 'aal1' | 'aal2';
+    if (this.user) this.user = { ...this.user, aal };
+    return aal;
+  }
+
+  async signInWithEmail(email: string, password: string, captchaToken?: string): Promise<AuthResult> {
+    const res = await emailPasswordProvider.signIn({ email, password, captchaToken });
     if (res.user) this.user = res.user;
     return res;
   }
 
-  async signUpWithEmail(email: string, password: string): Promise<AuthResult> {
-    const res = await emailPasswordProvider.signUp!({ email, password });
+  async signUpWithEmail(email: string, password: string, nextPath = '/onboarding', captchaToken?: string): Promise<AuthResult> {
+    const res = await emailPasswordProvider.signUp!({
+      email,
+      password,
+      captchaToken,
+      redirectTo: callbackUrl(nextPath),
+    });
     if (res.user) this.user = res.user;
     return res;
+  }
+
+  async signInWithGoogle(nextPath = '/'): Promise<{ error: string | null }> {
+    const res = await googleOAuthProvider.signIn({
+      email: '',
+      password: '',
+      redirectTo: callbackUrl(nextPath),
+    });
+    return { error: res.error };
+  }
+
+  async sendMagicLink(email: string, nextPath = '/'): Promise<{ error: string | null }> {
+    const rl = authRateLimiter.check();
+    if (!rl.allowed) return { error: `Too many attempts. Please wait ${rl.retryAfterSec}s.` };
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: callbackUrl(nextPath) },
+    });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async resendVerification(email: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+      options: { emailRedirectTo: callbackUrl('/onboarding') },
+    });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async sendPasswordReset(email: string, captchaToken?: string): Promise<{ error: string | null }> {
+    const rl = authRateLimiter.check();
+    if (!rl.allowed) return { error: `Too many attempts. Please wait ${rl.retryAfterSec}s.` };
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/auth/reset-password` : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo,
+      captchaToken,
+    });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async reauthenticate(password: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase || !this.user?.email) return { error: 'Password re-authentication unavailable.' };
+    const { error } = await supabase.auth.signInWithPassword({
+      email: this.user.email,
+      password,
+    });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async updateEmail(newEmail: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+    const { error } = await supabase.auth.updateUser({ email: newEmail.trim() });
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async updateDisplayName(displayName: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    const clean = displayName.trim();
+    if (this.user) this.user = { ...this.user, displayName: clean };
+    if (!supabase || !this.user || this.user.isLocalOnly) return { error: null };
+    const { error } = await supabase.auth.updateUser({ data: { full_name: clean } });
+    await supabase.from('profiles').update({ display_name: clean }).eq('id', this.user.id);
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async uploadAvatar(file: File): Promise<{ url: string | null; error: string | null }> {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      return { url: null, error: 'Avatar must be JPEG, PNG, or WebP.' };
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return { url: null, error: 'Avatar image must be under 5 MB.' };
+    }
+    const supabase = getSupabase();
+    if (!supabase || !this.user || this.user.isLocalOnly) {
+      return { url: null, error: 'Avatar upload requires cloud sign-in.' };
+    }
+    // Client-side square crop & resize to 256x256 WebP
+    const bitmap = await createImageBitmap(file);
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    const minSide = Math.min(bitmap.width, bitmap.height);
+    const sx = (bitmap.width - minSide) / 2;
+    const sy = (bitmap.height - minSide) / 2;
+    ctx.drawImage(bitmap, sx, sy, minSide, minSide, 0, 0, size, size);
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', 0.85));
+    if (!blob) return { url: null, error: 'Failed to process image.' };
+
+    const path = `${this.user.id}/avatar-${Date.now()}.webp`;
+    const { error: upErr } = await supabase.storage.from('avatars').upload(path, blob, {
+      contentType: 'image/webp',
+      upsert: true,
+    });
+    if (upErr) return { url: null, error: upErr.message };
+
+    const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
+    const avatarUrl = pub.publicUrl;
+    await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
+    await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', this.user.id);
+    this.user = { ...this.user, avatarUrl };
+    return { url: avatarUrl, error: null };
+  }
+
+  async linkGoogle(): Promise<{ error: string | null }> {
+    return googleOAuthProvider.linkAccount!({ redirectTo: callbackUrl('/settings') });
+  }
+
+  async unlinkIdentity(identityId: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase || !this.user) return { error: 'Not signed in.' };
+    const { data: idData } = await supabase.auth.getUserIdentities();
+    const list = idData?.identities ?? [];
+    const check = canUnlinkIdentity(list, identityId);
+    if (!check.allowed) return { error: check.reason ?? 'Cannot unlink last identity.' };
+    const target = list.find((i) => i.id === identityId);
+    if (!target) return { error: 'Identity not found.' };
+    const { error } = await supabase.auth.unlinkIdentity(target);
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async listMfaFactors(): Promise<Array<{ id: string; friendly_name?: string; status: string }>> {
+    const supabase = getSupabase();
+    if (!supabase) return [];
+    const { data } = await supabase.auth.mfa.listFactors();
+    return (data?.totp ?? []).map((f) => ({
+      id: f.id,
+      friendly_name: f.friendly_name,
+      status: f.status,
+    }));
+  }
+
+  async enrollTotp(): Promise<{
+    factorId: string | null;
+    qrCode: string | null;
+    secret: string | null;
+    error: string | null;
+  }> {
+    const supabase = getSupabase();
+    if (!supabase) return { factorId: null, qrCode: null, secret: null, error: 'Cloud auth not configured.' };
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: 'TrackFuel Authenticator',
+    });
+    if (error || !data) {
+      return { factorId: null, qrCode: null, secret: null, error: mapAuthError(error?.message) };
+    }
+    return {
+      factorId: data.id,
+      qrCode: data.totp.qr_code,
+      secret: data.totp.secret,
+      error: null,
+    };
+  }
+
+  async verifyTotp(factorId: string, code: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth not configured.' };
+    const { data: ch, error: chErr } = await supabase.auth.mfa.challenge({ factorId });
+    if (chErr || !ch) return { error: mapAuthError(chErr?.message) };
+    const { error } = await supabase.auth.mfa.verify({
+      factorId,
+      challengeId: ch.id,
+      code: code.trim(),
+    });
+    if (!error) await this.refreshAal();
+    return { error: error ? mapAuthError(error.message) : null };
+  }
+
+  async unenrollTotp(factorId: string): Promise<{ error: string | null }> {
+    const supabase = getSupabase();
+    if (!supabase) return { error: 'Cloud auth not configured.' };
+    const { error } = await supabase.auth.mfa.unenroll({ factorId });
+    if (!error) await this.refreshAal();
+    return { error: error ? mapAuthError(error.message) : null };
   }
 
   continueLocalOnly(): void {
@@ -147,17 +397,20 @@ class AuthState {
     };
   }
 
-  async signOut(): Promise<void> {
+  async signOut(scope: 'local' | 'others' | 'global' = 'local'): Promise<void> {
     const supabase = getSupabase();
-    if (supabase) await supabase.auth.signOut();
-    this.user = null;
+    if (supabase) await supabase.auth.signOut({ scope });
+    if (scope !== 'others') this.user = null;
   }
 
   async deleteAccount(): Promise<{ error: string | null }> {
     const supabase = getSupabase();
     if (supabase && this.user && !this.user.isLocalOnly) {
-      const { error } = await supabase.rpc('delete_my_account');
-      if (error) return { error: error.message };
+      const { error: fnErr } = await supabase.functions.invoke('delete-account');
+      if (fnErr) {
+        const { error: rpcErr } = await supabase.rpc('delete_my_account');
+        if (rpcErr) return { error: rpcErr.message };
+      }
       await supabase.auth.signOut();
     }
     await idbClearAll();

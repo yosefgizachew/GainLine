@@ -14,9 +14,23 @@ import ThemeToggle from '../../components/ThemeToggle.svelte';
 
 let confirmDelete = $state(false);
 let deleteBusy = $state(false);
+let deletePhrase = $state('');
+let deletePassword = $state('');
+
+let displayNameInput = $state('');
+let newEmailInput = $state('');
+let currentPwInput = $state('');
+let newPwInput = $state('');
+let mfaFactors = $state<Array<{ id: string; friendly_name?: string; status: string }>>([]);
+let totpEnroll = $state<{ factorId: string; qrCode: string; secret: string } | null>(null);
+let totpCode = $state('');
 
 onMount(() => {
   void liftingState.ensureLoaded();
+  displayNameInput = authState.user?.displayName ?? '';
+  if (!authState.user?.isLocalOnly) {
+    void authState.listMfaFactors().then((f) => (mfaFactors = f));
+  }
 });
 
 const previewSamples = [
@@ -45,6 +59,17 @@ async function handleSignOut() {
 }
 
 async function handleDeleteAccount() {
+  if (deletePhrase.trim() !== 'DELETE') {
+    appState.toast('Type DELETE to confirm account deletion', 'error');
+    return;
+  }
+  if (!authState.user?.isLocalOnly && authState.user?.providers.includes('email') && deletePassword) {
+    const re = await authState.reauthenticate(deletePassword);
+    if (re.error) {
+      appState.toast(re.error, 'error');
+      return;
+    }
+  }
   deleteBusy = true;
   try {
     const res = await authState.deleteAccount();
@@ -62,6 +87,35 @@ async function handleDeleteAccount() {
   } finally {
     deleteBusy = false;
     confirmDelete = false;
+  }
+}
+
+async function handleAvatarChange(e: Event) {
+  const input = e.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  const res = await authState.uploadAvatar(file);
+  if (res.error) appState.toast(res.error, 'error');
+  else appState.toast('Avatar updated', 'success');
+}
+
+async function handleChangePassword(e: SubmitEvent) {
+  e.preventDefault();
+  if (!currentPwInput || newPwInput.length < 8) {
+    appState.toast('Enter current password and an 8+ char new password', 'error');
+    return;
+  }
+  const re = await authState.reauthenticate(currentPwInput);
+  if (re.error) {
+    appState.toast(re.error, 'error');
+    return;
+  }
+  const res = await authState.updatePassword(newPwInput);
+  if (res.error) appState.toast(res.error, 'error');
+  else {
+    currentPwInput = '';
+    newPwInput = '';
+    appState.toast('Password updated', 'success');
   }
 }
 </script>
@@ -214,24 +268,178 @@ async function handleDeleteAccount() {
   </section>
 
   <!-- Account -->
-  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-    <div class="flex items-center justify-between">
-      <div class="min-w-0 pr-3">
-        <p class="text-sm font-semibold flex items-center gap-2">
-          <Icon name="user" size={15} class="text-[var(--text-muted)]" />
-          Account
-        </p>
-        <p class="text-xs text-[var(--text-muted)] truncate">
-          {authState.user?.email ?? 'Local profile (no email linked)'}
-        </p>
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-4">
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        {#if authState.user?.avatarUrl}
+          <img src={authState.user.avatarUrl} alt="Avatar" class="h-11 w-11 rounded-full object-cover border border-[var(--border)] shrink-0" />
+        {:else}
+          <div class="h-11 w-11 rounded-full bg-[var(--bg-elevated)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+            <Icon name="user" size={18} />
+          </div>
+        {/if}
+        <div class="min-w-0">
+          <p class="text-sm font-semibold truncate">{authState.user?.displayName || 'TrackFuel Athlete'}</p>
+          <p class="text-xs text-[var(--text-muted)] truncate">
+            {authState.user?.email ?? 'Local profile (no email linked)'}
+          </p>
+        </div>
       </div>
+      <label class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold cursor-pointer shrink-0">
+        Avatar
+        <input type="file" accept="image/jpeg,image/png,image/webp" onchange={handleAvatarChange} class="sr-only" />
+      </label>
+    </div>
+
+    <!-- Display name -->
+    <div class="flex gap-2">
+      <input
+        bind:value={displayNameInput}
+        placeholder="Display name"
+        class="flex-1 min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs outline-none focus:border-[var(--accent)]"
+      />
       <button
         type="button"
-        onclick={handleSignOut}
-        class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+        onclick={async () => {
+          const res = await authState.updateDisplayName(displayNameInput);
+          appState.toast(res.error ?? 'Display name saved', res.error ? 'error' : 'success');
+        }}
+        class="px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
       >
-        <Icon name="log-out" size={14} />
+        Save
+      </button>
+    </div>
+
+    {#if !authState.user?.isLocalOnly}
+      <!-- Connected accounts -->
+      <div class="pt-3 border-t border-[var(--border)] space-y-2">
+        <p class="text-xs font-semibold text-[var(--text-muted)]">Connected accounts</p>
+        {#each authState.user?.identities ?? [] as iden (iden.id)}
+          <div class="flex items-center justify-between text-xs rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
+            <span class="capitalize font-medium">{iden.provider} ({iden.email ?? 'linked'})</span>
+            <button
+              type="button"
+              onclick={async () => {
+                const res = await authState.unlinkIdentity(iden.id);
+                appState.toast(res.error ?? 'Unlinked', res.error ? 'error' : 'info');
+              }}
+              class="text-[var(--danger)] font-semibold cursor-pointer"
+            >
+              Unlink
+            </button>
+          </div>
+        {/each}
+        {#if !authState.user?.providers.includes('google')}
+          <button
+            type="button"
+            onclick={async () => {
+              const res = await authState.linkGoogle();
+              if (res.error) appState.toast(res.error, 'error');
+            }}
+            class="w-full min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold cursor-pointer"
+          >
+            Link Google account
+          </button>
+        {/if}
+      </div>
+
+      <!-- Change email & password -->
+      <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+        <p class="text-xs font-semibold text-[var(--text-muted)]">Email &amp; Password</p>
+        <div class="flex gap-2">
+          <input bind:value={newEmailInput} type="email" placeholder="New email address" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
+          <button
+            type="button"
+            onclick={async () => {
+              const res = await authState.updateEmail(newEmailInput);
+              appState.toast(res.error ?? 'Confirmation sent to new email', res.error ? 'error' : 'success');
+            }}
+            class="px-3 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer"
+          >
+            Update email
+          </button>
+        </div>
+        <form onsubmit={handleChangePassword} class="grid grid-cols-3 gap-1.5">
+          <input bind:value={currentPwInput} type="password" autocomplete="current-password" placeholder="Current pw" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
+          <input bind:value={newPwInput} type="password" autocomplete="new-password" placeholder="New pw (8+)" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
+          <button type="submit" class="min-h-[38px] rounded-xl bg-[var(--bg-elevated)] border border-[var(--border)] text-xs font-semibold cursor-pointer">Change pw</button>
+        </form>
+      </div>
+
+      <!-- TOTP MFA -->
+      <div class="pt-3 border-t border-[var(--border)] space-y-2">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-semibold text-[var(--text-muted)]">Two-Factor Authentication (TOTP)</p>
+          {#if mfaFactors.length === 0 && !totpEnroll}
+            <button
+              type="button"
+              onclick={async () => {
+                const res = await authState.enrollTotp();
+                if (res.error) appState.toast(res.error, 'error');
+                else if (res.factorId && res.qrCode && res.secret) {
+                  totpEnroll = { factorId: res.factorId, qrCode: res.qrCode, secret: res.secret };
+                }
+              }}
+              class="text-xs font-semibold text-[var(--accent)] cursor-pointer"
+            >
+              Enable 2FA
+            </button>
+          {/if}
+        </div>
+        {#if totpEnroll}
+          <div class="rounded-2xl bg-[var(--bg-elevated)] p-3 space-y-2 text-xs">
+            <img src={totpEnroll.qrCode} alt="TOTP QR code" class="h-32 w-32 mx-auto rounded-lg bg-white p-1" />
+            <p class="text-[11px] text-center break-all text-[var(--text-muted)]">Manual key: <code>{totpEnroll.secret}</code></p>
+            <div class="flex gap-2">
+              <input bind:value={totpCode} inputmode="numeric" placeholder="6-digit code" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs" />
+              <button
+                type="button"
+                onclick={async () => {
+                  const res = await authState.verifyTotp(totpEnroll!.factorId, totpCode);
+                  if (res.error) appState.toast(res.error, 'error');
+                  else {
+                    totpEnroll = null;
+                    totpCode = '';
+                    mfaFactors = await authState.listMfaFactors();
+                    appState.toast('2FA enabled', 'success');
+                  }
+                }}
+                class="px-3 rounded-xl bg-[var(--accent)] text-zinc-950 font-bold cursor-pointer"
+              >
+                Verify
+              </button>
+            </div>
+          </div>
+        {/if}
+        {#each mfaFactors as f (f.id)}
+          <div class="flex items-center justify-between text-xs rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
+            <span>Authenticator ({f.status})</span>
+            <button
+              type="button"
+              onclick={async () => {
+                const res = await authState.unenrollTotp(f.id);
+                if (res.error) appState.toast(res.error, 'error');
+                else mfaFactors = await authState.listMfaFactors();
+              }}
+              class="text-[var(--danger)] font-semibold cursor-pointer"
+            >
+              Disable
+            </button>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <!-- Session controls -->
+    <div class="pt-3 border-t border-[var(--border)] grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+      <button type="button" onclick={handleSignOut} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
         Sign out
+      </button>
+      <button type="button" onclick={async () => { await authState.signOut('others'); appState.toast('Signed out other devices', 'info'); }} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
+        Other devices
+      </button>
+      <button type="button" onclick={async () => { await authState.signOut('global'); await goto(resolve('/auth'), { replaceState: true }); }} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
+        Everywhere
       </button>
     </div>
 
@@ -242,26 +450,33 @@ async function handleDeleteAccount() {
           onclick={() => (confirmDelete = true)}
           class="text-xs font-semibold text-[var(--danger)] hover:underline cursor-pointer"
         >
-          Delete account and all local data
+          Delete account and all data
         </button>
       {:else}
         <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 space-y-2.5">
           <p class="text-xs text-[var(--text)]">
-            This permanently deletes your account and wipes all cached data on this device. Export a backup first if you want to keep your history.
+            This permanently deletes your account, storage avatars, and all cloud + local history. Export a JSON backup first if needed.
           </p>
+          {#if !authState.user?.isLocalOnly && authState.user?.providers.includes('email')}
+            <input bind:value={deletePassword} type="password" autocomplete="current-password" placeholder="Re-enter password" class="w-full min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs" />
+          {/if}
+          <input bind:value={deletePhrase} placeholder="Type DELETE to confirm" class="w-full min-h-[38px] rounded-xl border border-[var(--danger)]/40 bg-[var(--bg-card)] px-3 text-xs" />
           <div class="flex gap-2">
+            <button type="button" onclick={exportAllJson} class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
+              Export first
+            </button>
             <button
               type="button"
               onclick={handleDeleteAccount}
-              disabled={deleteBusy}
-              class="flex-1 min-h-[40px] rounded-xl bg-[var(--danger)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+              disabled={deleteBusy || deletePhrase.trim() !== 'DELETE'}
+              class="flex-1 min-h-[40px] rounded-xl bg-[var(--danger)] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
             >
               {deleteBusy ? 'Deleting...' : 'Confirm delete'}
             </button>
             <button
               type="button"
               onclick={() => (confirmDelete = false)}
-              class="flex-1 min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+              class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
             >
               Cancel
             </button>

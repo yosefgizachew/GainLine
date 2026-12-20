@@ -3,6 +3,7 @@ import '../app.css';
 import { pwaInfo } from 'virtual:pwa-info';
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
+import { resolveRouteGuard } from '#lib/auth/security';
 import { appState } from '#lib/state/app.svelte';
 import { goto, onNavigate } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -62,23 +63,15 @@ onMount(() => {
 });
 
 $effect(() => {
-  if (!authState.initialized || appState.loading) return;
-  const path = page.url.pathname;
-  const isAuthRoute = path.startsWith('/auth');
-  const isOnboardingRoute = path.startsWith('/onboarding');
-
-  if (!authState.user && !isAuthRoute) {
-    void goto(resolve('/auth'), { replaceState: true });
-    return;
-  }
-
-  if (
-    authState.user &&
-    !appState.profile?.onboarding_completed &&
-    !isOnboardingRoute &&
-    !isAuthRoute
-  ) {
-    void goto(resolve('/onboarding'), { replaceState: true });
+  const guard = resolveRouteGuard({
+    initialized: authState.initialized,
+    loading: appState.loading,
+    hasUser: Boolean(authState.user),
+    onboardingCompleted: Boolean(appState.profile?.onboarding_completed),
+    pathname: page.url.pathname,
+  });
+  if (guard.redirectTo) {
+    void goto(resolve(guard.redirectTo as '/'), { replaceState: true });
   }
 });
 
@@ -88,6 +81,7 @@ const showNav = $derived(
     Boolean(authState.user) &&
     Boolean(appState.profile?.onboarding_completed) &&
     !page.url.pathname.startsWith('/auth') &&
+    !page.url.pathname.startsWith('/legal') &&
     !page.url.pathname.startsWith('/onboarding'),
 );
 </script>

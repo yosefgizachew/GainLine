@@ -1,9 +1,19 @@
-export type AuthProviderId = 'email' | 'google';
+export type AuthProviderId = 'email' | 'google' | 'apple';
+
+export interface AuthIdentitySummary {
+  id: string;
+  provider: AuthProviderId | string;
+  email?: string;
+}
 
 export interface AuthUser {
   id: string;
   email: string | null;
+  displayName?: string | null;
+  avatarUrl?: string | null;
   providers: AuthProviderId[];
+  identities?: AuthIdentitySummary[];
+  aal?: 'aal1' | 'aal2';
   isLocalOnly: boolean;
 }
 
@@ -14,12 +24,11 @@ export interface AuthResult {
 }
 
 /**
- * Provider-agnostic interface so OAuth providers (e.g. Google sign-in + account linking)
- * can be added later in Phase 8 without refactoring auth consumers.
+ * Provider-agnostic interface so OAuth providers (Google, Apple) plug in cleanly.
  */
 export interface AuthProvider {
   readonly id: AuthProviderId;
-  signIn(credentials?: { email: string; password: string }): Promise<AuthResult>;
-  signUp?(credentials: { email: string; password: string }): Promise<AuthResult>;
+  signIn(credentials?: { email: string; password: string; captchaToken?: string; redirectTo?: string }): Promise<AuthResult>;
+  signUp?(credentials: { email: string; password: string; captchaToken?: string; redirectTo?: string }): Promise<AuthResult>;
   linkAccount?(credentials?: { redirectTo?: string }): Promise<{ error: string | null }>;
 }
