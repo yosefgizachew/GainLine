@@ -245,19 +245,22 @@ class AppState {
     const userId = authState.user?.id;
     if (!userId) return;
 
-    const signedRate = normalizeGoalRate(input.goal, input.rate_magnitude_kg_per_week);
+    const safeAge = Number(input.age) || 25;
+    const safeHeightCm = Number(input.height_cm) || 170;
+    const safeWeightKg = Number(input.weight_kg) || 70;
+    const signedRate = normalizeGoalRate(input.goal, Number(input.rate_magnitude_kg_per_week) || 0);
     const formulaTdee =
       input.estimated_tdee_override ??
       calculateFormulaTdee(
         input.sex,
-        input.weight_kg,
-        input.height_cm,
-        input.age,
+        safeWeightKg,
+        safeHeightCm,
+        safeAge,
         input.activity_level,
       );
     const targetKcal = input.target_kcal_override ?? calculateTargetFromTdee(formulaTdee, signedRate);
     const macros =
-      input.macros_override ?? calculateDefaultMacros(targetKcal, input.weight_kg, input.goal);
+      input.macros_override ?? calculateDefaultMacros(targetKcal, safeWeightKg, input.goal);
     const now = nowIso();
     if (input.theme) {
       this.theme = input.theme;
@@ -270,8 +273,8 @@ class AppState {
       user_id: userId,
       plan_id: 'free',
       sex: input.sex,
-      age: Math.round(input.age),
-      height_cm: Number(input.height_cm.toFixed(2)),
+      age: Math.round(safeAge),
+      height_cm: Number(safeHeightCm.toFixed(2)),
       activity_level: input.activity_level,
       goal: input.goal,
       target_rate_kg_per_week: Number(signedRate.toFixed(2)),
@@ -286,12 +289,12 @@ class AppState {
       birthday: input.birthday ?? null,
       body_fat_pct: input.body_fat_pct ?? null,
       goal_weight_kg: input.goal_weight_kg ?? null,
-      injuries: input.injuries ?? [],
-      avoided_exercises: input.avoided_exercises ?? [],
+      injuries: [...(input.injuries ?? [])],
+      avoided_exercises: [...(input.avoided_exercises ?? [])],
       nutrition_style: input.nutrition_style ?? 'balanced',
       protein_preference: input.protein_preference ?? 'moderate',
       experience_level: input.experience_level ?? 'under_1_year',
-      preferred_foods: input.preferred_foods ?? [],
+      preferred_foods: [...(input.preferred_foods ?? [])],
       onboarding_completed_at: now,
       updated_at: now,
     };
@@ -304,7 +307,7 @@ class AppState {
     );
 
     // Seed initial weight log for today
-    await this.logWeight(todayIso(), input.weight_kg, 'Starting weight');
+    await this.logWeight(todayIso(), safeWeightKg, 'Starting weight');
     void getPlatform().haptics.impact('success');
     this.toast(`Target set to ${targetKcal} kcal/day`, 'success');
     await this.syncNow();

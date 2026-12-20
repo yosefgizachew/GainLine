@@ -91,7 +91,7 @@
 
   $effect(() => {
     if (!loaded) return;
-    void idbPut('meta', { key: DRAFT_KEY, ...draft });
+    void idbPut('meta', { key: DRAFT_KEY, ...$state.snapshot(draft) });
   });
 
   function setUnits(u: UnitSystem) {
@@ -173,7 +173,7 @@
       return;
     }
     if (!authState.user) {
-      await idbPut('meta', { key: DRAFT_KEY, ...draft });
+      await idbPut('meta', { key: DRAFT_KEY, ...$state.snapshot(draft) });
       await goto(resolve('/auth'));
       return;
     }
@@ -183,8 +183,8 @@
       await appState.completeOnboarding({
         sex: preview.profileSex,
         age: Math.max(13, preview.safety.age),
-        height_cm: draft.heightCm,
-        weight_kg: draft.weightKg,
+        height_cm: Number(draft.heightCm) || 175,
+        weight_kg: Number(draft.weightKg) || 75,
         activity_level: draft.activityLevel,
         goal: preview.safety.effectiveGoal,
         rate_magnitude_kg_per_week: Math.abs(preview.safety.effectiveWeeklyRateKg),
@@ -194,12 +194,12 @@
         macros_override: effectiveMacros,
         birthday: draft.birthday,
         body_fat_pct: draft.bodyFatPct,
-        goal_weight_kg: draft.goalWeightKg,
-        injuries: draft.injuries,
+        goal_weight_kg: Number(draft.goalWeightKg) || Number(draft.weightKg) || 75,
+        injuries: [...draft.injuries],
         nutrition_style: draft.nutritionStyle,
         protein_preference: draft.proteinPreference,
         experience_level: draft.experience,
-        preferred_foods: draft.preferredFoods,
+        preferred_foods: [...draft.preferredFoods],
         theme: draft.theme,
       });
 
@@ -360,7 +360,16 @@
           {#if draft.units === 'kg'}
             <label class="block">
               <span class="text-xs text-[var(--text-muted)]">Height (cm)</span>
-              <input type="text" inputmode="numeric" bind:value={draft.heightCm} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+              <input
+                type="text"
+                inputmode="numeric"
+                value={draft.heightCm}
+                oninput={(e) => {
+                  const n = Number(e.currentTarget.value);
+                  if (Number.isFinite(n) && n > 0) draft.heightCm = n;
+                }}
+                class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold"
+              />
             </label>
           {:else}
             <div class="grid grid-cols-2 gap-3">

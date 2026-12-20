@@ -61,12 +61,21 @@ export async function idbGet<T>(store: SyncTable | 'meta', key: string): Promise
   });
 }
 
+function toPlainClone<T>(value: T): T {
+  try {
+    return JSON.parse(JSON.stringify(value)) as T;
+  } catch {
+    return value;
+  }
+}
+
 export async function idbPut<T>(store: SyncTable | 'outbox' | 'meta', value: T): Promise<void> {
   if (!hasIdb()) return;
   const db = await openDb();
+  const plain = toPlainClone(value);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, 'readwrite');
-    tx.objectStore(store).put(value);
+    tx.objectStore(store).put(plain);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
