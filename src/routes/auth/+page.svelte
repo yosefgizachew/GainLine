@@ -1,4 +1,5 @@
 <script lang="ts">
+import { onMount } from 'svelte';
 import * as v from 'valibot';
 import { authState } from '#lib/auth/auth.svelte';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
@@ -23,8 +24,14 @@ let resendCooldown = $state(0);
 const nextPath = $derived(isAllowedRedirectPath(page.url.searchParams.get('next')));
 const strength = $derived(evaluatePasswordStrength(password));
 
+onMount(() => {
+  if (page.url.searchParams.get('mode') === 'signup') {
+    mode = 'signup';
+  }
+});
+
 function startCooldown() {
-  resendCooldown = 45;
+  resendCooldown = 60;
   const iv = setInterval(() => {
     resendCooldown -= 1;
     if (resendCooldown <= 0) clearInterval(iv);
@@ -129,7 +136,9 @@ async function handleResend() {
       <Icon name="flame" size={28} />
     </div>
     <h1 class="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
-    <p class="text-sm text-[var(--text-muted)]">Adaptive nutrition, lifting, and training engine.</p>
+    <p class="text-sm text-[var(--text-muted)]">
+      {mode === 'signup' ? 'Create your account to save your plan.' : 'Adaptive nutrition, lifting, and training engine.'}
+    </p>
   </div>
 
   {#if authState.sessionExpired}
@@ -154,7 +163,7 @@ async function handleResend() {
       <div class="space-y-3 text-center">
         <h2 class="text-base font-bold">Verify your email</h2>
         <p class="text-xs text-[var(--text-muted)]">
-          We sent a confirmation link to <strong class="text-[var(--text)]">{email}</strong>. Click the link to activate your account.
+          We sent a confirmation link to <strong class="text-[var(--text)]">{email}</strong>. Click the link to activate your account. Check your spam or junk folder if you don't see it.
         </p>
         {#if info}<p class="text-xs text-[var(--accent)]">{info}</p>{/if}
         {#if error}<p class="text-xs text-[var(--danger)]">{error}</p>{/if}
@@ -252,7 +261,7 @@ async function handleResend() {
         {#if error}
           <p class="text-xs text-[var(--danger)]">
             {error}
-            {#if import.meta.env.DEV && authState.lastErrorCode}
+            {#if authState.lastErrorCode}
               <span class="ml-1 font-mono text-[10px] opacity-75">[{authState.lastErrorCode}]</span>
             {/if}
           </p>

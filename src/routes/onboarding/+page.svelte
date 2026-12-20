@@ -192,7 +192,7 @@
         customFat,
         applyTrainingPlan,
       });
-      await goto(resolve('/auth'));
+      await goto(resolve('/auth?mode=signup' as '/auth'));
       return;
     }
 

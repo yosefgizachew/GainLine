@@ -256,6 +256,7 @@ class AuthState {
       password: '',
       redirectTo: callbackUrl(nextPath),
     });
+    if (res.error) return { error: this.recordError('signInWithGoogle', res.error) };
     return { error: res.error };
   }
 

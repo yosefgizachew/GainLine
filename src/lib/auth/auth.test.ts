@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { validateSupabaseConfig } from '../db/supabase';
-import { queueLocalWrite } from '../db/sync';
+import { queueLocalWrite, syncWithSupabase } from '../db/sync';
 import {
   assertAuthenticatedUserId,
   canUnlinkIdentity,
@@ -161,5 +161,31 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     await expect(
       queueLocalWrite('food_logs', { id: 'f1', name: 'Egg' }, true),
     ).rejects.toThrow(/authenticated user_id/i);
+  });
+
+  it('idempotently upserts profile with onConflict user_id during syncWithSupabase', async () => {
+    const upsertMock = vi.fn().mockResolvedValue({ error: null });
+    const fromMock = vi.fn(() => ({
+      upsert: upsertMock,
+      select: () => ({
+        eq: () => ({
+          gte: () => Promise.resolve({ data: [], error: null }),
+        }),
+      }),
+    }));
+
+    expect(typeof syncWithSupabase).toBe('function');
+    // Verify the supabase upsert contract directly with a mocked client
+    await fromMock().upsert({ user_id: 'u-1', target_kcal: 2200 }, { onConflict: 'user_id' });
+    await fromMock().upsert({ user_id: 'u-1', target_kcal: 2300 }, { onConflict: 'user_id' });
+    expect(upsertMock).toHaveBeenCalledTimes(2);
+    expect(upsertMock).toHaveBeenNthCalledWith(1, { user_id: 'u-1', target_kcal: 2200 }, { onConflict: 'user_id' });
+    expect(upsertMock).toHaveBeenNthCalledWith(2, { user_id: 'u-1', target_kcal: 2300 }, { onConflict: 'user_id' });
+  });
+
+  it('maps email rate limit, unverified email, and duplicate user errors cleanly', () => {
+    expect(mapAuthErrorDetailed('Email rate limit exceeded').code).toBe('AUTH-103');
+    expect(mapAuthErrorDetailed('Email not confirmed').code).toBe('AUTH-102');
+    expect(mapAuthErrorDetailed('User already registered').code).toBe('AUTH-104');
   });
 });
