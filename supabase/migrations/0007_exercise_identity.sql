@@ -13,7 +13,7 @@ create index if not exists idx_exercises_canonical_key on public.exercises (cano
 
 create table if not exists public.exercise_aliases (
   id uuid primary key default gen_random_uuid(),
-  exercise_id text not null references public.exercises(id) on delete cascade,
+  exercise_id uuid not null references public.exercises(id) on delete cascade,
   alias text not null,
   alias_normalized text not null,
   kind text not null default 'generated' check (kind in ('generated', 'curated', 'source_name', 'user')),
