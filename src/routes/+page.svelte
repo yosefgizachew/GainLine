@@ -27,6 +27,7 @@ import {
   kgToDisplay,
   todayIso,
 } from '#lib/units/convert';
+import { APP_NAME } from '#lib/brand';
 import { resolve } from '$app/paths';
 import Icon from '../components/Icon.svelte';
 import MacroBars from '../components/MacroBars.svelte';
@@ -212,7 +213,7 @@ const todaySteps = $derived(
         <Icon name="flame" size={20} />
       </div>
       <div>
-        <h1 class="text-lg font-bold tracking-tight leading-tight">TrackFuel</h1>
+        <h1 class="text-lg font-bold tracking-tight leading-tight">{APP_NAME}</h1>
         <p class="text-xs text-[var(--text-muted)]">Read-only progress dashboard</p>
       </div>
     </div>

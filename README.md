@@ -1,8 +1,8 @@
-# TrackFuel
+# GainLine
 
 Modern, fast, adaptive nutrition, lifting, cardio, and training engine built with SvelteKit 3 + Svelte 5 runes, Tailwind CSS v4, Valibot, LayerChart v2, and Supabase.
 
-> **Disclaimer:** TrackFuel is a personal nutrition and training tracking tool, not medical advice.
+> **Disclaimer:** GainLine is a personal nutrition and training tracking tool, not medical advice.
 
 ## Development
 
@@ -34,7 +34,7 @@ pnpm media:audit  # Audit exercise media licenses (pass `--production` before co
    - Enables Row Level Security (`auth.uid() = user_id`) on every user table.
    - Preserves history via soft deletes (`deleted_at`); hard deletion only occurs through the explicit `delete_my_account()` RPC in Settings.
 
-> If `.env` values are not set yet, TrackFuel runs in local IndexedDB preview mode so you can test every Phase 1 screen immediately.
+> If `.env` values are not set yet, GainLine runs in local IndexedDB preview mode so you can test every Phase 1 screen immediately.
 
 ## Architecture
 
@@ -47,7 +47,7 @@ pnpm media:audit  # Audit exercise media licenses (pass `--production` before co
 
 ## Adding Capacitor Later (Android & iOS)
 
-TrackFuel is already configured for Capacitor: pure static output (`build/`), relative asset paths, safe-area CSS (`env(safe-area-inset-*)`), PKCE auth with non-cookie storage, and all device APIs behind `src/lib/platform`.
+GainLine is already configured for Capacitor: pure static output (`build/`), relative asset paths, safe-area CSS (`env(safe-area-inset-*)`), PKCE auth with non-cookie storage, and all device APIs behind `src/lib/platform`.
 
 1. Install Capacitor packages:
    ```bash
@@ -56,7 +56,7 @@ TrackFuel is already configured for Capacitor: pure static output (`build/`), re
    ```
 2. Initialize Capacitor pointing at `build`:
    ```bash
-   npx cap init TrackFuel app.trackfuel.mobile --web-dir build
+   npx cap init GainLine app.trackfuel.mobile --web-dir build
    ```
 3. Build static assets and add native platforms:
    ```bash

@@ -7,6 +7,8 @@
   import { ACTIVITY_LABELS, type ActivityLevel } from '#lib/adaptive/index';
   import { authState } from '#lib/auth/auth.svelte';
   import { idbGet, idbPut } from '#lib/db/idb';
+  import { APP_NAME } from '#lib/brand';
+  import { CUISINE_PACKS, type CuisinePackId } from '#lib/foodPresets/packs';
   import { BUILTIN_EXERCISES } from '#lib/exercises/catalog';
   import { type ExerciseNameStyle, MUSCLE_GROUPS, type MuscleSlug } from '#lib/exercises/types';
   import {
@@ -153,7 +155,7 @@
   function nextStep() {
     error = null;
     if (draft.step === 3 && preview.safety.tooYoung) {
-      error = 'You must be at least 13 years old to use TrackFuel.';
+      error = `You must be at least 13 years old to use ${APP_NAME}.`;
       return;
     }
     void getPlatform().haptics.impact('light');
@@ -169,7 +171,7 @@
     if (saving) return;
     error = null;
     if (preview.safety.tooYoung) {
-      error = 'You must be at least 13 years old to use TrackFuel.';
+      error = `You must be at least 13 years old to use ${APP_NAME}.`;
       return;
     }
     if (!authState.user) {
@@ -205,6 +207,7 @@
 
       await liftingState.ensureLoaded();
       await liftingState.setNameStyle(draft.nameStyle);
+      await appState.setCuisinePacks(draft.enabledCuisinePacks ?? []);
 
       if (applyTrainingPlan) {
         await weeklyPlanState.ensureLoaded();
@@ -250,7 +253,7 @@
         <Icon name="flame" size={24} />
       </div>
       <div class="space-y-2">
-        <h1 class="text-2xl font-bold tracking-tight">Welcome to TrackFuel</h1>
+        <h1 class="text-2xl font-bold tracking-tight">Welcome to {APP_NAME}</h1>
         <p class="text-sm text-[var(--text-muted)]">
           Let's build your starting calorie target, macro split, and weekly training plan in about 90 seconds. Everything adapts automatically from your real data.
         </p>
@@ -584,17 +587,17 @@
             </div>
           </div>
           <div>
-            <div class="text-xs text-[var(--text-muted)] mb-1.5">Foods you eat often</div>
+            <div class="text-xs text-[var(--text-muted)] mb-1.5">Cuisines you eat often (optional)</div>
             <div class="flex flex-wrap gap-1.5">
-              {#each ['Ethiopian / Eritrean', 'Chicken & rice', 'Eggs & oats', 'Fish & legumes', 'Dairy & whey', 'Plant-based'] as food (food)}
+              {#each CUISINE_PACKS as pack (pack.id)}
                 <button
                   type="button"
-                  onclick={() => (draft.preferredFoods = toggleArrayItem(draft.preferredFoods, food))}
-                  class="h-8 px-2.5 rounded-full text-[11px] font-semibold border {draft.preferredFoods.includes(food)
+                  onclick={() => (draft.enabledCuisinePacks = toggleArrayItem(draft.enabledCuisinePacks ?? [], pack.id as CuisinePackId))}
+                  class="h-8 px-2.5 rounded-full text-[11px] font-semibold border {(draft.enabledCuisinePacks ?? []).includes(pack.id)
                     ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
                     : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
                 >
-                  {food}
+                  {pack.name}
                 </button>
               {/each}
             </div>
@@ -705,7 +708,7 @@
           {authState.user
             ? saving
               ? 'Saving your plan...'
-              : 'Confirm & Start TrackFuel'
+              : `Confirm & Start ${APP_NAME}`
             : 'Create account to save your plan'}
         </button>
         {#if !authState.user}

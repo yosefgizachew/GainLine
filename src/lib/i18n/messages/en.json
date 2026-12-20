@@ -1,0 +1,50 @@
+{
+  "app": {
+    "name": "GainLine",
+    "tagline": "Adaptive nutrition, lifting, cardio, and training engine."
+  },
+  "nav": {
+    "home": "Home",
+    "food": "Food",
+    "workout": "Workout",
+    "progress": "Progress",
+    "profile": "Profile"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "back": "Back",
+    "continue": "Continue",
+    "loading": "Loading GainLine...",
+    "offlineBanner": "Offline mode — changes are saved locally and will sync when back online."
+  },
+  "foods": {
+    "title": "Food Log",
+    "searchPlaceholder": "Search foods, brands, or cuisines...",
+    "addMissing": "Add missing food",
+    "scanBarcode": "Scan barcode",
+    "photoLog": "Log by photo",
+    "cuisinePacks": "Cuisine packs",
+    "noResults": "No matching foods found.",
+    "resultsCount": {
+      "one": "{count} food found",
+      "other": "{count} foods found"
+    }
+  },
+  "settings": {
+    "title": "Profile & Settings",
+    "region": "Country & Formats",
+    "cuisinePacks": "Cuisine packs",
+    "cuisinePacksDesc": "Enable regional food packs to prioritize them in food search.",
+    "language": "Language",
+    "firstDay": "First day of week",
+    "timeFormat": "Time format"
+  },
+  "download": {
+    "title": "Get GainLine",
+    "androidButton": "Download for Android",
+    "iosTitle": "iPhone & iPad (Safari)"
+  }
+}

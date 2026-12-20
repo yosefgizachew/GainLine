@@ -23,7 +23,7 @@ import PickerSheet from '../../components/ui/PickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 import Switch from '../../components/ui/Switch.svelte';
 
-let tab = $state<'log' | 'all' | 'ethiopian' | 'foods' | 'meals'>('log');
+let tab = $state<'log' | 'all' | 'packs' | 'foods' | 'meals'>('log');
 let quickLogOpen = $state(false);
 let quickLogSlot = $state<MealSlot>('breakfast');
 let editingFood = $state<FoodLogRecord | null>(null);
@@ -271,7 +271,9 @@ const globalLocalHits = $derived.by(() => {
   if (!q) return [];
   return rankLocalFoodHits(q, {
     customFoods: appState.activeCustomFoods,
-    ethiopianPresets: appState.ethiopianPresets,
+    recentFoods: appState.foods.slice(0, 30),
+    enabledCuisinePacks: appState.enabledCuisinePacks,
+    presetOverrides: appState.presetOverrides,
     usdaRows,
     limit: 40,
   });
@@ -282,6 +284,12 @@ const globalCombinedHits = $derived.by(() => {
   const seen = new Set(globalLocalHits.map((h) => h.name.toLowerCase()));
   return [...globalLocalHits, ...offHits.filter((h) => !seen.has(h.name.toLowerCase()))];
 });
+
+function openAddMissingFood() {
+  name = globalSearch.trim();
+  tab = 'foods';
+  showForm = true;
+}
 
 function handleGlobalSearchInput() {
   ensureUsdaLoaded();
@@ -295,7 +303,7 @@ function handleGlobalSearchInput() {
     offCtrl = ctrl;
     offLoading = true;
     try {
-      const hits = await searchOpenFoodFactsText(q, ctrl.signal);
+      const hits = await searchOpenFoodFactsText(q, ctrl.signal, appState.region.countryCode);
       if (!ctrl.signal.aborted) offHits = hits;
     } catch {
       // Ignore abort/network
@@ -310,7 +318,7 @@ function handleGlobalSearchInput() {
   <header class="flex items-center justify-between">
     <div>
       <h1 class="text-xl font-bold tracking-tight">Foods</h1>
-      <p class="text-xs text-[var(--text-muted)]">USDA, Ethiopian presets, barcode scan &amp; custom foods.</p>
+      <p class="text-xs text-[var(--text-muted)]">USDA, Open Food Facts, barcode scan &amp; cuisine packs.</p>
     </div>
     <div class="flex items-center gap-1.5">
       <button
@@ -365,12 +373,12 @@ function handleGlobalSearchInput() {
     </button>
     <button
       type="button"
-      onclick={() => (tab = 'ethiopian')}
-      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'ethiopian'
+      onclick={() => (tab = 'packs')}
+      class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'packs'
         ? 'bg-[var(--accent)] text-zinc-950'
         : 'text-[var(--text-muted)]'}"
     >
-      Ethiopian
+      Cuisines
     </button>
     <button
       type="button"
@@ -594,10 +602,40 @@ function handleGlobalSearchInput() {
           {#if offLoading}
             <p class="text-center text-xs text-[var(--text-subtle)] py-1">Searching Open Food Facts…</p>
           {/if}
+          <button
+            type="button"
+            onclick={openAddMissingFood}
+            class="w-full min-h-[44px] rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold cursor-pointer"
+          >
+            + Add missing food{globalSearch.trim() ? `: "${globalSearch.trim()}"` : ''}
+          </button>
         </div>
       {/if}
     </div>
-  {:else if tab === 'ethiopian'}
+  {:else if tab === 'packs'}
+    {#if !appState.enabledCuisinePacks.includes('ethiopian_eritrean')}
+      <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold">Cuisine Packs</h2>
+          <p class="text-xs text-[var(--text-muted)]">
+            Regional packs are optional and off by default. Enable a pack to browse its presets and prioritize them in search.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick={() => void appState.toggleCuisinePack('ethiopian_eritrean', true)}
+          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer"
+        >
+          Enable Ethiopian &amp; Eritrean Pack
+        </button>
+        <a
+          href={resolve('/settings')}
+          class="block text-center text-xs text-[var(--text-muted)] underline"
+        >
+          Manage all cuisine packs in Settings
+        </a>
+      </div>
+    {:else}
     <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-3">
       <input
         bind:value={search}
@@ -736,6 +774,7 @@ function handleGlobalSearchInput() {
         </div>
       {/each}
     </div>
+    {/if}
   {:else if tab === 'foods'}
     {#if showForm}
       <form onsubmit={saveFood} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">

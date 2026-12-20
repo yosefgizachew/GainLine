@@ -1,53 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ETHIOPIAN_PRESETS } from '#lib/foodPresets/ethiopian';
 import { type CompactUsdaTuple, rankLocalFoodHits } from './search';
 
-const sampleUsda: CompactUsdaTuple[] = [
-  ['usda_1', 'usda_sr_legacy', 'Chicken, broilers or fryers, breast, meat only, cooked, roasted', 165, 31, 0, 3.6, [['100 g', 100]]],
-  ['usda_2', 'usda_sr_legacy', 'Oats, regular and quick, dry', 379, 13.2, 67.7, 6.5, [['1 cup', 81]]],
-];
+describe('food search ranking with cuisine packs', () => {
+  const customFoods = [
+    {
+      id: 'cf-1',
+      user_id: 'u1',
+      name: 'Chicken Breast Custom',
+      serving_desc: '100g',
+      kcal: 165,
+      protein_g: 31,
+      carbs_g: 0,
+      fat_g: 3.6,
+      is_favorite: false,
+      updated_at: '2026-01-01T00:00:00Z',
+      deleted_at: null,
+    },
+    {
+      id: 'cf-2',
+      user_id: 'u1',
+      name: 'Chicken Favorite Bowl',
+      serving_desc: '1 bowl',
+      kcal: 450,
+      protein_g: 40,
+      carbs_g: 45,
+      fat_g: 10,
+      is_favorite: true,
+      updated_at: '2026-01-01T00:00:00Z',
+      deleted_at: null,
+    },
+  ];
 
-describe('food search ranking', () => {
-  it('ranks favorites and custom foods before ethiopian and usda', () => {
+  const usdaRows: CompactUsdaTuple[] = [
+    ['1001', 'usda', 'Chicken breast raw', 120, 22.5, 0, 2.6, [['100 g', 100]]],
+    ['1002', 'usda', 'Injera teff flatbread', 140, 4, 28, 1, [['100 g', 100]]],
+  ];
+
+  it('ranks recents and favorites before custom foods and usda', () => {
     const hits = rankLocalFoodHits('chicken', {
-      customFoods: [
-        {
-          id: 'c1',
-          user_id: 'u1',
-          name: 'Grilled Chicken Bowl',
-          serving_desc: '1 bowl',
-          kcal: 420,
-          protein_g: 42,
-          carbs_g: 40,
-          fat_g: 9,
-          is_favorite: true,
-          updated_at: '',
-          deleted_at: null,
-        },
-      ],
-      ethiopianPresets: DEFAULT_ETHIOPIAN_PRESETS,
-      usdaRows: sampleUsda,
+      customFoods,
+      recentFoods: [{ name: 'Chicken Stir Fry', kcal: 400, protein_g: 35, carbs_g: 30, fat_g: 12 }],
+      enabledCuisinePacks: [],
+      usdaRows,
     });
-    expect(hits.length).toBeGreaterThanOrEqual(2);
-    expect(hits[0]?.source).toBe('favorite');
-    expect(hits.some((h) => h.source === 'usda' && h.name.toLowerCase().includes('chicken'))).toBe(true);
+    expect(hits.map((h) => h.source)).toEqual(['recent', 'favorite', 'custom', 'usda']);
   });
 
-  it('finds injera and shiro in Ethiopian presets', () => {
-    const injera = rankLocalFoodHits('injera', {
+  it('excludes Ethiopian pack when disabled and includes it when enabled', () => {
+    const offHits = rankLocalFoodHits('shiro', {
       customFoods: [],
-      ethiopianPresets: DEFAULT_ETHIOPIAN_PRESETS,
-      usdaRows: sampleUsda,
+      enabledCuisinePacks: [],
+      usdaRows,
     });
-    expect(injera.length).toBeGreaterThan(0);
-    expect(injera[0]?.source).toBe('ethiopian');
+    expect(offHits.some((h) => h.source === 'cuisine')).toBe(false);
 
-    const shiro = rankLocalFoodHits('shiro', {
+    const onHits = rankLocalFoodHits('shiro', {
       customFoods: [],
-      ethiopianPresets: DEFAULT_ETHIOPIAN_PRESETS,
-      usdaRows: sampleUsda,
+      enabledCuisinePacks: ['ethiopian_eritrean'],
+      usdaRows,
     });
-    expect(shiro.length).toBeGreaterThan(0);
-    expect(shiro[0]?.source).toBe('ethiopian');
+    expect(onHits.length).toBeGreaterThan(0);
+    expect(onHits[0]?.source).toBe('cuisine');
+    expect(onHits[0]?.packId).toBe('ethiopian_eritrean');
   });
 });

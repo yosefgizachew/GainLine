@@ -6,6 +6,7 @@ import {
 } from '../adaptive/bmr';
 import type { ActivityLevel, Goal, MacroTargets, Sex } from '../adaptive/types';
 import type { ExerciseNameStyle, MuscleSlug } from '../exercises/types';
+import type { CuisinePackId } from '../foodPresets/packs';
 import type { BeginnerEquipmentProfile, BeginnerExperience } from '../training/beginner';
 import type { UnitSystem } from '../units/convert';
 
@@ -41,6 +42,7 @@ export interface OnboardingDraft {
   nutritionStyle: NutritionStyle;
   proteinPreference: ProteinPreference;
   preferredFoods: string[];
+  enabledCuisinePacks: CuisinePackId[];
   theme: 'dark' | 'light';
   nameStyle: ExerciseNameStyle;
 }
@@ -67,6 +69,7 @@ export function createDefaultOnboardingDraft(): OnboardingDraft {
     nutritionStyle: 'balanced',
     proteinPreference: 'moderate',
     preferredFoods: [],
+    enabledCuisinePacks: [],
     theme: 'dark',
     nameStyle: 'movement_paren',
   };

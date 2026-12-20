@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fade, fly } from 'svelte/transition';
+  import { APP_NAME } from '#lib/brand';
   import { authState } from '#lib/auth/auth.svelte';
   import { idbGet, idbPut } from '#lib/db/idb';
   import {
@@ -689,7 +690,7 @@
           {#if section === 'workouts'}
             <SelectTrigger
               label="Export format / names"
-              valueLabel={exportWorkoutFormat === 'hevy' ? 'Hevy-compatible' : 'TrackFuel'}
+              valueLabel={exportWorkoutFormat === 'hevy' ? 'Hevy-compatible' : APP_NAME}
               onclick={() => (exportFormatPickerOpen = true)}
             />
           {/if}
@@ -707,7 +708,7 @@
   title="Workout CSV Format"
   value={workoutFormat}
   options={[
-    { value: 'generic', label: 'Generic / TrackFuel', description: 'Standard column names or custom mapping' },
+    { value: 'generic', label: `Generic / ${APP_NAME}`, description: 'Standard column names or custom mapping' },
     { value: 'hevy', label: 'Hevy Export', description: 'title, start_time, exercise_title, set_index' },
     { value: 'strong', label: 'Strong Export', description: 'Date, Workout Name, Exercise Name, Set Order' },
   ]}
@@ -761,7 +762,7 @@
   title="Export Format & Names"
   value={exportWorkoutFormat}
   options={[
-    { value: 'trackfuel', label: 'TrackFuel', description: 'Uses your active Exercise Name Style' },
+    { value: 'trackfuel', label: APP_NAME, description: 'Uses your active Exercise Name Style' },
     { value: 'hevy', label: 'Hevy-compatible', description: 'Hevy column layout + Movement (Equipment) names' },
   ]}
   onSelect={(v) => (exportWorkoutFormat = v as 'trackfuel' | 'hevy')}

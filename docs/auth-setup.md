@@ -1,4 +1,4 @@
-# TrackFuel Auth & Cloud Setup Guide
+# GainLine Auth & Cloud Setup Guide
 
 Follow these manual dashboard steps to enable Email Verification, Google Sign-In (Web OAuth), Account Linking, TOTP 2FA, Turnstile CAPTCHA, and Account Deletion.
 
@@ -12,7 +12,7 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` in `.env` for the client; it is used **
 
 ## 2. Google Cloud Console (Web OAuth)
 1. Go to **Google Cloud Console → APIs & Services → OAuth consent screen**.
-2. Choose **External**, fill in App name (`TrackFuel`), support email, and authorized domain (`supabase.co` + your live Vercel domain, e.g. `trackfuel.vercel.app`).
+2. Choose **External**, fill in App name (`GainLine`), support email, and authorized domain (`supabase.co` + your live Vercel domain, e.g. `trackfuel.vercel.app`).
    - **Publishing status:** While in **Testing**, only emails added under **Test users** can sign in. Click **Publish App** (In production) when ready for public sign-in (only basic `email`/`profile` scopes are used, so no sensitive-scope review is needed).
 3. Go to **Credentials → Create Credentials → OAuth client ID → Web application**.
 4. Add **Authorized JavaScript origins**:

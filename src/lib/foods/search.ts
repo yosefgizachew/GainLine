@@ -1,12 +1,15 @@
-import type { CustomFoodRecord } from '#lib/db/types';
+import { APP_NAME } from '#lib/brand';
 import { idbGet, idbPut } from '#lib/db/idb';
-import type { EthiopianPreset } from '#lib/foodPresets/types';
+import type { CustomFoodRecord } from '#lib/db/types';
+import { type CuisinePackId, getEnabledPackPresets } from '#lib/foodPresets/packs';
+import type { EthiopianPreset, PresetOverrideMap } from '#lib/foodPresets/types';
 
-export type FoodSearchSource = 'favorite' | 'custom' | 'ethiopian' | 'usda' | 'openfoodfacts';
+export type FoodSearchSource = 'recent' | 'favorite' | 'custom' | 'cuisine' | 'usda' | 'openfoodfacts';
 
 export interface FoodSearchHit {
   id: string;
   source: FoodSearchSource;
+  packId?: CuisinePackId;
   name: string;
   servingDesc: string;
   gramsPerServing: number;
@@ -50,7 +53,10 @@ export function rankLocalFoodHits(
   query: string,
   opts: {
     customFoods: CustomFoodRecord[];
-    ethiopianPresets: EthiopianPreset[];
+    recentFoods?: Array<{ name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number }>;
+    enabledCuisinePacks?: CuisinePackId[];
+    presetOverrides?: PresetOverrideMap;
+    ethiopianPresets?: EthiopianPreset[];
     usdaRows: CompactUsdaTuple[];
     limit?: number;
   },
@@ -63,6 +69,26 @@ export function rankLocalFoodHits(
     const low = name.toLowerCase();
     return tokens.every((t) => low.includes(t));
   };
+
+  // 1. Recents & Favorites
+  const recentHits: FoodSearchHit[] = [];
+  const seenRecentNames = new Set<string>();
+  for (const rf of opts.recentFoods ?? []) {
+    const key = rf.name.toLowerCase();
+    if (seenRecentNames.has(key) || !matches(rf.name)) continue;
+    seenRecentNames.add(key);
+    recentHits.push({
+      id: `recent-${key}`,
+      source: 'recent',
+      name: rf.name,
+      servingDesc: 'Recent log',
+      gramsPerServing: 100,
+      kcal: rf.kcal,
+      protein_g: rf.protein_g,
+      carbs_g: rf.carbs_g,
+      fat_g: rf.fat_g,
+    });
+  }
 
   const favHits: FoodSearchHit[] = [];
   const customHits: FoodSearchHit[] = [];
@@ -83,12 +109,19 @@ export function rankLocalFoodHits(
     else customHits.push(hit);
   }
 
-  const ethHits: FoodSearchHit[] = [];
-  for (const ep of opts.ethiopianPresets) {
+  // 2. Enabled cuisine packs only (none enabled by default)
+  const packItems =
+    opts.enabledCuisinePacks && opts.enabledCuisinePacks.length > 0
+      ? getEnabledPackPresets(opts.enabledCuisinePacks, opts.presetOverrides)
+      : (opts.ethiopianPresets ?? []).map((p) => ({ ...p, packId: 'ethiopian_eritrean' as CuisinePackId }));
+
+  const cuisineHits: FoodSearchHit[] = [];
+  for (const ep of packItems) {
     if (!matches(ep.name)) continue;
-    ethHits.push({
+    cuisineHits.push({
       id: ep.id,
-      source: 'ethiopian',
+      source: 'cuisine',
+      packId: ep.packId,
       name: ep.name,
       servingDesc: ep.servingDesc,
       gramsPerServing: 100,
@@ -100,6 +133,7 @@ export function rankLocalFoodHits(
     });
   }
 
+  // 3. Global USDA base
   const usdaHits: FoodSearchHit[] = [];
   for (const row of opts.usdaRows) {
     if (!matches(row[2])) continue;
@@ -118,7 +152,7 @@ export function rankLocalFoodHits(
     if (usdaHits.length >= limit) break;
   }
 
-  return [...favHits, ...customHits, ...ethHits, ...usdaHits].slice(0, limit);
+  return [...recentHits, ...favHits, ...customHits, ...cuisineHits, ...usdaHits].slice(0, limit);
 }
 
 export async function lookupOpenFoodFactsBarcode(
@@ -135,7 +169,7 @@ export async function lookupOpenFoodFactsBarcode(
   const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`;
   const res = await fetch(url, {
     signal,
-    headers: { 'User-Agent': 'TrackFuel/1.0 (https://trackfuel.local)' },
+    headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
   });
   if (!res.ok) return null;
   const data = (await res.json()) as {
@@ -169,17 +203,20 @@ export async function lookupOpenFoodFactsBarcode(
 export async function searchOpenFoodFactsText(
   query: string,
   signal?: AbortSignal,
+  countryCode?: string,
 ): Promise<FoodSearchHit[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  const cacheKey = `off_search_${q.toLowerCase()}`;
+  const cc = (countryCode || 'world').toLowerCase();
+  const cacheKey = `off_search_${cc}_${q.toLowerCase()}`;
   const cached = await idbGet<{ key: string; value: FoodSearchHit[] }>('meta', cacheKey);
   if (cached?.value) return cached.value;
 
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10`;
+  const ccParam = countryCode ? `&cc=${encodeURIComponent(countryCode.toLowerCase())}` : '';
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10${ccParam}`;
   const res = await fetch(url, {
     signal,
-    headers: { 'User-Agent': 'TrackFuel/1.0 (https://trackfuel.local)' },
+    headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
   });
   if (!res.ok) return [];
   const data = (await res.json()) as {

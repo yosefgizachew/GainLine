@@ -3,6 +3,7 @@ import '../app.css';
 import { pwaInfo } from 'virtual:pwa-info';
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
+import { APP_NAME } from '#lib/brand';
 import { resolveRouteGuard } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { initPlatform } from '#lib/platform/index';
@@ -132,7 +133,7 @@ const showNav = $derived(
       <div class="h-10 w-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center animate-pulse">
         <div class="h-4 w-4 rounded-full bg-[var(--accent)]"></div>
       </div>
-      <p class="text-sm font-medium text-[var(--text-muted)]">Loading TrackFuel...</p>
+      <p class="text-sm font-medium text-[var(--text-muted)]">Loading {APP_NAME}...</p>
     </div>
   {:else}
     {#if appUpdate?.forceUpdate}

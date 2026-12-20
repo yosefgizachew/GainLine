@@ -9,6 +9,7 @@ import {
 import { getPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
 import { goto } from '$app/navigation';
+import { APP_NAME } from '#lib/brand';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
 import Switch from '../../components/ui/Switch.svelte';
@@ -49,7 +50,7 @@ async function copyPrompt() {
     }
   }
   if (!ok) {
-    ok = await getPlatform().share.shareText('TrackFuel Photo Prompt', generatedPrompt);
+    ok = await getPlatform().share.shareText(`${APP_NAME} Photo Prompt`, generatedPrompt);
   }
   if (ok) {
     copied = true;

@@ -1,5 +1,6 @@
 <script lang="ts">
 import * as v from 'valibot';
+import { APP_NAME } from '#lib/brand';
 import { authState } from '#lib/auth/auth.svelte';
 import { evaluatePasswordStrength, isAllowedRedirectPath } from '#lib/auth/security';
 import { appState } from '#lib/state/app.svelte';
@@ -133,7 +134,7 @@ async function useLocal() {
     <div class="mx-auto h-14 w-14 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
       <Icon name="flame" size={28} />
     </div>
-    <h1 class="text-2xl font-bold tracking-tight">TrackFuel</h1>
+    <h1 class="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
     <p class="text-sm text-[var(--text-muted)]">Adaptive nutrition, lifting, and training engine.</p>
   </div>
 

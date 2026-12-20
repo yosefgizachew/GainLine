@@ -87,3 +87,28 @@
 - **Part B (Multi-Step Onboarding):** `0012_part_b_onboarding.sql`, `src/lib/onboarding/plan.ts`, `/onboarding` 16-step single-question flow with IDB draft persistence, "prefer not to say" BMR averaging, under-18 & >1%/wk safety guards, Ethiopian/Eritrean food option, Step 16 review integrating Part D targets & Part E starter plan, and auth handoff.
 - **Verification (final):** `pnpm test` (`17` files, `73/73` passed), `pnpm check` (`0` errors), `pnpm build` (PASS, `148` precache entries, `3385.72 KiB`; largest chunk `256.22 kB` gzipped for `generatedCatalog` lazy chunk).
 - **Deferred per scope:** Part F (Capacitor + native Google Sign-In) and Part G (Health Connect / Apple Health).
+
+## Deployment + Account Audit + Steps + Capacitor + APK Release + International-First (GainLine)
+
+### Built per Part
+- **Part 1 (Deployment Readiness):** `vercel.json` (SPA fallback to `/404.html`, CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `frame-ancestors 'none'`), PWA "New version available" banner in `+layout.svelte`, `/docs/DEPLOY.md`.
+- **Part 2 (Account Management Audit):**
+  - **Built:** Email+password + verification (`auth.svelte.ts`, `/auth`, `/auth/callback`), Google Web OAuth + ID-token native login, password reset (`/auth/reset-password`), account linking + last-method unlink guard (`canUnlinkIdentity`), Profile > Account (display name, avatar upload, change email/password, TOTP MFA enroll/verify/unenroll, session controls, JSON export, Edge Function `delete-account`), route guards (`resolveRouteGuard`), session expiry handling.
+  - **Fixed in audit:** Added missing `step_logs`, `weekly_plan_days`, `weekly_plans`, `weekly_targets` to `supabase/functions/delete-account/index.ts`; updated `/docs/auth-setup.md` with Google consent screen publishing status & Vercel wildcard redirect URLs.
+- **Part 3 (Steps Feature):** `src/lib/steps/index.ts` (`StepSource` interface, `dedupeStepRecords`, `resolveDailySteps` with user-chosen priority — never sums across sources, `summarizeWeeklySteps`), `0013_steps_source.sql`, `src/lib/importers/steps/index.ts`, `SectionCsvSheet` Steps CSV support, `/cardio` quick-add (`+1k/+2.5k/+5k`), source badge, weekly bar chart, Home progress bar vs `dailyStepsTarget` (default `10,000`).
+- **Part 4 (Capacitor Android + iOS):** `capacitor.config.ts` (`com.yosef.gainline`, `GainLine`, `webDir: 'build'`), `android/` & `ios/` projects, generated icons/splash (`@capacitor/assets`), `src/lib/platform/capacitor.ts` (haptics, share, filesystem+share, local notifications, status bar, safe areas, back button, deep links, keyboard resize), `@capacitor/preferences` token storage (`tokenStorage.ts`), native Google Sign-In (`@capgo/capacitor-social-login`, `MPL-2.0`) with system-browser OAuth fallback, `/docs/ANDROID.md`.
+- **Part 5 (Release APK + `/download` + Update Check):** Gradle release signing (`android/app/build.gradle` + gitignored `android/keystore.properties`), `scripts/build-release-apk.mjs` (`gainline.apk` + `gainline.apk.sha256` + auto-increment `versionCode` + `static/version.json`), `/download` (platform-aware Android APK + iOS Safari Add to Home Screen), in-app update banner & force-update gate (`src/lib/update/versionCheck.ts`), `/docs/RELEASE.md`, `/docs/ANDROID_VERIFICATION.md`.
+- **Part 6 (International-First & GainLine Rebrand):** `src/lib/brand.ts` (`APP_NAME = 'GainLine'`, `APP_ID = 'com.yosef.gainline'`), rebrand across manifest/HTML/UI/docs/email templates; Cuisine Packs framework (`src/lib/foodPresets/packs.ts`, all packs OFF by default, Ethiopian/Eritrean as first pack); updated search ranking (recents -> favorites -> custom -> enabled cuisine packs -> USDA/country-scoped OFF) + prominent "Add missing food"; Region & Formats (`src/lib/i18n/region.ts`, country auto-detect, first day of week, 12/24h time, `Intl` formatting); lightweight zero-dep i18n (`src/lib/i18n/index.ts`, `en.json`, `Intl.PluralRules`, RTL detection); `/docs/FOOD_DATA.md`; lawyer-review-flagged GDPR-friendly `/legal`.
+
+### Plugins & Licenses Added
+- `@capacitor/core`, `@capacitor/android`, `@capacitor/ios`, `@capacitor/cli`, `@capacitor/assets`, `@capacitor/haptics`, `@capacitor/share`, `@capacitor/filesystem`, `@capacitor/local-notifications`, `@capacitor/status-bar`, `@capacitor/app`, `@capacitor/preferences`, `@capacitor/keyboard`, `@capacitor/browser`, `@capacitor/splash-screen`: **MIT**
+- `@capgo/capacitor-social-login` (`9.0.3`): **MPL-2.0**
+- Custom zero-dep i18n module (`src/lib/i18n/`): `< 1 KB` gzipped.
+
+### Manual Steps Required From User
+1. **Google Cloud Console:** Create Web + Android (`com.yosef.gainline` + debug/release SHA-1) OAuth Client IDs, publish OAuth consent screen (see `/docs/auth-setup.md` & `/docs/ANDROID.md`).
+2. **Supabase Dashboard:** Apply migrations `0001`–`0013`, deploy `delete-account` Edge Function, set Site URL, Redirect URLs (Vercel + `com.yosef.gainline://auth/callback`), Google Provider, Email Confirmation, MFA, Manual Linking (see `/docs/DEPLOY.md` & `/docs/auth-setup.md`).
+3. **Vercel:** Import repo, set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY` (and optional `PUBLIC_GOOGLE_WEB_CLIENT_ID`), deploy.
+4. **Release Keystore & GitHub Release:** Generate keystore locally (`keytool`), create `android/keystore.properties`, run `pnpm android:build:release`, publish `gainline.apk` + `.sha256` to GitHub Releases, push updated `static/version.json` (see `/docs/RELEASE.md`).
+5. **Android Developer Verification:** Register `com.yosef.gainline` + signed APK in Android Developer Console before wide APK distribution (see `/docs/ANDROID_VERIFICATION.md`).
+6. **Legal:** Have a lawyer review `/legal` before commercial launch.

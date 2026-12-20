@@ -1,4 +1,4 @@
-# Deploying TrackFuel (Vercel + Supabase)
+# Deploying GainLine (Vercel + Supabase)
 
 ## 1. Push to GitHub
 ```bash
@@ -6,7 +6,7 @@ git push -u origin main
 ```
 
 ## 2. Import into Vercel
-1. Go to [vercel.com/new](https://vercel.com/new) and import your `TrackFuel` GitHub repository.
+1. Go to [vercel.com/new](https://vercel.com/new) and import your `GainLine` GitHub repository.
 2. Framework preset: **SvelteKit** (or leave auto-detected; `vercel.json` sets `buildCommand: "pnpm build"` and `outputDirectory: "build"`).
 3. Add the **two required public environment variables** (from Supabase Project Settings → API):
    - `PUBLIC_SUPABASE_URL` = `https://<your-project-ref>.supabase.co`
@@ -46,7 +46,7 @@ supabase functions deploy delete-account
 
 ## 5. Post-Deploy Verification Checklist
 - [ ] **Sign up:** Create an email + password account and confirm verification email arrives and redirects to `/auth/callback`.
-- [ ] **Sign in with Google:** Click "Continue with Google", complete OAuth, land back in TrackFuel signed in.
+- [ ] **Sign in with Google:** Click "Continue with Google", complete OAuth, land back in GainLine signed in.
 - [ ] **Deep links:** Refresh `/workout/history`, `/exercises/barbell-bench-press`, and `/download` directly — no 404.
 - [ ] **Install to Home Screen (PWA):** Verify install prompt / "Add to Home Screen" works and opens in standalone mode.
 - [ ] **Offline reload:** Toggle Airplane mode / Offline in DevTools and reload — app shell loads from the service worker and reads from IndexedDB.

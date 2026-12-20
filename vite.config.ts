@@ -22,8 +22,8 @@ export default defineConfig({
       {
         registerType: 'autoUpdate',
         manifest: {
-          name: 'TrackFuel',
-          short_name: 'TrackFuel',
+          name: 'GainLine',
+          short_name: 'GainLine',
           description: 'Adaptive nutrition, lifting, cardio, and training engine.',
           start_url: './',
           scope: './',

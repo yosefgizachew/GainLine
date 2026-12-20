@@ -13,4 +13,5 @@
 - **Deploy Part 3 (Steps Feature + `/lib/steps` + Steps CSV + Progress/Home UI):** DONE (`77/77` tests, `0` check errors, build PASS).
 - **Deploy Part 4 (Capacitor Android + iOS, Native `/lib/platform`, Native Google Sign-In, `/docs/ANDROID.md`):** DONE (`0` check errors, build PASS).
 - **Deploy Part 5 (Signed Release APK, `/download`, `/version.json`, `/docs/RELEASE.md`, `/docs/ANDROID_VERIFICATION.md`):** DONE (`0` check errors, build PASS).
-- **Next:** Part 6 (International-first fixes: GainLine rebrand, cuisine packs, search ranking, region/formats, i18n, `/docs/FOOD_DATA.md`, legal).
+- **Part 6 (International-First Fixes & `GainLine` Rebrand):** DONE (`81/81` tests, `0` check errors, build PASS).
+- **Ready for:** Manual Vercel/Supabase/Google/Keystore/Release steps (see `PHASE_REPORT.md`).

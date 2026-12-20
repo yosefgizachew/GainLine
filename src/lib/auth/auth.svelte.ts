@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js';
+import { APP_NAME } from '#lib/brand';
 import { idbClearAll } from '#lib/db/idb';
 import { getSupabase, isSupabaseConfigured } from '#lib/db/supabase';
 import type { AuthIdentitySummary, AuthProvider, AuthProviderId, AuthResult, AuthUser } from './providers';
@@ -387,7 +388,7 @@ class AuthState {
     if (!supabase) return { factorId: null, qrCode: null, secret: null, error: 'Cloud auth not configured.' };
     const { data, error } = await supabase.auth.mfa.enroll({
       factorType: 'totp',
-      friendlyName: 'TrackFuel Authenticator',
+      friendlyName: `${APP_NAME} Authenticator`,
     });
     if (error || !data) {
       return { factorId: null, qrCode: null, secret: null, error: mapAuthError(error?.message) };

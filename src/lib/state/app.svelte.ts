@@ -24,12 +24,18 @@ import type {
   ThemeMode,
   WeightLogRecord,
 } from '#lib/db/types';
+import { APP_NAME } from '#lib/brand';
 import {
+  type CuisinePackId,
   DEFAULT_ETHIOPIAN_PRESETS,
   type EthiopianPreset,
   mergePresetOverrides,
   type PresetOverrideMap,
 } from '#lib/foodPresets/index';
+import {
+  detectDefaultRegionSettings,
+  type RegionSettings,
+} from '#lib/i18n/region';
 import { getPlatform } from '#lib/platform/index';
 import { todayIso, type UnitSystem, uuid } from '#lib/units/convert';
 
@@ -51,6 +57,8 @@ class AppState {
   savedMeals = $state<SavedMealRecord[]>([]);
   checkins = $state<CheckinRecord[]>([]);
   presetOverrides = $state<PresetOverrideMap>({});
+  enabledCuisinePacks = $state<CuisinePackId[]>([]);
+  region = $state<RegionSettings>(detectDefaultRegionSettings());
 
   selectedDate = $state<string>(todayIso());
   theme = $state<ThemeMode>('dark');
@@ -167,7 +175,7 @@ class AppState {
     this.loading = true;
     try {
       const userId = authState.user?.id;
-      const [profiles, weights, foods, customFoods, savedMeals, checkins, outboxCount, presetMeta] =
+      const [profiles, weights, foods, customFoods, savedMeals, checkins, outboxCount, presetMeta, packsMeta, regionMeta] =
         await Promise.all([
           idbGetAll<ProfileRecord>('profiles'),
           idbGetAll<WeightLogRecord>('weight_logs'),
@@ -177,6 +185,8 @@ class AppState {
           idbGetAll<CheckinRecord>('weekly_checkins'),
           getOutboxCount(),
           idbGet<{ key: string; value: PresetOverrideMap }>('meta', 'ethiopian_preset_overrides'),
+          idbGet<{ key: string; value: CuisinePackId[] }>('meta', 'enabled_cuisine_packs_v1'),
+          idbGet<{ key: string; value: RegionSettings }>('meta', 'region_settings_v1'),
         ]);
 
       const own = <T extends { user_id: string }>(arr: T[]): T[] =>
@@ -190,6 +200,8 @@ class AppState {
       this.checkins = own(checkins).sort((a, b) => b.date.localeCompare(a.date));
       this.pendingOutbox = outboxCount;
       this.presetOverrides = presetMeta?.value ?? {};
+      this.enabledCuisinePacks = packsMeta?.value ?? [];
+      this.region = regionMeta?.value ?? detectDefaultRegionSettings();
 
       if (this.profile?.theme) {
         this.applyTheme(this.profile.theme);
@@ -660,10 +672,27 @@ class AppState {
     await idbPut('meta', { key: 'ethiopian_preset_overrides', value: next });
   }
 
+  async setCuisinePacks(packs: CuisinePackId[]): Promise<void> {
+    this.enabledCuisinePacks = [...new Set(packs)];
+    await idbPut('meta', { key: 'enabled_cuisine_packs_v1', value: $state.snapshot(this.enabledCuisinePacks) });
+  }
+
+  async toggleCuisinePack(packId: CuisinePackId, enabled: boolean): Promise<void> {
+    const next = enabled
+      ? [...new Set([...this.enabledCuisinePacks, packId])]
+      : this.enabledCuisinePacks.filter((id) => id !== packId);
+    await this.setCuisinePacks(next);
+  }
+
+  async setRegionSettings(patch: Partial<RegionSettings>): Promise<void> {
+    this.region = { ...this.region, ...patch };
+    await idbPut('meta', { key: 'region_settings_v1', value: $state.snapshot(this.region) });
+  }
+
   exportJson(): string {
     return JSON.stringify(
       {
-        app: 'TrackFuel',
+        app: APP_NAME,
         exportedAt: nowIso(),
         profile: this.profile,
         weights: this.weights,

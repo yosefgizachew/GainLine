@@ -1,8 +1,11 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
+import { APP_NAME } from '#lib/brand';
 import { getPlanId } from '#lib/entitlements/index';
 import { formatExerciseName, type ExerciseNameStyle } from '#lib/exercises/index';
+import { CUISINE_PACKS, type CuisinePackId } from '#lib/foodPresets/packs';
+import { COUNTRY_OPTIONS, type FirstDayOfWeek } from '#lib/i18n/region';
 import { getPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
@@ -11,6 +14,8 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
 import ThemeToggle from '../../components/ThemeToggle.svelte';
+import PickerSheet from '../../components/ui/PickerSheet.svelte';
+import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
 import Switch from '../../components/ui/Switch.svelte';
 
 let confirmDelete = $state(false);
@@ -25,6 +30,7 @@ let newPwInput = $state('');
 let mfaFactors = $state<Array<{ id: string; friendly_name?: string; status: string }>>([]);
 let totpEnroll = $state<{ factorId: string; qrCode: string; secret: string } | null>(null);
 let totpCode = $state('');
+let countryPickerOpen = $state(false);
 
 onMount(() => {
   void liftingState.ensureLoaded();
@@ -242,6 +248,73 @@ async function handleChangePassword(e: SubmitEvent) {
         onchange={(v) => void liftingState.setPartialTrackingSettings({ countPartialsAsHalfVolume: v })}
       />
     </div>
+
+    <!-- Food > Cuisine Packs -->
+    <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+      <div>
+        <p class="text-sm font-semibold">Food · Cuisine Packs</p>
+        <p class="text-xs text-[var(--text-muted)]">Enable regional food packs to surface them in food search. All packs start off by default.</p>
+      </div>
+      <div class="space-y-2">
+        {#each CUISINE_PACKS as pack (pack.id)}
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5">
+            <Switch
+              checked={appState.enabledCuisinePacks.includes(pack.id)}
+              label={`${pack.name} (${pack.regionLabel})`}
+              onchange={(v) => void appState.toggleCuisinePack(pack.id as CuisinePackId, v)}
+            />
+            <p class="text-[11px] text-[var(--text-muted)] mt-0.5">{pack.description}</p>
+          </div>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Region & Formats -->
+    <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+      <div>
+        <p class="text-sm font-semibold">Country &amp; Formats</p>
+        <p class="text-xs text-[var(--text-muted)]">Auto-detected from device locale; affects Open Food Facts results and date/number formatting.</p>
+      </div>
+      <SelectTrigger
+        label="Country / Region"
+        valueLabel={COUNTRY_OPTIONS.find((c) => c.code === appState.region.countryCode)?.name ?? appState.region.countryCode}
+        onclick={() => (countryPickerOpen = true)}
+      />
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <p class="text-[11px] text-[var(--text-muted)] mb-1">First day of week</p>
+          <div class="grid grid-cols-3 gap-1">
+            {#each (['monday', 'sunday', 'saturday'] as FirstDayOfWeek[]) as d (d)}
+              <button
+                type="button"
+                onclick={() => void appState.setRegionSettings({ firstDayOfWeek: d })}
+                class="h-9 rounded-xl border text-[11px] font-semibold capitalize cursor-pointer {appState.region.firstDayOfWeek === d
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+              >
+                {d.slice(0, 3)}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div>
+          <p class="text-[11px] text-[var(--text-muted)] mb-1">Time format</p>
+          <div class="grid grid-cols-2 gap-1">
+            {#each (['12h', '24h'] as const) as tf (tf)}
+              <button
+                type="button"
+                onclick={() => void appState.setRegionSettings({ timeFormat: tf })}
+                class="h-9 rounded-xl border text-[11px] font-semibold cursor-pointer {appState.region.timeFormat === tf
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+              >
+                {tf}
+              </button>
+            {/each}
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Sync -->
@@ -307,7 +380,7 @@ async function handleChangePassword(e: SubmitEvent) {
           </div>
         {/if}
         <div class="min-w-0">
-          <p class="text-sm font-semibold truncate">{authState.user?.displayName || 'TrackFuel Athlete'}</p>
+          <p class="text-sm font-semibold truncate">{authState.user?.displayName || `${APP_NAME} Athlete`}</p>
           <p class="text-xs text-[var(--text-muted)] truncate">
             {authState.user?.email ?? 'Local profile (no email linked)'}
           </p>
@@ -532,6 +605,22 @@ async function handleChangePassword(e: SubmitEvent) {
 
   <!-- Medical disclaimer -->
   <p class="px-2 text-[11px] leading-relaxed text-[var(--text-subtle)] text-center">
-    TrackFuel is a personal nutrition and training tracking tool, not medical advice. Consult a qualified healthcare professional before making significant dietary or exercise changes.
+    {APP_NAME} is a personal nutrition and training tracking tool, not medical advice. Consult a qualified healthcare professional before making significant dietary or exercise changes.
   </p>
 </div>
+
+<PickerSheet
+  open={countryPickerOpen}
+  title="Country / Region"
+  searchable={true}
+  value={appState.region.countryCode}
+  options={COUNTRY_OPTIONS.map((c) => ({ value: c.code, label: c.name, subtitle: c.code }))}
+  onSelect={(code) => {
+    const found = COUNTRY_OPTIONS.find((c) => c.code === code);
+    void appState.setRegionSettings({
+      countryCode: code,
+      ...(found ? { firstDayOfWeek: found.defaultFirstDay } : {}),
+    });
+  }}
+  onClose={() => (countryPickerOpen = false)}
+/>
