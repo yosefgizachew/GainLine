@@ -6,4 +6,5 @@
   - *Waiting on user (manual dashboard steps):* Google Cloud OAuth Client ID/Secret, Supabase Google Provider + Email Confirmation + MFA + Redirect URLs + Edge Function deploy (`delete-account`), documented in `/docs/auth-setup.md`.
 - **Part C (Partial Reps):** DONE (`61/61` tests, `0` check errors, build PASS).
 - **Part D (Weekly Program & Targets):** DONE (`64/64` tests, `0` check errors, build PASS).
-- **Next:** Part E (Beginner plan builder).
+- **Part E (Beginner Plan Builder):** DONE (`69/69` tests, `0` check errors, build PASS).
+- **Next:** Part B (Multi-step onboarding).
