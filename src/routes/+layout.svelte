@@ -4,6 +4,8 @@ import { pwaInfo } from 'virtual:pwa-info';
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
 import { resolveRouteGuard } from '#lib/auth/security';
+import { getSupabase } from '#lib/db/supabase';
+import { initPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
 import { goto, onNavigate } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -64,6 +66,16 @@ onMount(() => {
   }
 
   void (async () => {
+    await initPlatform((url) => {
+      if (url.includes('auth/callback')) {
+        const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
+        const code = parsed.searchParams.get('code');
+        const supabase = getSupabase();
+        if (code && supabase) {
+          void supabase.auth.exchangeCodeForSession(code).then(() => authState.init());
+        }
+      }
+    });
     await authState.init();
     await appState.loadFromCache();
     if (authState.user && !authState.user.isLocalOnly) {

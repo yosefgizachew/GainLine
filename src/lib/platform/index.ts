@@ -2,15 +2,32 @@ import type { PlatformBridge } from './types';
 import { webPlatform } from './web';
 
 let activePlatform: PlatformBridge = webPlatform;
+let initialized = false;
 
 /**
- * Swap in a Capacitor implementation in Phase 8 without touching app code.
+ * Swap in a Capacitor implementation when running inside a native container.
  */
 export function setPlatform(bridge: PlatformBridge): void {
   activePlatform = bridge;
 }
 
 export function getPlatform(): PlatformBridge {
+  return activePlatform;
+}
+
+export async function initPlatform(onDeepLinkUrl?: (url: string) => void): Promise<PlatformBridge> {
+  if (initialized) return activePlatform;
+  initialized = true;
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (Capacitor.isNativePlatform()) {
+      const mod = await import('./capacitor');
+      activePlatform = mod.createCapacitorPlatform();
+      await mod.wireCapacitorRuntime(onDeepLinkUrl);
+    }
+  } catch {
+    // Web fallback
+  }
   return activePlatform;
 }
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GainLine</string>
+    <string name="title_activity_main">GainLine</string>
+    <string name="package_name">com.yosef.gainline</string>
+    <string name="custom_url_scheme">com.yosef.gainline</string>
+</resources>

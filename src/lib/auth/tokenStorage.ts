@@ -1,9 +1,19 @@
 /**
- * Webview-safe storage adapter for Supabase PKCE auth.
- * Avoids cookie dependency so Capacitor Android/iOS WebViews work identically to web.
+ * Webview- and Capacitor-safe storage adapter for Supabase PKCE auth.
+ * Uses @capacitor/preferences on native Android/iOS and localStorage on web.
  */
 export const webviewStorage = {
-  getItem(key: string): string | null {
+  async getItem(key: string): Promise<string | null> {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const { Preferences } = await import('@capacitor/preferences');
+        const { value } = await Preferences.get({ key });
+        return value;
+      }
+    } catch {
+      // Fallback to localStorage
+    }
     if (typeof localStorage === 'undefined') return null;
     try {
       return localStorage.getItem(key);
@@ -11,7 +21,17 @@ export const webviewStorage = {
       return null;
     }
   },
-  setItem(key: string, value: string): void {
+  async setItem(key: string, value: string): Promise<void> {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const { Preferences } = await import('@capacitor/preferences');
+        await Preferences.set({ key, value });
+        return;
+      }
+    } catch {
+      // Fallback to localStorage
+    }
     if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(key, value);
@@ -19,7 +39,17 @@ export const webviewStorage = {
       // Ignore quota or privacy mode errors
     }
   },
-  removeItem(key: string): void {
+  async removeItem(key: string): Promise<void> {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const { Preferences } = await import('@capacitor/preferences');
+        await Preferences.remove({ key });
+        return;
+      }
+    } catch {
+      // Fallback to localStorage
+    }
     if (typeof localStorage === 'undefined') return;
     try {
       localStorage.removeItem(key);

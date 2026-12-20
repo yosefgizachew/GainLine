@@ -1,0 +1,180 @@
+import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { Keyboard, KeyboardResize } from '@capacitor/keyboard';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { Share } from '@capacitor/share';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import type { HapticImpact, PlatformBridge } from './types';
+
+function readCssInset(name: string): number {
+  if (typeof getComputedStyle === 'undefined') return 0;
+  const val = getComputedStyle(document.documentElement).getPropertyValue(name);
+  const parsed = Number.parseFloat(val);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function createCapacitorPlatform(): PlatformBridge {
+  const platformName = Capacitor.getPlatform() === 'ios' ? 'capacitor-ios' : 'capacitor-android';
+
+  return {
+    name: platformName,
+    haptics: {
+      async impact(style: HapticImpact = 'light') {
+        try {
+          if (style === 'success' || style === 'warning' || style === 'error') {
+            const type =
+              style === 'success'
+                ? NotificationType.Success
+                : style === 'warning'
+                  ? NotificationType.Warning
+                  : NotificationType.Error;
+            await Haptics.notification({ type });
+          } else {
+            const impactStyle =
+              style === 'heavy'
+                ? ImpactStyle.Heavy
+                : style === 'medium'
+                  ? ImpactStyle.Medium
+                  : ImpactStyle.Light;
+            await Haptics.impact({ style: impactStyle });
+          }
+        } catch {
+          // Ignore on devices without vibrator
+        }
+      },
+    },
+    camera: {
+      isAvailable() {
+        return true;
+      },
+      async scanBarcode() {
+        return null;
+      },
+    },
+    share: {
+      async shareText(title: string, text: string) {
+        try {
+          await Share.share({ title, text });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+    files: {
+      async saveFile(filename: string, content: string, _mimeType: string) {
+        const res = await Filesystem.writeFile({
+          path: filename,
+          data: content,
+          directory: Directory.Cache,
+          encoding: Encoding.UTF8,
+        });
+        await Share.share({
+          title: filename,
+          url: res.uri,
+        });
+      },
+      async pickFile(accept = '.csv,.json,text/csv,application/json') {
+        return new Promise((resolve) => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = accept;
+          input.onchange = async () => {
+            const file = input.files?.[0];
+            if (!file) return resolve(null);
+            resolve({ name: file.name, content: await file.text() });
+          };
+          input.click();
+        });
+      },
+    },
+    notifications: {
+      async requestPermission() {
+        const res = await LocalNotifications.requestPermissions();
+        return res.display === 'granted' ? 'granted' : res.display === 'denied' ? 'denied' : 'default';
+      },
+      async scheduleLocal(title: string, body: string, at: Date) {
+        await LocalNotifications.schedule({
+          notifications: [
+            {
+              id: Math.floor(Date.now() % 2147483647),
+              title,
+              body,
+              schedule: { at },
+            },
+          ],
+        });
+      },
+    },
+    statusBar: {
+      async setTheme(theme: 'dark' | 'light') {
+        try {
+          await StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light });
+          await StatusBar.setBackgroundColor({ color: theme === 'dark' ? '#09090b' : '#f8fafc' });
+        } catch {
+          // Ignore on unsupported devices
+        }
+      },
+    },
+    safeArea: {
+      getInsets() {
+        return {
+          top: readCssInset('--sat'),
+          right: readCssInset('--sar'),
+          bottom: readCssInset('--sab'),
+          left: readCssInset('--sal'),
+        };
+      },
+    },
+  };
+}
+
+let listenersWired = false;
+
+export async function wireCapacitorRuntime(onDeepLinkUrl?: (url: string) => void): Promise<void> {
+  if (listenersWired || !Capacitor.isNativePlatform()) return;
+  listenersWired = true;
+
+  try {
+    await Keyboard.setResizeMode({ mode: KeyboardResize.Body });
+  } catch {
+    // Ignore on desktop/unsupported
+  }
+
+  void App.addListener('backButton', ({ canGoBack }) => {
+    if (canGoBack && typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back();
+    } else {
+      void App.exitApp();
+    }
+  });
+
+  void App.addListener('appUrlOpen', ({ url }) => {
+    void Browser.close().catch(() => {});
+    onDeepLinkUrl?.(url);
+  });
+}
+
+export async function nativeGoogleIdToken(webClientId?: string): Promise<string | null> {
+  if (!Capacitor.isNativePlatform() || !webClientId) return null;
+  const { SocialLogin } = await import('@capgo/capacitor-social-login');
+  await SocialLogin.initialize({
+    google: {
+      webClientId,
+      mode: 'online',
+    },
+  });
+  const res = await SocialLogin.login({
+    provider: 'google',
+    options: { scopes: ['email', 'profile'] },
+  });
+  const result = res.result as { idToken?: string | null };
+  return result?.idToken ?? null;
+}
+
+export async function openSystemBrowser(url: string): Promise<void> {
+  await Browser.open({ url });
+}

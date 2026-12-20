@@ -196,6 +196,40 @@ class AuthState {
   }
 
   async signInWithGoogle(nextPath = '/'): Promise<{ error: string | null }> {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const supabase = getSupabase();
+        if (!supabase) return { error: 'Cloud auth is not configured yet.' };
+        const webClientId = import.meta.env.PUBLIC_GOOGLE_WEB_CLIENT_ID as string | undefined;
+        const { nativeGoogleIdToken, openSystemBrowser } = await import('#lib/platform/capacitor');
+        try {
+          const idToken = await nativeGoogleIdToken(webClientId);
+          if (idToken) {
+            const { error } = await supabase.auth.signInWithIdToken({
+              provider: 'google',
+              token: idToken,
+            });
+            return { error: error ? mapAuthError(error.message) : null };
+          }
+        } catch {
+          // Fall back to system-browser OAuth below
+        }
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: 'com.yosef.gainline://auth/callback',
+            skipBrowserRedirect: true,
+          },
+        });
+        if (error) return { error: mapAuthError(error.message) };
+        if (data?.url) await openSystemBrowser(data.url);
+        return { error: null };
+      }
+    } catch {
+      // Web path below
+    }
+
     const res = await googleOAuthProvider.signIn({
       email: '',
       password: '',
