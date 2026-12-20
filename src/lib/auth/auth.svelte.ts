@@ -36,7 +36,12 @@ function mapSupabaseUser(u: User, aal: 'aal1' | 'aal2' = 'aal1'): AuthUser {
 function callbackUrl(nextPath = '/'): string {
   if (typeof window === 'undefined') return '';
   const safeNext = isAllowedRedirectPath(nextPath);
-  return `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+  try {
+    sessionStorage.setItem('gainline_auth_next', safeNext);
+  } catch {
+    // Ignore storage errors
+  }
+  return `${window.location.origin}/auth/callback`;
 }
 
 export const emailPasswordProvider: AuthProvider = {

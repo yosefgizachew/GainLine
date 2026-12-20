@@ -101,10 +101,33 @@ export function mapAuthErrorDetailed(rawMessage: string | null | undefined): Map
       message: 'The sign-in service encountered a temporary error. Please verify your auth provider setup and try again.',
     };
   }
-  if (low.includes('access_denied') || low.includes('user denied') || low.includes('canceled')) {
+  if (
+    low.includes('access_blocked') ||
+    low.includes('test user') ||
+    low.includes('org_internal') ||
+    low.includes('not been verified')
+  ) {
     return {
-      code: 'AUTH-110',
+      code: 'AUTH-G03',
+      message: 'Google access is blocked while the OAuth app is in Testing. Add your email as a Test User or publish the app in Google Cloud.',
+    };
+  }
+  if (low.includes('access_denied') || low.includes('user denied') || low.includes('canceled') || low.includes('cancelled')) {
+    return {
+      code: 'AUTH-G04',
       message: 'Sign-in was canceled before completion.',
+    };
+  }
+  if (low.includes('weak_password') || low.includes('password should be at least')) {
+    return {
+      code: 'AUTH-113',
+      message: 'Password is too weak. Use at least 8 characters with uppercase, lowercase, and a number or symbol.',
+    };
+  }
+  if (low.includes('popup') || low.includes('blocked')) {
+    return {
+      code: 'AUTH-114',
+      message: 'Sign-in popup or redirect was blocked by the browser. Allow popups/redirects and try again.',
     };
   }
   if (low.includes('same_password') || low.includes('different from the old')) {

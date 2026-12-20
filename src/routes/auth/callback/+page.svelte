@@ -4,7 +4,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { resolve } from '$app/paths';
 import { authState } from '#lib/auth/auth.svelte';
-import { mapAuthErrorDetailed, parseOAuthCallbackParams } from '#lib/auth/security';
+import { isAllowedRedirectPath, mapAuthErrorDetailed, parseOAuthCallbackParams } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
@@ -12,7 +12,6 @@ import { appState } from '#lib/state/app.svelte';
 let status = $state('Completing sign-in...');
 let error = $state<string | null>(null);
 let errorCode = $state<string | null>(null);
-const isDev = import.meta.env.DEV;
 
 onMount(async () => {
   const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
@@ -44,11 +43,20 @@ onMount(async () => {
     }
   }
 
+  let storedNext = '/';
+  try {
+    storedNext = isAllowedRedirectPath(sessionStorage.getItem('gainline_auth_next'));
+    sessionStorage.removeItem('gainline_auth_next');
+  } catch {
+    // Ignore
+  }
+  const targetNext = parsed.next !== '/' ? parsed.next : storedNext;
+
   await authState.init();
   await appState.loadFromCache();
   await appState.syncNow();
-  await attachPendingOnboardingDraft();
-  const dest = appState.profile?.onboarding_completed ? parsed.next : '/onboarding';
+  const attached = await attachPendingOnboardingDraft();
+  const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
   await goto(resolve(dest as '/'), { replaceState: true });
 });
 </script>
@@ -57,8 +65,8 @@ onMount(async () => {
   <p class="text-sm font-semibold">{status}</p>
   {#if error}
     <p class="text-xs text-[var(--danger)] max-w-sm">{error}</p>
-    {#if isDev && errorCode}
-      <p class="text-[10px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
+    {#if errorCode}
+      <p class="text-[11px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
     {/if}
     <a href={resolve('/auth')} class="text-xs font-semibold text-[var(--accent)] underline">Back to sign in</a>
   {/if}

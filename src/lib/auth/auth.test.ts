@@ -59,7 +59,7 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
       ).toBe(pathname === '/' ? '/auth' : `/auth?next=${encodeURIComponent(pathname)}`);
     }
 
-    for (const publicPath of ['/onboarding', '/auth', '/auth/callback', '/auth/reset-password', '/legal', '/download']) {
+    for (const publicPath of ['/onboarding', '/auth', '/auth/callback', '/auth/diagnostics', '/auth/reset', '/auth/reset-password', '/legal', '/download']) {
       expect(
         resolveRouteGuard({
           initialized: true,
@@ -123,12 +123,23 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     const internal = mapAuthErrorDetailed('something went wrong, internal error');
     expect(internal.code).toBe('AUTH-109');
     expect(internal.message).not.toContain('internal error');
+
+    const blocked = mapAuthErrorDetailed('access_blocked: not a test user');
+    expect(blocked.code).toBe('AUTH-G03');
+    expect(blocked.message).toContain('Test User');
+
+    const weak = mapAuthErrorDetailed('weak_password');
+    expect(weak.code).toBe('AUTH-113');
   });
 
   it('parses OAuth callback URL error and code params safely', () => {
     const errRes = parseOAuthCallbackParams('?error=access_denied&error_description=User+denied+access', '');
-    expect(errRes.errorCode).toBe('AUTH-110');
+    expect(errRes.errorCode).toBe('AUTH-G04');
     expect(errRes.friendlyError).toContain('canceled');
+
+    const hashErr = parseOAuthCallbackParams('', '#error=access_blocked&error_description=not+a+test+user');
+    expect(hashErr.errorCode).toBe('AUTH-G03');
+    expect(hashErr.friendlyError).toContain('Test User');
 
     const provRes = parseOAuthCallbackParams('?error=server_error&error_description=provider+is+not+enabled', '');
     expect(provRes.errorCode).toBe('AUTH-106');

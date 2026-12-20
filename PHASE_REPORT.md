@@ -138,3 +138,12 @@
   - `src/routes/+page.svelte:70,481` (`cardSettings` IDB merge could keep duplicate card IDs; `recentPrs` keyed by `exerciseId + dateIso` could collide on same-day PRs -> guarded with `assertUniqueKeys` and composite key).
   - `src/lib/foods/search.ts:126` & `src/routes/foods/+page.svelte:286,569` & `src/components/QuickLogSheet.svelte:102,373`: merged `recent`/`favorite`/`custom`/`cuisine`/`usda`/`openfoodfacts` hits only deduped by name, not `id`, and OFF results without barcodes shared `id` -> now deduped with `assertUniqueKeys(..., '${h.source}:${h.id}')` and keyed by `${hit.source}:${hit.id}`.
   - `src/routes/dashboard/+page.svelte:219`, `src/routes/exercises/[slug]/+page.svelte:337,377,397`, `src/components/ExerciseMediaPlayer.svelte:42`, `src/routes/photo/+page.svelte:412`, `src/components/SectionCsvSheet.svelte:613,632`, `src/routes/workout/history/+page.svelte:287`: non-unique text/URL/muscle keys replaced with composite or deduplicated keys.
+
+## Final Auth Pass (`auth-final`)
+- **Prior `fix-auth-partials` commit:** Verified present at `71764d3`.
+- **Root causes fixed (`file:line`):**
+  - `src/lib/auth/auth.svelte.ts:36`: `callbackUrl` appended `?next=...` to `redirectTo`, which could fail strict redirect matching; now stores `next` in `sessionStorage` (`gainline_auth_next`) and passes exact `${origin}/auth/callback`.
+  - `src/lib/auth/security.ts:104`: `access_blocked` / `not a test user`, `weak_password`, and `popup` blocked errors lacked dedicated actionable mappings (`AUTH-G03`, `AUTH-G04`, `AUTH-113`, `AUTH-114`).
+  - `src/routes/auth/callback/+page.svelte:55`: `errorCode` was hidden behind `isDev`; now always displays visible short error code on OAuth error screens and routes attached drafts to `/`.
+  - Added public `/auth/diagnostics` (`src/routes/auth/diagnostics/+page.svelte`), `/auth/reset` alias (`src/routes/auth/reset/+page.svelte`), and `/docs/AUTH_SETUP_NOW.md` with exact live dashboard values.
+- **SQL migrations:** Reviewed `0001`–`0013` (`0009` has no `auth.users` trigger; profile creation is client-side idempotent upsert with `onConflict: 'user_id'`). No new SQL migration required.
