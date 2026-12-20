@@ -308,4 +308,7 @@ async function useLocal() {
   <p class="text-center text-[11px] text-[var(--text-subtle)]">
     By continuing, you agree to our <a href={resolve('/legal')} class="underline">Terms &amp; Privacy Policy</a>.
   </p>
+  <p class="text-center text-xs text-[var(--text-muted)]">
+    <a href={resolve('/download')} class="underline font-medium">Get the Android APK or install on iPhone</a>
+  </p>
 </div>

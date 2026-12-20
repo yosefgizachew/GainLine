@@ -68,6 +68,7 @@ const ALLOWED_INTERNAL_PREFIXES = [
   '/training',
   '/photo',
   '/onboarding',
+  '/download',
 ];
 
 /**
@@ -111,7 +112,10 @@ export function resolveRouteGuard(opts: {
   pathname: string;
 }): { redirectTo: string | null } {
   if (!opts.initialized || opts.loading) return { redirectTo: null };
-  const isAuth = opts.pathname.startsWith('/auth') || opts.pathname.startsWith('/legal');
+  const isAuth =
+    opts.pathname.startsWith('/auth') ||
+    opts.pathname.startsWith('/legal') ||
+    opts.pathname.startsWith('/download');
   const isOnboarding = opts.pathname.startsWith('/onboarding');
 
   if (!opts.hasUser && !isAuth) {

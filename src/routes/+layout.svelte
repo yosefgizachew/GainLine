@@ -7,6 +7,7 @@ import { resolveRouteGuard } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { initPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
+import { checkAppUpdate, type UpdateCheckResult } from '#lib/update/versionCheck';
 import { goto, onNavigate } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
@@ -16,6 +17,7 @@ import Toast from '../components/Toast.svelte';
 let { children } = $props();
 const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
 let swUpdateReady = $state(false);
+let appUpdate = $state<UpdateCheckResult | null>(null);
 
 onNavigate((navigation) => {
   if (!document.startViewTransition) return;
@@ -77,6 +79,11 @@ onMount(() => {
       }
     });
     await authState.init();
+    void checkAppUpdate().then((res) => {
+      if (res && (res.updateAvailable || res.forceUpdate)) {
+        appUpdate = res;
+      }
+    });
     await appState.loadFromCache();
     if (authState.user && !authState.user.isLocalOnly) {
       await appState.syncNow();
@@ -110,6 +117,7 @@ const showNav = $derived(
     Boolean(appState.profile?.onboarding_completed) &&
     !page.url.pathname.startsWith('/auth') &&
     !page.url.pathname.startsWith('/legal') &&
+    !page.url.pathname.startsWith('/download') &&
     !page.url.pathname.startsWith('/onboarding'),
 );
 </script>
@@ -127,29 +135,52 @@ const showNav = $derived(
       <p class="text-sm font-medium text-[var(--text-muted)]">Loading TrackFuel...</p>
     </div>
   {:else}
-    {#if swUpdateReady}
-      <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
-        <span class="font-medium text-[var(--accent)]">New version available</span>
-        <button
-          type="button"
-          onclick={() => window.location.reload()}
-          class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold"
-        >
-          Reload
-        </button>
+    {#if appUpdate?.forceUpdate}
+      <div class="min-h-screen flex items-center justify-center p-6">
+        <div class="max-w-sm w-full rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 space-y-4 text-center">
+          <h1 class="text-xl font-bold">Update Required</h1>
+          <p class="text-sm text-[var(--text-muted)]">
+            GainLine v{appUpdate.latestVersion} is required to continue. Please install the latest version.
+          </p>
+          <a
+            href={resolve('/download')}
+            class="w-full h-12 rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm flex items-center justify-center"
+          >
+            Go to Download
+          </a>
+        </div>
       </div>
+    {:else}
+      {#if appUpdate?.updateAvailable}
+        <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-[var(--accent)]">GainLine v{appUpdate.latestVersion} available</span>
+          <a href={resolve('/download')} class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold">Update</a>
+        </div>
+      {/if}
+      {#if swUpdateReady}
+        <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-[var(--accent)]">New version available</span>
+          <button
+            type="button"
+            onclick={() => window.location.reload()}
+            class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold"
+          >
+            Reload
+          </button>
+        </div>
+      {/if}
+      {#if !appState.isOnline}
+        <div class="bg-[var(--warn)]/15 border-b border-[var(--warn)]/40 px-4 py-1.5 text-center text-xs font-medium text-[var(--warn)]">
+          Offline mode — changes are saved locally and will sync when back online.
+        </div>
+      {/if}
+      <main class="mx-auto max-w-lg px-4 pt-4 {showNav ? 'pb-28' : 'pb-10'}">
+        {@render children()}
+      </main>
+      {#if showNav}
+        <BottomNav />
+      {/if}
+      <Toast />
     {/if}
-    {#if !appState.isOnline}
-      <div class="bg-[var(--warn)]/15 border-b border-[var(--warn)]/40 px-4 py-1.5 text-center text-xs font-medium text-[var(--warn)]">
-        Offline mode — changes are saved locally and will sync when back online.
-      </div>
-    {/if}
-    <main class="mx-auto max-w-lg px-4 pt-4 {showNav ? 'pb-28' : 'pb-10'}">
-      {@render children()}
-    </main>
-    {#if showNav}
-      <BottomNav />
-    {/if}
-    <Toast />
   {/if}
 </div>

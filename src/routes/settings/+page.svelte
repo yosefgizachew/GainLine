@@ -165,6 +165,19 @@ async function handleChangePassword(e: SubmitEvent) {
 
     <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between">
       <div>
+        <p class="text-sm font-semibold">Mobile App</p>
+        <p class="text-xs text-[var(--text-muted)]">Android APK &amp; iPhone Home Screen</p>
+      </div>
+      <a
+        href={resolve('/download')}
+        class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)]"
+      >
+        Download
+      </a>
+    </div>
+
+    <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between">
+      <div>
         <p class="text-sm font-semibold">Plan</p>
         <p class="text-xs text-[var(--text-muted)] capitalize">{getPlanId()} (all features unlocked)</p>
       </div>
