@@ -17,6 +17,7 @@ try {
 const buildTime = new Date().toISOString();
 
 export default defineConfig({
+  envPrefix: ["VITE_", "PUBLIC_"],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __GIT_HASH__: JSON.stringify(gitHash),
