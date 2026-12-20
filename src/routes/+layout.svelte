@@ -13,6 +13,7 @@ import Toast from '../components/Toast.svelte';
 
 let { children } = $props();
 const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
+let swUpdateReady = $state(false);
 
 onNavigate((navigation) => {
   if (!document.startViewTransition) return;
@@ -46,6 +47,21 @@ onMount(() => {
   window.addEventListener('online', handleOnline);
   window.addEventListener('offline', handleOffline);
   window.addEventListener('wheel', handleWheel, { passive: false });
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!reg) return;
+      reg.addEventListener('updatefound', () => {
+        const next = reg.installing;
+        if (!next) return;
+        next.addEventListener('statechange', () => {
+          if (next.state === 'installed' && navigator.serviceWorker.controller) {
+            swUpdateReady = true;
+          }
+        });
+      });
+    });
+  }
 
   void (async () => {
     await authState.init();
@@ -99,6 +115,18 @@ const showNav = $derived(
       <p class="text-sm font-medium text-[var(--text-muted)]">Loading TrackFuel...</p>
     </div>
   {:else}
+    {#if swUpdateReady}
+      <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
+        <span class="font-medium text-[var(--accent)]">New version available</span>
+        <button
+          type="button"
+          onclick={() => window.location.reload()}
+          class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold"
+        >
+          Reload
+        </button>
+      </div>
+    {/if}
     {#if !appState.isOnline}
       <div class="bg-[var(--warn)]/15 border-b border-[var(--warn)]/40 px-4 py-1.5 text-center text-xs font-medium text-[var(--warn)]">
         Offline mode — changes are saved locally and will sync when back online.
