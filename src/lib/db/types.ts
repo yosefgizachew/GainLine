@@ -21,6 +21,16 @@ export interface ProfileRecord {
   fat_g: number;
   estimated_tdee_kcal: number;
   onboarding_completed: boolean;
+  birthday?: string | null;
+  body_fat_pct?: number | null;
+  goal_weight_kg?: number | null;
+  injuries?: string[];
+  avoided_exercises?: string[];
+  nutrition_style?: string;
+  protein_preference?: string;
+  experience_level?: string;
+  preferred_foods?: string[];
+  onboarding_completed_at?: string | null;
   updated_at: string;
 }
 

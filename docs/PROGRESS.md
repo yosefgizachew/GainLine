@@ -7,4 +7,5 @@
 - **Part C (Partial Reps):** DONE (`61/61` tests, `0` check errors, build PASS).
 - **Part D (Weekly Program & Targets):** DONE (`64/64` tests, `0` check errors, build PASS).
 - **Part E (Beginner Plan Builder):** DONE (`69/69` tests, `0` check errors, build PASS).
-- **Next:** Part B (Multi-step onboarding).
+- **Part B (Multi-Step Onboarding):** DONE (`73/73` tests, `0` check errors, build PASS).
+- **Next:** Part F (Capacitor + native Google sign-in, Android first) — start in next run when ready.

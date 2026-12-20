@@ -1,303 +1,713 @@
 <script lang="ts">
-import * as v from 'valibot';
-import {
-  ACTIVITY_LABELS,
-  type ActivityLevel,
-  calculateFormulaTdee,
-  calculateTargetFromTdee,
-  type Goal,
-  normalizeGoalRate,
-  type Sex,
-} from '#lib/adaptive/index';
-import { appState } from '#lib/state/app.svelte';
-import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, type UnitSystem } from '#lib/units/convert';
-import { ProfileInputSchema } from '#lib/validation/schemas';
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
-import Icon from '../../components/Icon.svelte';
-import RangeSlider from '../../components/ui/RangeSlider.svelte';
+  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import Icon from '../../components/Icon.svelte';
+  import RangeSlider from '../../components/ui/RangeSlider.svelte';
+  import { ACTIVITY_LABELS, type ActivityLevel } from '#lib/adaptive/index';
+  import { authState } from '#lib/auth/auth.svelte';
+  import { idbGet, idbPut } from '#lib/db/idb';
+  import { BUILTIN_EXERCISES } from '#lib/exercises/catalog';
+  import { type ExerciseNameStyle, MUSCLE_GROUPS, type MuscleSlug } from '#lib/exercises/types';
+  import {
+    computeOnboardingNutritionPreview,
+    createDefaultOnboardingDraft,
+    type NutritionStyle,
+    type OnboardingDraft,
+    type OnboardingMainGoal,
+    type OnboardingSex,
+    type ProteinPreference,
+  } from '#lib/onboarding/plan';
+  import { getPlatform } from '#lib/platform/index';
+  import { appState } from '#lib/state/app.svelte';
+  import { liftingState } from '#lib/state/lifting.svelte';
+  import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
+  import {
+    type BeginnerEquipmentProfile,
+    type BeginnerExperience,
+    type BeginnerGoal,
+    generateBeginnerPlan,
+  } from '#lib/training/index';
+  import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, type UnitSystem } from '#lib/units/convert';
 
-let units = $state<UnitSystem>('kg');
-let sex = $state<Sex>('male');
-let age = $state('28');
-let heightCmInput = $state('178');
-let heightFt = $state('5');
-let heightIn = $state('10');
-let weightInput = $state('78');
-let activityLevel = $state<ActivityLevel>('moderate');
-let goal = $state<Goal>('lose');
-let rateMag = $state(0.5);
-let error = $state<string | null>(null);
-let saving = $state(false);
+  const DRAFT_KEY = 'onboarding_draft_v1';
+  const TOTAL_STEPS = 16;
 
-function switchUnits(next: UnitSystem) {
-  if (next === units) return;
-  const currentW = Number(weightInput);
-  if (Number.isFinite(currentW) && currentW > 0) {
-    const kg = displayToKg(currentW, units);
-    weightInput = kgToDisplay(kg, next).toFixed(1);
-  }
-  if (next === 'lb') {
-    const cm = Number(heightCmInput) || 178;
-    const fi = cmToFtIn(cm);
+  let draft = $state<OnboardingDraft>(createDefaultOnboardingDraft());
+  let loaded = $state(false);
+  let saving = $state(false);
+  let error = $state<string | null>(null);
+
+  // Editable overrides on step 16
+  let customKcal = $state<number | null>(null);
+  let customProtein = $state<number | null>(null);
+  let customCarbs = $state<number | null>(null);
+  let customFat = $state<number | null>(null);
+  let applyTrainingPlan = $state(true);
+
+  // UI helpers for ft/in & display weight
+  let heightFt = $state('5');
+  let heightIn = $state('9');
+  let weightInput = $state('78');
+  let goalWeightInput = $state('72');
+  let bodyFatInput = $state('');
+
+  const stepMeta: Record<number, { title: string; why: string; optional?: boolean }> = {
+    1: { title: 'What is your main goal?', why: 'Sets your initial calorie direction and training emphasis.' },
+    2: { title: 'Sex for energy calculation', why: 'Used only for the Mifflin-St Jeor BMR formula; Prefer not to say uses an average.' },
+    3: { title: 'When is your birthday?', why: 'Resting energy expenditure shifts gradually with age and keeps teen targets safe.' },
+    4: { title: 'How tall are you?', why: 'Height improves your baseline calorie estimate.' },
+    5: { title: 'Current weight', why: 'Anchors your starting protein and energy targets.', optional: true },
+    6: { title: 'Goal weight & weekly pace', why: 'Determines your daily calorie adjustment and estimated target date.' },
+    7: { title: 'Daily activity outside workouts', why: 'Accounts for walking, standing, and job movement.' },
+    8: { title: 'Training experience', why: 'Tunes starting volume, RIR targets, and progression pace.' },
+    9: { title: 'Priority muscles', why: 'Highlights muscles you want extra focus on.', optional: true },
+    10: { title: 'Weekly schedule', why: 'Fits your workouts into days and minutes you can actually keep.' },
+    11: { title: 'Where will you train?', why: 'Filters exercises to equipment you actually have.' },
+    12: { title: 'Any injuries or limitations?', why: 'Stored privately so your plan avoids aggravating movements.', optional: true },
+    13: { title: 'Nutrition style & food staples', why: 'Shapes your macro split and surfaces familiar food presets.' },
+    14: { title: 'App preferences', why: 'Choose your units, theme, and exercise naming style.' },
+    15: { title: 'Connect health data', why: 'Sync steps and workouts automatically when using the mobile app.', optional: true },
+    16: { title: 'Review your starting plan', why: 'Everything is adjustable now and adapts automatically as you log.' },
+  };
+
+  onMount(async () => {
+    const saved = await idbGet<OnboardingDraft>('meta', DRAFT_KEY);
+    if (saved) {
+      draft = { ...createDefaultOnboardingDraft(), ...saved };
+    }
+    syncInputsFromDraft();
+    loaded = true;
+  });
+
+  function syncInputsFromDraft() {
+    const fi = cmToFtIn(draft.heightCm);
     heightFt = String(fi.feet);
     heightIn = String(fi.inches);
-  } else {
-    const cm = ftInToCm(Number(heightFt) || 5, Number(heightIn) || 10);
-    heightCmInput = String(Math.round(cm));
+    weightInput = kgToDisplay(draft.weightKg, draft.units).toFixed(1);
+    goalWeightInput = kgToDisplay(draft.goalWeightKg, draft.units).toFixed(1);
+    bodyFatInput = draft.bodyFatPct !== null ? String(draft.bodyFatPct) : '';
   }
-  units = next;
-}
 
-const heightCm = $derived(
-  units === 'kg'
-    ? Number(heightCmInput) || 0
-    : ftInToCm(Number(heightFt) || 0, Number(heightIn) || 0),
-);
-const weightKg = $derived(displayToKg(Number(weightInput) || 0, units));
-const previewTdee = $derived(
-  weightKg > 25 && heightCm > 80 && Number(age) >= 13
-    ? calculateFormulaTdee(sex, weightKg, heightCm, Number(age), activityLevel)
-    : 0,
-);
-const previewTarget = $derived(
-  previewTdee > 0 ? calculateTargetFromTdee(previewTdee, normalizeGoalRate(goal, rateMag)) : 0,
-);
-
-async function submit(e: SubmitEvent) {
-  e.preventDefault();
-  error = null;
-  const signedRate = normalizeGoalRate(goal, rateMag);
-  const parsed = v.safeParse(ProfileInputSchema, {
-    sex,
-    age: Number(age),
-    height_cm: heightCm,
-    weight_kg: weightKg,
-    activity_level: activityLevel,
-    goal,
-    target_rate_kg_per_week: signedRate,
-    units,
+  $effect(() => {
+    if (!loaded) return;
+    void idbPut('meta', { key: DRAFT_KEY, ...draft });
   });
-  if (!parsed.success) {
-    error = parsed.issues[0]?.message ?? 'Please review your inputs.';
-    return;
+
+  function setUnits(u: UnitSystem) {
+    draft.units = u;
+    syncInputsFromDraft();
   }
 
-  saving = true;
-  try {
-    await appState.completeOnboarding({
-      sex: parsed.output.sex,
-      age: parsed.output.age,
-      height_cm: parsed.output.height_cm,
-      weight_kg: parsed.output.weight_kg,
-      activity_level: parsed.output.activity_level,
-      goal: parsed.output.goal,
-      rate_magnitude_kg_per_week: rateMag,
-      units: parsed.output.units,
-    });
-    await goto(resolve('/'), { replaceState: true });
-  } finally {
-    saving = false;
+  function updateWeightFromInput(val: string) {
+    weightInput = val;
+    const n = Number(val);
+    if (Number.isFinite(n) && n > 0) draft.weightKg = displayToKg(n, draft.units);
   }
-}
+
+  function updateGoalWeightFromInput(val: string) {
+    goalWeightInput = val;
+    const n = Number(val);
+    if (Number.isFinite(n) && n > 0) draft.goalWeightKg = displayToKg(n, draft.units);
+  }
+
+  function updateHeightFtIn(ftStr: string, inStr: string) {
+    heightFt = ftStr;
+    heightIn = inStr;
+    draft.heightCm = Math.round(ftInToCm(Number(ftStr) || 0, Number(inStr) || 0));
+  }
+
+  function toggleArrayItem<T extends string>(arr: T[], item: T): T[] {
+    return arr.includes(item) ? arr.filter((x) => x !== item) : [...arr, item];
+  }
+
+  const preview = $derived(computeOnboardingNutritionPreview(draft));
+  const beginnerGoal = $derived<BeginnerGoal>(
+    draft.mainGoal === 'get_stronger'
+      ? 'get_stronger'
+      : draft.mainGoal === 'gain_muscle'
+        ? 'build_muscle'
+        : draft.mainGoal === 'lose_fat'
+          ? 'lose_fat'
+          : 'general_fitness',
+  );
+  const trainingPreview = $derived(
+    generateBeginnerPlan(BUILTIN_EXERCISES, {
+      experience: draft.experience,
+      goal: beginnerGoal,
+      daysPerWeek: draft.daysPerWeek,
+      sessionMinutes: draft.sessionMinutes,
+      equipmentProfile: draft.equipmentProfile,
+      injuries: draft.injuries,
+      focusMuscles: draft.focusMuscles,
+    }),
+  );
+
+  const effectiveKcal = $derived(customKcal ?? preview.targetKcal);
+  const effectiveMacros = $derived({
+    proteinG: customProtein ?? preview.macros.proteinG,
+    carbsG: customCarbs ?? preview.macros.carbsG,
+    fatG: customFat ?? preview.macros.fatG,
+  });
+
+  function nextStep() {
+    error = null;
+    if (draft.step === 3 && preview.safety.tooYoung) {
+      error = 'You must be at least 13 years old to use TrackFuel.';
+      return;
+    }
+    void getPlatform().haptics.impact('light');
+    if (draft.step < TOTAL_STEPS) draft.step += 1;
+  }
+
+  function prevStep() {
+    error = null;
+    if (draft.step > 0) draft.step -= 1;
+  }
+
+  async function finishOnboarding() {
+    if (saving) return;
+    error = null;
+    if (preview.safety.tooYoung) {
+      error = 'You must be at least 13 years old to use TrackFuel.';
+      return;
+    }
+    if (!authState.user) {
+      await idbPut('meta', { key: DRAFT_KEY, ...draft });
+      await goto(resolve('/auth'));
+      return;
+    }
+
+    saving = true;
+    try {
+      await appState.completeOnboarding({
+        sex: preview.profileSex,
+        age: Math.max(13, preview.safety.age),
+        height_cm: draft.heightCm,
+        weight_kg: draft.weightKg,
+        activity_level: draft.activityLevel,
+        goal: preview.safety.effectiveGoal,
+        rate_magnitude_kg_per_week: Math.abs(preview.safety.effectiveWeeklyRateKg),
+        units: draft.units,
+        target_kcal_override: effectiveKcal,
+        estimated_tdee_override: preview.tdee,
+        macros_override: effectiveMacros,
+        birthday: draft.birthday,
+        body_fat_pct: draft.bodyFatPct,
+        goal_weight_kg: draft.goalWeightKg,
+        injuries: draft.injuries,
+        nutrition_style: draft.nutritionStyle,
+        protein_preference: draft.proteinPreference,
+        experience_level: draft.experience,
+        preferred_foods: draft.preferredFoods,
+        theme: draft.theme,
+      });
+
+      await liftingState.ensureLoaded();
+      await liftingState.setNameStyle(draft.nameStyle);
+
+      if (applyTrainingPlan) {
+        await weeklyPlanState.ensureLoaded();
+        for (const d of [1, 2, 3, 4, 5, 6, 7] as const) {
+          await weeklyPlanState.setDayAssignment(d, 'rest', null, 'Rest');
+        }
+        for (const day of trainingPreview.days) {
+          const routine = await liftingState.saveRoutine({
+            name: `${day.name}`,
+            notes: trainingPreview.splitName,
+            folder: 'Starter Plan',
+            items: day.exercises.map((slot) => ({
+              exercise_id: slot.exercise.id,
+              target_sets: slot.sets,
+              target_rep_range: [slot.repMin, slot.repMax],
+              rest_seconds: slot.restSeconds,
+              notes: slot.firstSessionNote,
+            })),
+          });
+          await weeklyPlanState.setDayAssignment(day.dayOfWeek, 'routine', routine.id, routine.name);
+        }
+        await weeklyPlanState.setTargets({
+          workoutsPerWeek: trainingPreview.usedDaysPerWeek,
+          avgKcalTarget: effectiveKcal,
+          weightRateKgPerWeek: preview.safety.effectiveWeeklyRateKg,
+        });
+      }
+
+      await idbPut('meta', { key: DRAFT_KEY, ...createDefaultOnboardingDraft() });
+      await goto(resolve('/'), { replaceState: true });
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Could not save your plan.';
+    } finally {
+      saving = false;
+    }
+  }
 </script>
 
-<div class="space-y-6 py-4">
-  <div class="space-y-1.5 text-center">
-    <div class="mx-auto mb-2 h-12 w-12 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
-      <Icon name="flame" size={24} />
-    </div>
-    <h1 class="text-2xl font-bold tracking-tight">Welcome to TrackFuel</h1>
-    <p class="text-sm text-[var(--text-muted)]">
-      Set your baseline. Your calorie target will adapt automatically from your real weight trend and intake.
-    </p>
-  </div>
-
-  <!-- Units toggle -->
-  <div class="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
-    <button
-      type="button"
-      onclick={() => switchUnits('kg')}
-      class="min-h-[44px] rounded-xl text-sm font-semibold transition cursor-pointer {units === 'kg'
-        ? 'bg-[var(--accent)] text-zinc-950'
-        : 'text-[var(--text-muted)]'}"
-    >
-      Metric (kg / cm)
-    </button>
-    <button
-      type="button"
-      onclick={() => switchUnits('lb')}
-      class="min-h-[44px] rounded-xl text-sm font-semibold transition cursor-pointer {units === 'lb'
-        ? 'bg-[var(--accent)] text-zinc-950'
-        : 'text-[var(--text-muted)]'}"
-    >
-      Imperial (lb / ft)
-    </button>
-  </div>
-
-  <form onsubmit={submit} class="space-y-4">
-    <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4">
-      <div class="grid grid-cols-2 gap-2">
-        {#each (['male', 'female'] as const) as s (s)}
-          <button
-            type="button"
-            onclick={() => (sex = s)}
-            class="min-h-[46px] rounded-xl border text-sm font-semibold capitalize transition cursor-pointer {sex === s
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--border)] text-[var(--text-muted)]'}"
-          >
-            {s}
-          </button>
-        {/each}
+<div class="min-h-screen max-w-md mx-auto px-4 pt-4 pb-24 flex flex-col justify-between gap-4">
+  {#if draft.step === 0}
+    <div class="my-auto rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] p-6 space-y-5">
+      <div class="h-12 w-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
+        <Icon name="flame" size={24} />
       </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label for="onb-age" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Age</label>
-          <input
-            id="onb-age"
-            type="number"
-            inputmode="numeric"
-            bind:value={age}
-            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-          />
-        </div>
-        <div>
-          <label for="onb-weight" class="block text-xs font-medium text-[var(--text-muted)] mb-1">
-            Weight ({units})
-          </label>
-          <input
-            id="onb-weight"
-            type="number"
-            inputmode="decimal"
-            step="0.1"
-            bind:value={weightInput}
-            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-          />
-        </div>
+      <div class="space-y-2">
+        <h1 class="text-2xl font-bold tracking-tight">Welcome to TrackFuel</h1>
+        <p class="text-sm text-[var(--text-muted)]">
+          Let's build your starting calorie target, macro split, and weekly training plan in about 90 seconds. Everything adapts automatically from your real data.
+        </p>
       </div>
-
-      {#if units === 'kg'}
-        <div>
-          <label for="onb-height-cm" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Height (cm)</label>
-          <input
-            id="onb-height-cm"
-            type="number"
-            inputmode="numeric"
-            bind:value={heightCmInput}
-            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-          />
-        </div>
-      {:else}
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="onb-ft" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Height (ft)</label>
-            <input
-              id="onb-ft"
-              type="number"
-              inputmode="numeric"
-              bind:value={heightFt}
-              class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-          <div>
-            <label for="onb-in" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Inches</label>
-            <input
-              id="onb-in"
-              type="number"
-              inputmode="numeric"
-              bind:value={heightIn}
-              class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-        </div>
-      {/if}
-    </div>
-
-    <!-- Activity -->
-    <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-2">
-      <p class="text-xs font-semibold uppercase tracking-wider text-[var(--text-subtle)] mb-2">Activity level</p>
-      {#each (Object.keys(ACTIVITY_LABELS) as ActivityLevel[]) as level (level)}
+      <div class="space-y-2.5">
         <button
           type="button"
-          onclick={() => (activityLevel = level)}
-          class="w-full flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition cursor-pointer {activityLevel === level
-            ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-            : 'border-[var(--border)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'}"
+          onclick={() => (draft.step = 1)}
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
         >
-          <div>
-            <p class="text-sm font-semibold">{ACTIVITY_LABELS[level].label}</p>
-            <p class="text-xs text-[var(--text-muted)]">{ACTIVITY_LABELS[level].detail}</p>
-          </div>
-          {#if activityLevel === level}
-            <Icon name="check" size={18} class="text-[var(--accent)] shrink-0" />
-          {/if}
+          Get Started
         </button>
-      {/each}
-    </div>
-
-    <!-- Goal -->
-    <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4">
-      <p class="text-xs font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Goal</p>
-      <div class="grid grid-cols-3 gap-2">
-        {#each ([['lose', 'Lose'], ['maintain', 'Maintain'], ['gain', 'Gain']] as const) as [g, label] (g)}
-          <button
-            type="button"
-            onclick={() => {
-              goal = g;
-              rateMag = g === 'maintain' ? 0 : g === 'lose' ? 0.5 : 0.25;
-            }}
-            class="min-h-[46px] rounded-xl border text-sm font-semibold transition cursor-pointer {goal === g
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--border)] text-[var(--text-muted)]'}"
+        {#if !authState.user}
+          <a
+            href={resolve('/auth')}
+            class="w-full h-11 rounded-2xl border border-[var(--border)] text-xs font-semibold flex items-center justify-center"
           >
-            {label}
-          </button>
-        {/each}
+            I already have an account
+          </a>
+        {/if}
+      </div>
+    </div>
+  {:else}
+    {@const meta = stepMeta[draft.step]}
+    <div class="space-y-4">
+      <!-- Top bar + progress -->
+      <div class="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onclick={prevStep}
+          class="h-10 px-3 rounded-xl border border-[var(--border)] text-xs font-semibold"
+        >
+          Back
+        </button>
+        <div class="flex-1 h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+          <div
+            class="h-full bg-[var(--accent)] transition-all duration-300"
+            style:width={`${(draft.step / TOTAL_STEPS) * 100}%`}
+          ></div>
+        </div>
+        <span class="text-xs text-[var(--text-muted)] tabular-nums">{draft.step}/{TOTAL_STEPS}</span>
       </div>
 
-      {#if goal !== 'maintain'}
-        <div class="space-y-2">
-          <div class="flex items-baseline justify-between text-xs">
-            <span class="text-[var(--text-muted)]">Target weekly rate</span>
-            <span class="font-bold tabular-nums text-[var(--accent)]">
-              {kgToDisplay(rateMag, units).toFixed(2)} {units}/week
-            </span>
-          </div>
-          <RangeSlider
-            min={0.1}
-            max={1.0}
-            step={0.05}
-            value={rateMag}
-            onchange={(v) => (rateMag = v)}
-          />
-          <p class="text-[11px] text-[var(--text-subtle)]">
-            Stored in metric (kg). Estimates use Mifflin-St Jeor and 1 kg ≈ 7,700 kcal.
-          </p>
+      <div class="space-y-1">
+        <h1 class="text-xl font-bold tracking-tight">{meta.title}</h1>
+        <p class="text-xs text-[var(--text-muted)]">{meta.why}</p>
+      </div>
+
+      {#if error}
+        <div class="rounded-2xl bg-rose-500/15 border border-rose-500/40 px-3.5 py-2.5 text-xs text-rose-200">
+          {error}
         </div>
       {/if}
+
+      <div class="rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] p-4 space-y-3">
+        {#if draft.step === 1}
+          {#each [
+            { v: 'lose_fat', l: 'Lose fat', d: 'Gradual calorie deficit while keeping protein & strength high' },
+            { v: 'maintain', l: 'Maintain', d: 'Hold weight steady and fuel performance' },
+            { v: 'gain_muscle', l: 'Gain muscle', d: 'Controlled surplus for lean hypertrophy' },
+            { v: 'get_stronger', l: 'Get stronger', d: 'Lower-rep strength emphasis with steady fueling' },
+          ] as opt (opt.v)}
+            <button
+              type="button"
+              onclick={() => (draft.mainGoal = opt.v as OnboardingMainGoal)}
+              class="w-full p-3.5 rounded-2xl border text-left transition {draft.mainGoal === opt.v
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              <div class="text-sm font-semibold">{opt.l}</div>
+              <div class="text-xs text-[var(--text-muted)]">{opt.d}</div>
+            </button>
+          {/each}
+        {:else if draft.step === 2}
+          {#each [
+            { v: 'male', l: 'Male' },
+            { v: 'female', l: 'Female' },
+            { v: 'prefer_not_to_say', l: 'Prefer not to say (uses average)' },
+          ] as opt (opt.v)}
+            <button
+              type="button"
+              onclick={() => (draft.bmrSex = opt.v as OnboardingSex)}
+              class="w-full h-12 px-4 rounded-2xl border text-left text-sm font-semibold {draft.bmrSex === opt.v
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              {opt.l}
+            </button>
+          {/each}
+        {:else if draft.step === 3}
+          <label class="block space-y-1.5">
+            <span class="text-xs text-[var(--text-muted)]">Date of birth</span>
+            <input
+              type="date"
+              bind:value={draft.birthday}
+              class="w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-sm font-semibold"
+            />
+          </label>
+          {#if preview.safety.minorSafetyNote}
+            <p class="text-xs text-amber-300">{preview.safety.minorSafetyNote}</p>
+          {/if}
+        {:else if draft.step === 4}
+          <div class="flex gap-2">
+            <button type="button" onclick={() => setUnits('kg')} class="flex-1 h-10 rounded-xl border text-xs font-semibold {draft.units === 'kg' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)]'}">cm / kg</button>
+            <button type="button" onclick={() => setUnits('lb')} class="flex-1 h-10 rounded-xl border text-xs font-semibold {draft.units === 'lb' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)]'}">ft-in / lb</button>
+          </div>
+          {#if draft.units === 'kg'}
+            <label class="block">
+              <span class="text-xs text-[var(--text-muted)]">Height (cm)</span>
+              <input type="text" inputmode="numeric" bind:value={draft.heightCm} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+            </label>
+          {:else}
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block">
+                <span class="text-xs text-[var(--text-muted)]">Feet</span>
+                <input type="text" inputmode="numeric" value={heightFt} oninput={(e) => updateHeightFtIn(e.currentTarget.value, heightIn)} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+              </label>
+              <label class="block">
+                <span class="text-xs text-[var(--text-muted)]">Inches</span>
+                <input type="text" inputmode="numeric" value={heightIn} oninput={(e) => updateHeightFtIn(heightFt, e.currentTarget.value)} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+              </label>
+            </div>
+          {/if}
+        {:else if draft.step === 5}
+          <label class="block">
+            <span class="text-xs text-[var(--text-muted)]">Current weight ({draft.units})</span>
+            <input type="text" inputmode="decimal" value={weightInput} oninput={(e) => updateWeightFromInput(e.currentTarget.value)} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+          </label>
+          <label class="block">
+            <span class="text-xs text-[var(--text-muted)]">Body fat % (optional)</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              placeholder="e.g. 18"
+              value={bodyFatInput}
+              oninput={(e) => {
+                bodyFatInput = e.currentTarget.value;
+                const n = Number(bodyFatInput);
+                draft.bodyFatPct = bodyFatInput.trim() && Number.isFinite(n) ? n : null;
+              }}
+              class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-sm font-semibold"
+            />
+          </label>
+        {:else if draft.step === 6}
+          <label class="block">
+            <span class="text-xs text-[var(--text-muted)]">Goal weight ({draft.units})</span>
+            <input type="text" inputmode="decimal" value={goalWeightInput} oninput={(e) => updateGoalWeightFromInput(e.currentTarget.value)} class="mt-1 w-full h-12 px-3 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] text-base font-bold" />
+          </label>
+          {#if preview.safety.effectiveGoal !== 'maintain'}
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--text-muted)]">Weekly pace (kg/week)</span>
+                <span class="font-semibold">{draft.weeklyRateKg.toFixed(2)} kg/wk</span>
+              </div>
+              <RangeSlider
+                min={0.1}
+                max={1.0}
+                step={0.05}
+                value={draft.weeklyRateKg}
+                onchange={(v) => (draft.weeklyRateKg = v)}
+              />
+            </div>
+            {#if preview.goalDate}
+              <p class="text-xs text-[var(--text-muted)]">Estimated goal date: <strong class="text-[var(--text)]">{preview.goalDate}</strong></p>
+            {/if}
+            {#if preview.safety.aggressiveLossWarning}
+              <p class="text-xs text-amber-300">{preview.safety.aggressiveLossWarning}</p>
+            {/if}
+          {:else}
+            <p class="text-xs text-[var(--text-muted)]">Pace is 0 kg/week (maintenance).</p>
+          {/if}
+        {:else if draft.step === 7}
+          {#each Object.entries(ACTIVITY_LABELS) as [k, info] (k)}
+            <button
+              type="button"
+              onclick={() => (draft.activityLevel = k as ActivityLevel)}
+              class="w-full p-3 rounded-2xl border text-left {draft.activityLevel === k
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              <div class="text-sm font-semibold">{info.label}</div>
+              <div class="text-xs text-[var(--text-muted)]">{info.detail}</div>
+            </button>
+          {/each}
+        {:else if draft.step === 8}
+          {#each [
+            { v: 'never_trained', l: 'Never trained', d: 'New to lifting weights' },
+            { v: 'under_1_year', l: 'Under 1 year', d: 'Still learning patterns & adding weight fast' },
+            { v: '1_to_3_years', l: '1–3 years', d: 'Consistent lifting background' },
+            { v: '3_plus_years', l: '3+ years', d: 'Experienced lifter' },
+          ] as opt (opt.v)}
+            <button
+              type="button"
+              onclick={() => (draft.experience = opt.v as BeginnerExperience)}
+              class="w-full p-3 rounded-2xl border text-left {draft.experience === opt.v
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              <div class="text-sm font-semibold">{opt.l}</div>
+              <div class="text-xs text-[var(--text-muted)]">{opt.d}</div>
+            </button>
+          {/each}
+        {:else if draft.step === 9}
+          <div class="flex flex-wrap gap-2">
+            {#each MUSCLE_GROUPS as m (m.slug)}
+              <button
+                type="button"
+                onclick={() => (draft.focusMuscles = toggleArrayItem(draft.focusMuscles, m.slug as MuscleSlug))}
+                class="h-9 px-3 rounded-full text-xs font-semibold border {draft.focusMuscles.includes(m.slug)
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                  : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+              >
+                {m.name}
+              </button>
+            {/each}
+          </div>
+        {:else if draft.step === 10}
+          <div>
+            <div class="text-xs text-[var(--text-muted)] mb-2">Days per week</div>
+            <div class="grid grid-cols-5 gap-2">
+              {#each [2, 3, 4, 5, 6] as d (d)}
+                <button
+                  type="button"
+                  onclick={() => (draft.daysPerWeek = d)}
+                  class="h-11 rounded-2xl text-sm font-bold border {draft.daysPerWeek === d
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+                >
+                  {d}d
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--text-muted)] mb-2">Session length</div>
+            <div class="grid grid-cols-4 gap-2">
+              {#each [30, 45, 60, 75] as m (m)}
+                <button
+                  type="button"
+                  onclick={() => (draft.sessionMinutes = m as 30 | 45 | 60 | 75)}
+                  class="h-11 rounded-2xl text-xs font-semibold border {draft.sessionMinutes === m
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+                >
+                  {m}m
+                </button>
+              {/each}
+            </div>
+          </div>
+        {:else if draft.step === 11}
+          {#each [
+            { v: 'full_gym', l: 'Full gym', d: 'Barbells, cables, machines, dumbbells' },
+            { v: 'dumbbells_only', l: 'Home dumbbells', d: 'Dumbbells, bench & bodyweight' },
+            { v: 'bands_bodyweight', l: 'Bands & bodyweight', d: 'Minimal equipment anywhere' },
+          ] as opt (opt.v)}
+            <button
+              type="button"
+              onclick={() => (draft.equipmentProfile = opt.v as BeginnerEquipmentProfile)}
+              class="w-full p-3 rounded-2xl border text-left {draft.equipmentProfile === opt.v
+                ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              <div class="text-sm font-semibold">{opt.l}</div>
+              <div class="text-xs text-[var(--text-muted)]">{opt.d}</div>
+            </button>
+          {/each}
+        {:else if draft.step === 12}
+          <div class="flex flex-wrap gap-2">
+            {#each [
+              { v: 'lower_back', l: 'Lower back' },
+              { v: 'knee', l: 'Knees' },
+              { v: 'shoulder', l: 'Shoulders' },
+              { v: 'elbow', l: 'Elbows' },
+              { v: 'wrist', l: 'Wrists' },
+            ] as inj (inj.v)}
+              <button
+                type="button"
+                onclick={() => (draft.injuries = toggleArrayItem(draft.injuries, inj.v))}
+                class="h-10 px-3.5 rounded-full text-xs font-semibold border {draft.injuries.includes(inj.v)
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                  : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+              >
+                {inj.l}
+              </button>
+            {/each}
+          </div>
+        {:else if draft.step === 13}
+          <div class="grid grid-cols-2 gap-2">
+            {#each [
+              { v: 'balanced', l: 'Balanced' },
+              { v: 'high_protein', l: 'High protein' },
+              { v: 'low_carb', l: 'Low carb' },
+              { v: 'low_fat', l: 'Low fat' },
+              { v: 'vegetarian', l: 'Vegetarian' },
+              { v: 'vegan', l: 'Vegan' },
+            ] as st (st.v)}
+              <button
+                type="button"
+                onclick={() => (draft.nutritionStyle = st.v as NutritionStyle)}
+                class="h-10 px-3 rounded-xl text-xs font-semibold border {draft.nutritionStyle === st.v
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                  : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+              >
+                {st.l}
+              </button>
+            {/each}
+          </div>
+          <div>
+            <div class="text-xs text-[var(--text-muted)] mb-1.5">Protein preference</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              {#each ['low', 'moderate', 'high', 'extra_high'] as p (p)}
+                <button
+                  type="button"
+                  onclick={() => (draft.proteinPreference = p as ProteinPreference)}
+                  class="h-9 rounded-xl text-[11px] font-semibold border capitalize {draft.proteinPreference === p
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+                >
+                  {p.replace('_', ' ')}
+                </button>
+              {/each}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--text-muted)] mb-1.5">Foods you eat often</div>
+            <div class="flex flex-wrap gap-1.5">
+              {#each ['Ethiopian / Eritrean', 'Chicken & rice', 'Eggs & oats', 'Fish & legumes', 'Dairy & whey', 'Plant-based'] as food (food)}
+                <button
+                  type="button"
+                  onclick={() => (draft.preferredFoods = toggleArrayItem(draft.preferredFoods, food))}
+                  class="h-8 px-2.5 rounded-full text-[11px] font-semibold border {draft.preferredFoods.includes(food)
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+                >
+                  {food}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {:else if draft.step === 14}
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick={() => (draft.theme = 'dark')} class="h-11 rounded-2xl border text-xs font-semibold {draft.theme === 'dark' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}">Dark theme</button>
+            <button type="button" onclick={() => (draft.theme = 'light')} class="h-11 rounded-2xl border text-xs font-semibold {draft.theme === 'light' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}">Light theme</button>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs text-[var(--text-muted)]">Exercise name style</div>
+            {#each [
+              { v: 'movement_paren', l: 'Lateral Raise (Cable)' },
+              { v: 'equipment_first', l: 'Cable Lateral Raise' },
+              { v: 'movement_dash', l: 'Lateral Raise - Cable' },
+            ] as ns (ns.v)}
+              <button
+                type="button"
+                onclick={() => (draft.nameStyle = ns.v as ExerciseNameStyle)}
+                class="w-full h-10 px-3 rounded-xl text-left text-xs font-semibold border {draft.nameStyle === ns.v
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                  : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+              >
+                {ns.l}
+              </button>
+            {/each}
+          </div>
+        {:else if draft.step === 15}
+          <p class="text-xs text-[var(--text-muted)]">
+            Health Connect (Android) and Apple Health (iOS) sync are available in the mobile app. You can continue on the web and connect anytime later.
+          </p>
+        {:else if draft.step === 16}
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block rounded-2xl bg-[var(--bg-elevated)] p-3">
+                <span class="text-[11px] text-[var(--text-muted)]">Daily Calories</span>
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  value={effectiveKcal}
+                  oninput={(e) => (customKcal = Number(e.currentTarget.value) || preview.targetKcal)}
+                  class="w-full bg-transparent text-lg font-bold outline-none"
+                />
+              </label>
+              <div class="rounded-2xl bg-[var(--bg-elevated)] p-3">
+                <div class="text-[11px] text-[var(--text-muted)]">Est. TDEE</div>
+                <div class="text-lg font-bold">{preview.tdee} kcal</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
+                <span class="text-[11px] text-[var(--text-muted)]">Protein (g)</span>
+                <input type="text" inputmode="numeric" value={effectiveMacros.proteinG} oninput={(e) => (customProtein = Number(e.currentTarget.value) || preview.macros.proteinG)} class="w-full bg-transparent text-sm font-bold outline-none" />
+              </label>
+              <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
+                <span class="text-[11px] text-[var(--text-muted)]">Carbs (g)</span>
+                <input type="text" inputmode="numeric" value={effectiveMacros.carbsG} oninput={(e) => (customCarbs = Number(e.currentTarget.value) || preview.macros.carbsG)} class="w-full bg-transparent text-sm font-bold outline-none" />
+              </label>
+              <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
+                <span class="text-[11px] text-[var(--text-muted)]">Fat (g)</span>
+                <input type="text" inputmode="numeric" value={effectiveMacros.fatG} oninput={(e) => (customFat = Number(e.currentTarget.value) || preview.macros.fatG)} class="w-full bg-transparent text-sm font-bold outline-none" />
+              </label>
+            </div>
+
+            <div class="rounded-2xl bg-[var(--bg-elevated)] p-3 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">Starter Training Plan: {trainingPreview.splitName}</span>
+                <label class="flex items-center gap-1.5 text-xs">
+                  <input type="checkbox" bind:checked={applyTrainingPlan} />
+                  Save
+                </label>
+              </div>
+              <p class="text-[11px] text-[var(--text-muted)]">
+                {trainingPreview.days.map((d) => d.name).join(' · ')}
+              </p>
+            </div>
+          </div>
+        {/if}
+      </div>
     </div>
 
-    {#if previewTarget > 0}
-      <div class="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-5 py-4 flex items-center justify-between">
-        <div>
-          <p class="text-xs font-medium text-[var(--text-muted)]">Starting daily target</p>
-          <p class="text-[11px] text-[var(--text-subtle)] tabular-nums">Formula TDEE: {previewTdee} kcal</p>
-        </div>
-        <p class="text-2xl font-bold tabular-nums text-[var(--accent)]">{previewTarget} kcal</p>
-      </div>
-    {/if}
-
-    {#if error}
-      <p class="text-xs text-[var(--danger)] px-1">{error}</p>
-    {/if}
-
-    <button
-      type="submit"
-      disabled={saving}
-      class="w-full min-h-[52px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
-    >
-      {saving ? 'Setting up...' : 'Start tracking'}
-    </button>
-  </form>
+    <div class="space-y-2">
+      {#if draft.step < TOTAL_STEPS}
+        <button
+          type="button"
+          onclick={nextStep}
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
+        >
+          Continue
+        </button>
+        {#if meta.optional}
+          <button
+            type="button"
+            onclick={nextStep}
+            class="w-full h-10 rounded-2xl text-xs font-semibold text-[var(--text-muted)]"
+          >
+            Skip this step
+          </button>
+        {/if}
+      {:else}
+        <button
+          type="button"
+          disabled={saving}
+          onclick={finishOnboarding}
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm disabled:opacity-50"
+        >
+          {authState.user
+            ? saving
+              ? 'Saving your plan...'
+              : 'Confirm & Start TrackFuel'
+            : 'Create account to save your plan'}
+        </button>
+        {#if !authState.user}
+          <a
+            href={resolve('/auth')}
+            class="w-full h-10 rounded-2xl border border-[var(--border)] text-xs font-semibold flex items-center justify-center"
+          >
+            I already have an account
+          </a>
+        {/if}
+      {/if}
+    </div>
+  {/if}
 </div>

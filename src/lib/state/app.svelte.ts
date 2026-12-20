@@ -228,21 +228,43 @@ class AppState {
     goal: Goal;
     rate_magnitude_kg_per_week: number;
     units: UnitSystem;
+    target_kcal_override?: number;
+    estimated_tdee_override?: number;
+    macros_override?: { proteinG: number; carbsG: number; fatG: number };
+    birthday?: string | null;
+    body_fat_pct?: number | null;
+    goal_weight_kg?: number | null;
+    injuries?: string[];
+    avoided_exercises?: string[];
+    nutrition_style?: string;
+    protein_preference?: string;
+    experience_level?: string;
+    preferred_foods?: string[];
+    theme?: ThemeMode;
   }): Promise<void> {
     const userId = authState.user?.id;
     if (!userId) return;
 
     const signedRate = normalizeGoalRate(input.goal, input.rate_magnitude_kg_per_week);
-    const formulaTdee = calculateFormulaTdee(
-      input.sex,
-      input.weight_kg,
-      input.height_cm,
-      input.age,
-      input.activity_level,
-    );
-    const targetKcal = calculateTargetFromTdee(formulaTdee, signedRate);
-    const macros = calculateDefaultMacros(targetKcal, input.weight_kg, input.goal);
+    const formulaTdee =
+      input.estimated_tdee_override ??
+      calculateFormulaTdee(
+        input.sex,
+        input.weight_kg,
+        input.height_cm,
+        input.age,
+        input.activity_level,
+      );
+    const targetKcal = input.target_kcal_override ?? calculateTargetFromTdee(formulaTdee, signedRate);
+    const macros =
+      input.macros_override ?? calculateDefaultMacros(targetKcal, input.weight_kg, input.goal);
     const now = nowIso();
+    if (input.theme) {
+      this.theme = input.theme;
+      if (typeof document !== 'undefined') {
+        document.documentElement.dataset.theme = input.theme;
+      }
+    }
 
     const record: ProfileRecord = {
       user_id: userId,
@@ -254,13 +276,23 @@ class AppState {
       goal: input.goal,
       target_rate_kg_per_week: Number(signedRate.toFixed(2)),
       units: input.units,
-      theme: this.theme,
+      theme: input.theme ?? this.theme,
       target_kcal: targetKcal,
       protein_g: macros.proteinG,
       carbs_g: macros.carbsG,
       fat_g: macros.fatG,
       estimated_tdee_kcal: formulaTdee,
       onboarding_completed: true,
+      birthday: input.birthday ?? null,
+      body_fat_pct: input.body_fat_pct ?? null,
+      goal_weight_kg: input.goal_weight_kg ?? null,
+      injuries: input.injuries ?? [],
+      avoided_exercises: input.avoided_exercises ?? [],
+      nutrition_style: input.nutrition_style ?? 'balanced',
+      protein_preference: input.protein_preference ?? 'moderate',
+      experience_level: input.experience_level ?? 'under_1_year',
+      preferred_foods: input.preferred_foods ?? [],
+      onboarding_completed_at: now,
       updated_at: now,
     };
 
