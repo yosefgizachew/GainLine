@@ -163,6 +163,7 @@ describe('PR math & weekly hard sets', () => {
 
   it('handles partial reps: display "100 kg × 10 + 3p", ignores partials in e1RM/PRs, defaults RIR to 0, optional half-rep volume', () => {
     expect(formatSetDisplay(100, 10, 'kg', 3)).toBe('100 kg × 10 + 3p');
+    expect(formatSetDisplay(100, 10, 'kg', 3, 'lengthened')).toBe('100 kg × 10 + 3p (lengthened)');
     expect(effectiveSetRir(null, 3)).toBe(0);
     expect(effectiveSetRir(2, 3)).toBe(2);
     expect(effectiveVolumeReps(10, 4, false)).toBe(10);

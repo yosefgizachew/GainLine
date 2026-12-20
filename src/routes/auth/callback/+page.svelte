@@ -6,6 +6,7 @@ import { resolve } from '$app/paths';
 import { authState } from '#lib/auth/auth.svelte';
 import { isAllowedRedirectPath } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
+import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
 
 let status = $state('Completing sign-in...');
@@ -32,6 +33,7 @@ onMount(async () => {
   await authState.init();
   await appState.loadFromCache();
   await appState.syncNow();
+  await attachPendingOnboardingDraft();
   const dest = appState.profile?.onboarding_completed ? next : '/onboarding';
   await goto(resolve(dest as '/'), { replaceState: true });
 });

@@ -1,7 +1,8 @@
 <script lang="ts">
 import * as v from 'valibot';
-import { APP_NAME } from '#lib/brand';
 import { authState } from '#lib/auth/auth.svelte';
+import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
+import { APP_NAME } from '#lib/brand';
 import { evaluatePasswordStrength, isAllowedRedirectPath } from '#lib/auth/security';
 import { appState } from '#lib/state/app.svelte';
 import { AuthCredentialsSchema } from '#lib/validation/schemas';
@@ -91,6 +92,7 @@ async function submit(e: SubmitEvent) {
     }
     await appState.loadFromCache();
     await appState.syncNow();
+    await attachPendingOnboardingDraft();
     const target = appState.profile?.onboarding_completed ? nextPath : '/onboarding';
     await goto(resolve(target as '/'), { replaceState: true });
   } finally {
@@ -118,14 +120,6 @@ async function handleResend() {
     info = 'Verification email resent.';
     startCooldown();
   }
-}
-
-async function useLocal() {
-  authState.continueLocalOnly();
-  await appState.loadFromCache();
-  await goto(resolve(appState.profile?.onboarding_completed ? '/' : '/onboarding'), {
-    replaceState: true,
-  });
 }
 </script>
 
@@ -293,16 +287,6 @@ async function useLocal() {
           </button>
         {/if}
       </div>
-    {/if}
-
-    {#if !authState.isConfigured}
-      <button
-        type="button"
-        onclick={useLocal}
-        class="w-full min-h-[44px] rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
-      >
-        Continue in local preview mode
-      </button>
     {/if}
   </div>
 

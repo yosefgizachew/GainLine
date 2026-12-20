@@ -148,6 +148,7 @@ describe('Workouts CSV generic importer & round-trip exporter', () => {
           set_number: 1,
           weight_kg: 100,
           reps: 5,
+          partial_reps: 3,
           rir: 2,
           rpe: null,
           set_type: 'working',
@@ -172,5 +173,6 @@ describe('Workouts CSV generic importer & round-trip exporter', () => {
     expect(reimport.rows[0].resolvedExerciseId).toBe('barbell-bench-press-medium-grip');
     expect(reimport.rows[0].weight_kg).toBe(100);
     expect(reimport.rows[0].reps).toBe(5);
+    expect(reimport.rows[0].partial_reps).toBe(3);
   });
 });

@@ -482,14 +482,36 @@ class LiftingState {
     await this.ensureLoaded();
     const src = this.workouts.find((w) => w.id === sourceWorkoutId && !w.deleted_at);
     if (!src) return null;
-    const w = await this.startWorkout(src.name, src.routine_id);
+    const w = await this.startWorkout(src.name, null);
     const wes = this.workoutExercises
       .filter((we) => we.workout_id === src.id && !we.deleted_at)
       .sort((a, b) => a.sort_order - b.sort_order);
     for (const we of wes) {
-      const count = Math.max(1, this.sets.filter((s) => s.workout_exercise_id === we.id && !s.deleted_at).length);
-      await this.addExerciseToWorkout(w.id, we.exercise_id, count, we.superset_id);
+      const srcSets = this.sets
+        .filter((s) => s.workout_exercise_id === we.id && !s.deleted_at)
+        .sort((a, b) => a.set_number - b.set_number);
+      const created = await this.addExerciseToWorkout(w.id, we.exercise_id, Math.max(1, srcSets.length), we.superset_id);
+      if (srcSets.length > 0) {
+        const trackPartials = this.shouldTrackPartials(we.exercise_id);
+        let idx = 0;
+        this.sets = this.sets.map((s) => {
+          if (s.workout_exercise_id !== created.id) return s;
+          const srcSet = srcSets[idx++] ?? srcSets[srcSets.length - 1];
+          return {
+            ...s,
+            weight_kg: srcSet.weight_kg,
+            reps: srcSet.reps,
+            partial_reps: trackPartials ? (srcSet.partial_reps ?? null) : null,
+            partial_type: trackPartials ? (srcSet.partial_type ?? null) : null,
+            rir: srcSet.rir,
+            rpe: srcSet.rpe,
+            set_type: srcSet.set_type,
+            notes: srcSet.notes,
+          };
+        });
+      }
     }
+    await this.persist();
     return w;
   }
 
@@ -517,17 +539,37 @@ class LiftingState {
     await this.ensureLoaded();
     const last = this.completedWorkouts[0];
     if (!last) return null;
-    const w = await this.startWorkout(`${last.name} (Copy)`, last.routine_id);
+    const w = await this.startWorkout(`${last.name} (Copy)`, null);
     const prevExercises = this.workoutExercises
       .filter((we) => we.workout_id === last.id && !we.deleted_at)
       .sort((a, b) => a.sort_order - b.sort_order);
 
     for (const pe of prevExercises) {
-      const prevSets = this.sets.filter(
-        (s) => s.workout_exercise_id === pe.id && !s.deleted_at,
-      );
-      await this.addExerciseToWorkout(w.id, pe.exercise_id, Math.max(1, prevSets.length));
+      const prevSets = this.sets
+        .filter((s) => s.workout_exercise_id === pe.id && !s.deleted_at)
+        .sort((a, b) => a.set_number - b.set_number);
+      const created = await this.addExerciseToWorkout(w.id, pe.exercise_id, Math.max(1, prevSets.length), pe.superset_id);
+      if (prevSets.length > 0) {
+        const trackPartials = this.shouldTrackPartials(pe.exercise_id);
+        let idx = 0;
+        this.sets = this.sets.map((s) => {
+          if (s.workout_exercise_id !== created.id) return s;
+          const ps = prevSets[idx++] ?? prevSets[prevSets.length - 1];
+          return {
+            ...s,
+            weight_kg: ps.weight_kg,
+            reps: ps.reps,
+            partial_reps: trackPartials ? (ps.partial_reps ?? null) : null,
+            partial_type: trackPartials ? (ps.partial_type ?? null) : null,
+            rir: ps.rir,
+            rpe: ps.rpe,
+            set_type: ps.set_type,
+            notes: ps.notes,
+          };
+        });
+      }
     }
+    await this.persist();
     return w;
   }
 
@@ -573,6 +615,7 @@ class LiftingState {
 
     const prevSets = this.getPreviousSetsForExercise(exerciseId, workoutId);
     const target = this.getNextTargetForExercise(exerciseId);
+    const trackPartials = this.shouldTrackPartials(exerciseId);
     const newSets: WorkoutSetRecord[] = Array.from({ length: initialSets }, (_, i) => {
       const prev = prevSets[i] ?? prevSets[prevSets.length - 1];
       return {
@@ -584,6 +627,8 @@ class LiftingState {
         set_number: i + 1,
         weight_kg: target?.nextWeightKg ?? prev?.weight_kg ?? 20,
         reps: target?.nextTargetReps ?? prev?.reps ?? 10,
+        partial_reps: trackPartials ? (prev?.partial_reps ?? null) : null,
+        partial_type: trackPartials ? (prev?.partial_type ?? null) : null,
         rir: prev?.rir ?? 2,
         rpe: prev?.rpe ?? null,
         set_type: 'working',
@@ -607,6 +652,7 @@ class LiftingState {
       .filter((s) => s.workout_exercise_id === workoutExerciseId && !s.deleted_at)
       .sort((a, b) => a.set_number - b.set_number);
     const last = existing[existing.length - 1];
+    const trackPartials = this.shouldTrackPartials(we.exercise_id);
     const now = new Date().toISOString();
     const s: WorkoutSetRecord = {
       id: uuid(),
@@ -617,6 +663,8 @@ class LiftingState {
       set_number: existing.length + 1,
       weight_kg: last?.weight_kg ?? 20,
       reps: last?.reps ?? 10,
+      partial_reps: trackPartials ? (last?.partial_reps ?? null) : null,
+      partial_type: trackPartials ? (last?.partial_type ?? null) : null,
       rir: last?.rir ?? 2,
       rpe: last?.rpe ?? null,
       set_type: (last?.set_type ?? 'working') as SetType,

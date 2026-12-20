@@ -32,7 +32,7 @@
   } from '#lib/training/index';
   import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, type UnitSystem } from '#lib/units/convert';
 
-  const DRAFT_KEY = 'onboarding_draft_v1';
+  import { attachPendingOnboardingDraft, ONBOARDING_DRAFT_KEY } from '#lib/onboarding/attach';
   const TOTAL_STEPS = 16;
 
   let draft = $state<OnboardingDraft>(createDefaultOnboardingDraft());
@@ -74,9 +74,16 @@
   };
 
   onMount(async () => {
-    const saved = await idbGet<OnboardingDraft>('meta', DRAFT_KEY);
+    const saved = await idbGet<OnboardingDraft>('meta', ONBOARDING_DRAFT_KEY);
     if (saved) {
       draft = { ...createDefaultOnboardingDraft(), ...saved };
+      if (saved.pendingAttach && authState.user && !authState.user.isLocalOnly) {
+        const attached = await attachPendingOnboardingDraft();
+        if (attached) {
+          await goto(resolve('/'), { replaceState: true });
+          return;
+        }
+      }
     }
     syncInputsFromDraft();
     loaded = true;
@@ -93,7 +100,7 @@
 
   $effect(() => {
     if (!loaded) return;
-    void idbPut('meta', { key: DRAFT_KEY, ...$state.snapshot(draft) });
+    void idbPut('meta', { key: ONBOARDING_DRAFT_KEY, ...$state.snapshot(draft) });
   });
 
   function setUnits(u: UnitSystem) {
@@ -175,7 +182,16 @@
       return;
     }
     if (!authState.user) {
-      await idbPut('meta', { key: DRAFT_KEY, ...$state.snapshot(draft) });
+      await idbPut('meta', {
+        key: ONBOARDING_DRAFT_KEY,
+        ...$state.snapshot(draft),
+        pendingAttach: true,
+        customKcal,
+        customProtein,
+        customCarbs,
+        customFat,
+        applyTrainingPlan,
+      });
       await goto(resolve('/auth'));
       return;
     }
@@ -236,7 +252,7 @@
         });
       }
 
-      await idbPut('meta', { key: DRAFT_KEY, ...createDefaultOnboardingDraft() });
+      await idbPut('meta', { key: ONBOARDING_DRAFT_KEY, ...createDefaultOnboardingDraft() });
       await goto(resolve('/'), { replaceState: true });
     } catch (err) {
       error = err instanceof Error ? err.message : 'Could not save your plan.';

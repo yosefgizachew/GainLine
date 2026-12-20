@@ -23,6 +23,12 @@ export type ProteinPreference = 'low' | 'moderate' | 'high' | 'extra_high';
 
 export interface OnboardingDraft {
   step: number; // 0 = intro, 1..16 = steps
+  pendingAttach?: boolean;
+  customKcal?: number | null;
+  customProtein?: number | null;
+  customCarbs?: number | null;
+  customFat?: number | null;
+  applyTrainingPlan?: boolean;
   mainGoal: OnboardingMainGoal;
   bmrSex: OnboardingSex;
   birthday: string; // YYYY-MM-DD

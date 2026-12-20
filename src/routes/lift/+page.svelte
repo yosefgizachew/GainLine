@@ -10,7 +10,7 @@
     type SetType,
     type WorkoutSetRecord,
   } from '#lib/exercises/index';
-  import { estimate1RmEpley } from '#lib/lifting/pr';
+  import { estimate1RmEpley, formatSetDisplay } from '#lib/lifting/pr';
   import { getPlatform } from '#lib/platform/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
@@ -295,7 +295,7 @@
                 {#if nextTarget || prevExSets.length > 0}
                   <p class="text-[10px] text-[var(--text-muted)] tabular-nums truncate">
                     {#if prevExSets[0]}
-                      Prev: {kgToDisplay(prevExSets[0].weight_kg, appState.units).toFixed(1)} {appState.units} × {prevExSets[0].reps}
+                      Prev: {formatSetDisplay(prevExSets[0].weight_kg, prevExSets[0].reps, appState.units, prevExSets[0].partial_reps, prevExSets[0].partial_type)}
                     {/if}
                     {#if nextTarget}
                       <span class="text-[var(--accent)] font-semibold">
@@ -357,10 +357,16 @@
               <span class="col-span-2 text-center">RIR</span>
               <span class="col-span-1 text-right">✓</span>
             </div>
-            {#each weSets as s (s.id)}
+            {#each weSets as s, sIdx (s.id)}
               {@const badge = setBadgeLabel(s)}
+              {@const prev = prevExSets[sIdx] ?? prevExSets[prevExSets.length - 1]}
               {@const e1rm = estimate1RmEpley(s.weight_kg, s.reps)}
               <div class="space-y-1.5">
+                {#if prev}
+                  <p class="px-1 text-[10px] text-[var(--text-subtle)] tabular-nums">
+                    Prev: {formatSetDisplay(prev.weight_kg, prev.reps, appState.units, prev.partial_reps, prev.partial_type)}
+                  </p>
+                {/if}
                 <div class="grid grid-cols-12 gap-1.5 items-center">
                   <div class="col-span-2">
                     <button

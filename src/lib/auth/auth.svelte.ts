@@ -5,20 +5,7 @@ import { getSupabase, isSupabaseConfigured } from '#lib/db/supabase';
 import type { AuthIdentitySummary, AuthProvider, AuthProviderId, AuthResult, AuthUser } from './providers';
 import { canUnlinkIdentity, ClientRateLimiter, isAllowedRedirectPath, mapAuthError } from './security';
 
-const LOCAL_USER_KEY = 'trackfuel_local_user_id';
 const authRateLimiter = new ClientRateLimiter(6, 60_000);
-
-function getOrCreateLocalUserId(): string {
-  if (typeof localStorage === 'undefined') return 'local-user';
-  const existing = localStorage.getItem(LOCAL_USER_KEY);
-  if (existing) return existing;
-  const id =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? `local-${crypto.randomUUID()}`
-      : `local-${Date.now()}`;
-  localStorage.setItem(LOCAL_USER_KEY, id);
-  return id;
-}
 
 function mapSupabaseUser(u: User, aal: 'aal1' | 'aal2' = 'aal1'): AuthUser {
   const identities: AuthIdentitySummary[] = (u.identities ?? []).map((i) => ({
@@ -134,12 +121,7 @@ class AuthState {
     if (this.initialized) return;
     const supabase = getSupabase();
     if (!supabase) {
-      this.user = {
-        id: getOrCreateLocalUserId(),
-        email: null,
-        providers: [],
-        isLocalOnly: true,
-      };
+      this.user = null;
       this.initialized = true;
       return;
     }
@@ -423,15 +405,6 @@ class AuthState {
     return { error: error ? mapAuthError(error.message) : null };
   }
 
-  continueLocalOnly(): void {
-    this.user = {
-      id: getOrCreateLocalUserId(),
-      email: null,
-      providers: [],
-      isLocalOnly: true,
-    };
-  }
-
   async signOut(scope: 'local' | 'others' | 'global' = 'local'): Promise<void> {
     const supabase = getSupabase();
     if (supabase) await supabase.auth.signOut({ scope });
@@ -449,9 +422,6 @@ class AuthState {
       await supabase.auth.signOut();
     }
     await idbClearAll();
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(LOCAL_USER_KEY);
-    }
     this.user = null;
     return { error: null };
   }

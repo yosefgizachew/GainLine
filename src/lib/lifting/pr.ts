@@ -23,10 +23,13 @@ export function formatSetDisplay(
   reps: number,
   units: UnitSystem,
   partialReps?: number | null,
+  partialType?: string | null,
 ): string {
   const w = Number(kgToDisplay(weightKg, units).toFixed(1));
   const base = `${w} ${units} × ${reps}`;
-  return partialReps && partialReps > 0 ? `${base} + ${partialReps}p` : base;
+  if (!partialReps || partialReps <= 0) return base;
+  const typeLabel = partialType ? ` (${partialType.replace(/_/g, ' ')})` : '';
+  return `${base} + ${partialReps}p${typeLabel}`;
 }
 
 export function effectiveVolumeReps(
