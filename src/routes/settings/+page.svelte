@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
-import { APP_NAME } from '#lib/brand';
+import { APP_NAME, BUILD_STAMP } from '#lib/brand';
 import { getPlanId } from '#lib/entitlements/index';
 import { formatExerciseName, type ExerciseNameStyle } from '#lib/exercises/index';
 import { CUISINE_PACKS, type CuisinePackId } from '#lib/foodPresets/packs';
@@ -601,6 +601,9 @@ async function handleChangePassword(e: SubmitEvent) {
         <span class="font-medium text-[var(--text)]">Free Exercise DB</span> — Exercise catalog and demonstration frames (Unlicense; personal/educational use).
       </li>
     </ul>
+    <p class="pt-2 border-t border-[var(--border)]/60 text-[11px] font-mono text-[var(--text-subtle)]">
+      {APP_NAME} v{BUILD_STAMP.version} ({BUILD_STAMP.commit}) · {BUILD_STAMP.builtAt}
+    </p>
   </section>
 
   <!-- Medical disclaimer -->

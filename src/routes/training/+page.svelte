@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { authState } from '#lib/auth/auth.svelte';
+  import { assertAuthenticatedUserId } from '#lib/auth/security';
   import { idbGet, idbPut } from '#lib/db/idb';
   import { can } from '#lib/entitlements/index';
   import {
@@ -204,7 +205,7 @@
     if (!plan) return;
     const wk = plan.weeks[0];
     if (!wk) return;
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const newRoutines: WorkoutRoutineRecord[] = wk.sessions.map((s) => ({
       id: uuid(),

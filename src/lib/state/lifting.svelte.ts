@@ -1,5 +1,7 @@
 import { authState } from '#lib/auth/auth.svelte';
+import { assertAuthenticatedUserId } from '#lib/auth/security';
 import { idbGet, idbPut } from '#lib/db/idb';
+import { queueLocalWrite } from '#lib/db/sync';
 import {
   BUILTIN_EXERCISES,
   canonicalKey,
@@ -400,7 +402,7 @@ class LiftingState {
 
   async saveCustomExercise(input: Omit<ExerciseRecord, 'id' | 'slug' | 'source' | 'user_id' | 'popularity_rank' | 'is_featured'> & { id?: string }): Promise<ExerciseRecord> {
     await this.ensureLoaded();
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const id = input.id ?? `custom-${uuid().slice(0, 8)}`;
     const parsed = parseExerciseName(input.name);
     const baseRec: ExerciseRecord = {
@@ -428,7 +430,7 @@ class LiftingState {
 
   async startWorkout(name = 'Workout', routineId: string | null = null): Promise<WorkoutRecord> {
     await this.ensureLoaded();
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const workout: WorkoutRecord = {
       id: uuid(),
@@ -457,13 +459,15 @@ class LiftingState {
             item.target_sets,
             item.superset_id ?? null,
           );
-          if (item.target_weight_kg || item.target_reps || item.set_type || item.notes) {
+          if (item.target_weight_kg || item.target_reps || item.partial_reps || item.set_type || item.notes) {
             this.sets = this.sets.map((s) =>
               s.workout_exercise_id === we.id
                 ? {
                     ...s,
                     weight_kg: item.target_weight_kg ?? s.weight_kg,
                     reps: item.target_reps ?? item.target_rep_range?.[0] ?? s.reps,
+                    partial_reps: item.partial_reps ?? s.partial_reps ?? null,
+                    partial_type: item.partial_type ?? s.partial_type ?? null,
                     set_type: item.set_type ?? s.set_type,
                     notes: item.notes ?? s.notes,
                   }
@@ -594,7 +598,7 @@ class LiftingState {
     supersetId: string | null = null,
   ): Promise<WorkoutExerciseRecord> {
     await this.ensureLoaded();
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const existingCount = this.workoutExercises.filter(
       (we) => we.workout_id === workoutId && !we.deleted_at,
@@ -680,8 +684,16 @@ class LiftingState {
 
   async updateSet(setId: string, patch: Partial<WorkoutSetRecord>): Promise<void> {
     const now = new Date().toISOString();
-    this.sets = this.sets.map((s) => (s.id === setId ? { ...s, ...patch, updated_at: now } : s));
+    let updatedSet: WorkoutSetRecord | null = null;
+    this.sets = this.sets.map((s) => {
+      if (s.id !== setId) return s;
+      updatedSet = { ...s, ...patch, updated_at: now };
+      return updatedSet;
+    });
     await this.persist();
+    if (updatedSet && appState.isCloudUser) {
+      await queueLocalWrite('sets', $state.snapshot(updatedSet) as Record<string, unknown>, true);
+    }
   }
 
   async toggleSetComplete(setId: string): Promise<void> {
@@ -797,7 +809,7 @@ class LiftingState {
     items: Array<Pick<SessionFeedbackRecord, 'muscle' | 'pump' | 'soreness' | 'joint_pain' | 'difficulty'>>,
   ): Promise<void> {
     await this.ensureLoaded();
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const today = todayIso();
     const newRecords: SessionFeedbackRecord[] = items.map((it) => ({
@@ -845,7 +857,7 @@ class LiftingState {
   }
 
   async saveRoutineFromWorkout(workoutId: string, name: string): Promise<void> {
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const wes = this.workoutExercises
       .filter((we) => we.workout_id === workoutId && !we.deleted_at)
       .sort((a, b) => a.sort_order - b.sort_order);
@@ -878,7 +890,7 @@ class LiftingState {
     source_block_id?: string | null;
   }): Promise<WorkoutRoutineRecord> {
     await this.ensureLoaded();
-    const uid = authState.user?.id ?? 'local-user';
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const existing = input.id ? this.routines.find((r) => r.id === input.id) : null;
     const rec: WorkoutRoutineRecord = {

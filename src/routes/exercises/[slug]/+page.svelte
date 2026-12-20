@@ -275,7 +275,7 @@
               {#each sess.sets as s (s.id)}
                 <li class="flex items-center justify-between text-xs py-1 border-t border-[var(--border)]/40">
                   <span class="tabular-nums font-medium">
-                    {kgToDisplay(s.weight_kg, appState.units).toFixed(1)} {appState.units} × {s.reps}{#if s.partial_reps && s.partial_reps > 0}<span class="text-[var(--accent)]"> + {s.partial_reps}p</span>{/if}
+                    {kgToDisplay(s.weight_kg, appState.units).toFixed(1)} {appState.units} × {s.reps}{#if s.partial_reps && s.partial_reps > 0}<span class="text-[var(--accent)]"> + {s.partial_reps}p{s.partial_type ? ` (${s.partial_type.replace(/_/g, ' ')})` : ''}</span>{/if}
                     {#if s.rir !== null}
                       <span class="text-[var(--text-subtle)]"> · {s.rir} RIR</span>
                     {/if}

@@ -115,7 +115,15 @@ export interface CheckinRecord {
 }
 
 export type SyncTable =
-  'profiles' | 'weight_logs' | 'food_logs' | 'custom_foods' | 'saved_meals' | 'weekly_checkins';
+  | 'profiles'
+  | 'weight_logs'
+  | 'food_logs'
+  | 'custom_foods'
+  | 'saved_meals'
+  | 'weekly_checkins'
+  | 'workouts'
+  | 'workout_exercises'
+  | 'sets';
 
 export interface OutboxItem {
   id: string;

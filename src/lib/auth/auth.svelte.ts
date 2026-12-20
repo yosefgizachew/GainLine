@@ -1,9 +1,15 @@
 import type { User } from '@supabase/supabase-js';
 import { APP_NAME } from '#lib/brand';
 import { idbClearAll } from '#lib/db/idb';
-import { getSupabase, isSupabaseConfigured } from '#lib/db/supabase';
+import { getSupabase, isSupabaseConfigured, supabaseConfigStatus } from '#lib/db/supabase';
 import type { AuthIdentitySummary, AuthProvider, AuthProviderId, AuthResult, AuthUser } from './providers';
-import { canUnlinkIdentity, ClientRateLimiter, isAllowedRedirectPath, mapAuthError } from './security';
+import {
+  canUnlinkIdentity,
+  ClientRateLimiter,
+  isAllowedRedirectPath,
+  mapAuthError,
+  mapAuthErrorDetailed,
+} from './security';
 
 const authRateLimiter = new ClientRateLimiter(6, 60_000);
 
@@ -115,41 +121,64 @@ class AuthState {
   initialized = $state(false);
   sessionExpired = $state(false);
   isConfigured = isSupabaseConfigured;
+  configError = supabaseConfigStatus.reason;
+  lastErrorCode = $state<string | null>(null);
   turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined) ?? '';
+  private initPromise: Promise<void> | null = null;
+  private authListenerRegistered = false;
+
+  private recordError(context: string, rawMsg: string | null | undefined): string {
+    const mapped = mapAuthErrorDetailed(rawMsg);
+    this.lastErrorCode = mapped.code;
+    console.error(`[GainLine Auth ${mapped.code}] ${context}: ${rawMsg ?? 'unknown'}`);
+    return mapped.message;
+  }
 
   async init(): Promise<void> {
     if (this.initialized) return;
-    const supabase = getSupabase();
-    if (!supabase) {
-      this.user = null;
-      this.initialized = true;
-      return;
-    }
-
-    const { data, error } = await supabase.auth.getSession();
-    if (error) {
-      this.sessionExpired = true;
-      this.user = null;
-    } else if (data.session?.user) {
-      this.user = mapSupabaseUser(data.session.user);
-      void this.refreshAal();
-    } else {
-      this.user = null;
-    }
-
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        this.sessionExpired = false;
+    if (this.initPromise) return this.initPromise;
+    this.initPromise = (async () => {
+      const supabase = getSupabase();
+      if (!supabase) {
+        this.user = null;
+        this.initialized = true;
+        return;
       }
-      if (session?.user) {
-        this.user = mapSupabaseUser(session.user);
+
+      const { data, error } = await supabase.auth.getSession();
+      if (error) {
+        this.recordError('getSession', error.message);
+        this.sessionExpired = true;
+        this.user = null;
+      } else if (data.session?.user) {
+        this.user = mapSupabaseUser(data.session.user);
         void this.refreshAal();
       } else {
         this.user = null;
       }
-    });
 
-    this.initialized = true;
+      if (!this.authListenerRegistered) {
+        this.authListenerRegistered = true;
+        supabase.auth.onAuthStateChange((event, session) => {
+          if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+            this.sessionExpired = false;
+          }
+          if (event === 'SIGNED_OUT') {
+            this.user = null;
+            return;
+          }
+          if (session?.user) {
+            this.user = mapSupabaseUser(session.user);
+            void this.refreshAal();
+          } else {
+            this.user = null;
+          }
+        });
+      }
+
+      this.initialized = true;
+    })();
+    return this.initPromise;
   }
 
   async refreshAal(): Promise<'aal1' | 'aal2'> {
@@ -162,18 +191,22 @@ class AuthState {
   }
 
   async signInWithEmail(email: string, password: string, captchaToken?: string): Promise<AuthResult> {
+    this.lastErrorCode = null;
     const res = await emailPasswordProvider.signIn({ email, password, captchaToken });
+    if (res.error) return { ...res, error: this.recordError('signInWithEmail', res.error) };
     if (res.user) this.user = res.user;
     return res;
   }
 
   async signUpWithEmail(email: string, password: string, nextPath = '/onboarding', captchaToken?: string): Promise<AuthResult> {
+    this.lastErrorCode = null;
     const res = await emailPasswordProvider.signUp!({
       email,
       password,
       captchaToken,
       redirectTo: callbackUrl(nextPath),
     });
+    if (res.error) return { ...res, error: this.recordError('signUpWithEmail', res.error) };
     if (res.user) this.user = res.user;
     return res;
   }
@@ -408,7 +441,10 @@ class AuthState {
   async signOut(scope: 'local' | 'others' | 'global' = 'local'): Promise<void> {
     const supabase = getSupabase();
     if (supabase) await supabase.auth.signOut({ scope });
-    if (scope !== 'others') this.user = null;
+    if (scope !== 'others') {
+      await idbClearAll();
+      this.user = null;
+    }
   }
 
   async deleteAccount(): Promise<{ error: string | null }> {

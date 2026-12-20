@@ -2,6 +2,7 @@
   import { fade, fly } from 'svelte/transition';
   import { APP_NAME } from '#lib/brand';
   import { authState } from '#lib/auth/auth.svelte';
+  import { assertAuthenticatedUserId } from '#lib/auth/security';
   import { idbGet, idbPut } from '#lib/db/idb';
   import {
     MUSCLE_GROUPS,
@@ -326,7 +327,7 @@
       } else if (preview.kind === 'steps') {
         await cardioState.importStepsRows(preview.data.rows.map((r) => ({ date: r.date, steps: r.steps, source: r.source })));
       } else {
-        const uid = authState.user?.id ?? 'local-user';
+        const uid = assertAuthenticatedUserId(authState.user?.id);
         const now = new Date().toISOString();
         const workoutsByKey = new Map<string, WorkoutRecord>();
         const weByKey = new Map<string, WorkoutExerciseRecord>();

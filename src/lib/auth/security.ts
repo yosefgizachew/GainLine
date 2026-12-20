@@ -29,29 +29,132 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   return { score, label, rules };
 }
 
-export function mapAuthError(rawMessage: string | null | undefined): string {
+export interface MappedAuthError {
+  code: string;
+  message: string;
+}
+
+export function mapAuthErrorDetailed(rawMessage: string | null | undefined): MappedAuthError {
   const msg = (rawMessage ?? '').trim();
   const low = msg.toLowerCase();
-  if (!msg) return 'Authentication failed. Please try again.';
+  if (!msg) return { code: 'AUTH-100', message: 'Authentication failed. Please try again.' };
   if (low.includes('invalid login credentials') || low.includes('invalid_credentials')) {
-    return 'Incorrect email or password. Please check your credentials and try again.';
+    return {
+      code: 'AUTH-101',
+      message: 'Incorrect email or password. Please check your credentials and try again.',
+    };
   }
   if (low.includes('email not confirmed')) {
-    return 'Please verify your email address before signing in. You can resend the verification link below.';
+    return {
+      code: 'AUTH-102',
+      message: 'Please verify your email address before signing in. You can resend the verification link below.',
+    };
   }
   if (low.includes('rate limit') || low.includes('too many requests') || low.includes('429')) {
-    return 'Too many attempts. Please wait a minute before trying again.';
+    return {
+      code: 'AUTH-103',
+      message: 'Too many attempts. Please wait a minute before trying again.',
+    };
   }
   if (low.includes('user already registered') || low.includes('already exists')) {
-    return 'An account with this email already exists. Try signing in or using Continue with Google.';
+    return {
+      code: 'AUTH-104',
+      message: 'An account with this email already exists. Try signing in or using Continue with Google.',
+    };
   }
   if (low.includes('failed to fetch') || low.includes('network')) {
-    return 'Network error. Check your internet connection and try again.';
+    return {
+      code: 'AUTH-105',
+      message: 'Network error. Check your internet connection and try again.',
+    };
+  }
+  if (
+    low.includes('provider is not enabled') ||
+    low.includes('unsupported provider') ||
+    low.includes('unsupported_provider')
+  ) {
+    return {
+      code: 'AUTH-106',
+      message: 'Google sign-in is not enabled in Supabase yet. Enable the Google provider in Authentication → Providers.',
+    };
+  }
+  if (low.includes('redirect_uri_mismatch') || low.includes('redirect url') || low.includes('invalid redirect')) {
+    return {
+      code: 'AUTH-107',
+      message: 'Redirect URL mismatch. Add this site URL and /auth/callback to Supabase Redirect URLs.',
+    };
+  }
+  if (low.includes('database error saving new user')) {
+    return {
+      code: 'AUTH-108',
+      message: 'Could not initialize your user profile in the database. Please try again or contact support.',
+    };
+  }
+  if (
+    low.includes('something went wrong') ||
+    low.includes('internal error') ||
+    low.includes('unexpected_failure') ||
+    low.includes('500')
+  ) {
+    return {
+      code: 'AUTH-109',
+      message: 'The sign-in service encountered a temporary error. Please verify your auth provider setup and try again.',
+    };
+  }
+  if (low.includes('access_denied') || low.includes('user denied') || low.includes('canceled')) {
+    return {
+      code: 'AUTH-110',
+      message: 'Sign-in was canceled before completion.',
+    };
   }
   if (low.includes('same_password') || low.includes('different from the old')) {
-    return 'Your new password must be different from your current password.';
+    return {
+      code: 'AUTH-111',
+      message: 'Your new password must be different from your current password.',
+    };
   }
-  return msg;
+  if (low.includes('otp_expired') || low.includes('expired')) {
+    return {
+      code: 'AUTH-112',
+      message: 'This verification or reset link has expired. Please request a new one.',
+    };
+  }
+  return { code: 'AUTH-199', message: msg };
+}
+
+export function mapAuthError(rawMessage: string | null | undefined): string {
+  return mapAuthErrorDetailed(rawMessage).message;
+}
+
+export function parseOAuthCallbackParams(
+  search: string,
+  hash = '',
+): {
+  code: string | null;
+  next: string;
+  friendlyError: string | null;
+  errorCode: string | null;
+} {
+  const sp = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const hp = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+  const code = sp.get('code') ?? hp.get('code');
+  const next = isAllowedRedirectPath(sp.get('next'));
+  const rawErr = sp.get('error') ?? hp.get('error');
+  const rawDesc = sp.get('error_description') ?? hp.get('error_description');
+
+  if (rawErr || rawDesc) {
+    const mapped = mapAuthErrorDetailed(`${rawErr ?? ''} ${rawDesc ?? ''}`.trim());
+    return { code, next, friendlyError: mapped.message, errorCode: mapped.code };
+  }
+  return { code, next, friendlyError: null, errorCode: null };
+}
+
+export function assertAuthenticatedUserId(userId: string | null | undefined): string {
+  const clean = (userId ?? '').trim();
+  if (!clean || clean === 'local-user' || clean.startsWith('local-')) {
+    throw new Error('Cannot write user data without an authenticated user_id.');
+  }
+  return clean;
 }
 
 const ALLOWED_INTERNAL_PREFIXES = [

@@ -185,6 +185,8 @@ export interface WorkoutRoutineItem {
   target_rep_range?: [number, number];
   target_reps?: number;
   target_weight_kg?: number | null;
+  partial_reps?: number | null;
+  partial_type?: PartialRepType | null;
   set_type?: SetType;
   rest_seconds?: number;
   superset_id?: string | null;

@@ -1,7 +1,7 @@
 import type { OutboxItem, SyncTable } from './types';
 
 const DB_NAME = 'trackfuel_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES: Array<SyncTable | 'outbox' | 'meta'> = [
   'profiles',
@@ -10,6 +10,9 @@ const STORES: Array<SyncTable | 'outbox' | 'meta'> = [
   'custom_foods',
   'saved_meals',
   'weekly_checkins',
+  'workouts',
+  'workout_exercises',
+  'sets',
   'outbox',
   'meta',
 ];

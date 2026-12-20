@@ -2,7 +2,7 @@
 import * as v from 'valibot';
 import { authState } from '#lib/auth/auth.svelte';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
-import { APP_NAME } from '#lib/brand';
+import { APP_NAME, BUILD_STAMP } from '#lib/brand';
 import { evaluatePasswordStrength, isAllowedRedirectPath } from '#lib/auth/security';
 import { appState } from '#lib/state/app.svelte';
 import { AuthCredentialsSchema } from '#lib/validation/schemas';
@@ -250,7 +250,12 @@ async function handleResend() {
         {/if}
 
         {#if error}
-          <p class="text-xs text-[var(--danger)]">{error}</p>
+          <p class="text-xs text-[var(--danger)]">
+            {error}
+            {#if import.meta.env.DEV && authState.lastErrorCode}
+              <span class="ml-1 font-mono text-[10px] opacity-75">[{authState.lastErrorCode}]</span>
+            {/if}
+          </p>
         {/if}
         {#if info}
           <p class="text-xs text-[var(--accent)]">{info}</p>
@@ -295,5 +300,8 @@ async function handleResend() {
   </p>
   <p class="text-center text-xs text-[var(--text-muted)]">
     <a href={resolve('/download')} class="underline font-medium">Get the Android APK or install on iPhone</a>
+  </p>
+  <p class="text-center text-[10px] font-mono text-[var(--text-subtle)]">
+    {APP_NAME} v{BUILD_STAMP.version} ({BUILD_STAMP.commit}) · {BUILD_STAMP.builtAt}
   </p>
 </div>

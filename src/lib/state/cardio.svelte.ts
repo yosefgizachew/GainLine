@@ -1,4 +1,5 @@
 import { authState } from '#lib/auth/auth.svelte';
+import { assertAuthenticatedUserId } from '#lib/auth/security';
 import {
   type CardioActivityType,
   type CardioLogRecord,
@@ -76,9 +77,10 @@ class CardioState {
     notes: string;
   }): Promise<void> {
     await this.ensureLoaded();
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const rec: CardioLogRecord = {
       id: uuid(),
-      user_id: authState.user?.id ?? 'local-user',
+      user_id: uid,
       ...input,
       updated_at: new Date().toISOString(),
       deleted_at: null,
@@ -96,10 +98,11 @@ class CardioState {
 
   async logSteps(date: string, steps: number, source: StepSourceKind = 'manual'): Promise<void> {
     await this.ensureLoaded();
+    const uid = assertAuthenticatedUserId(authState.user?.id);
     const existing = this.steps.find((s) => !s.deleted_at && s.date === date && (s.source ?? 'manual') === source);
     const rec: StepLogRecord = {
       id: existing?.id ?? uuid(),
-      user_id: authState.user?.id ?? 'local-user',
+      user_id: uid,
       date,
       steps: Math.max(0, Math.round(steps)),
       source,

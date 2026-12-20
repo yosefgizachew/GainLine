@@ -4,28 +4,42 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { resolve } from '$app/paths';
 import { authState } from '#lib/auth/auth.svelte';
-import { isAllowedRedirectPath } from '#lib/auth/security';
+import { mapAuthErrorDetailed, parseOAuthCallbackParams } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
 
 let status = $state('Completing sign-in...');
 let error = $state<string | null>(null);
+let errorCode = $state<string | null>(null);
+const isDev = import.meta.env.DEV;
 
 onMount(async () => {
-  const next = isAllowedRedirectPath(page.url.searchParams.get('next'));
-  const supabase = getSupabase();
-  if (!supabase) {
-    await goto(resolve('/auth'), { replaceState: true });
+  const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
+  if (parsed.friendlyError) {
+    status = 'Sign-in could not be completed.';
+    error = parsed.friendlyError;
+    errorCode = parsed.errorCode;
+    console.error(`[GainLine Auth ${parsed.errorCode ?? 'AUTH-109'}] OAuth callback returned error.`);
     return;
   }
 
-  const code = page.url.searchParams.get('code');
-  if (code) {
-    const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
+  const supabase = getSupabase();
+  if (!supabase) {
+    status = 'Authentication is not configured.';
+    error = authState.configError ?? 'Missing Supabase environment variables.';
+    errorCode = 'AUTH-100';
+    return;
+  }
+
+  if (parsed.code) {
+    const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
     if (exErr) {
-      error = exErr.message;
+      const mapped = mapAuthErrorDetailed(exErr.message);
+      error = mapped.message;
+      errorCode = mapped.code;
       status = 'Sign-in could not be completed.';
+      console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
       return;
     }
   }
@@ -34,7 +48,7 @@ onMount(async () => {
   await appState.loadFromCache();
   await appState.syncNow();
   await attachPendingOnboardingDraft();
-  const dest = appState.profile?.onboarding_completed ? next : '/onboarding';
+  const dest = appState.profile?.onboarding_completed ? parsed.next : '/onboarding';
   await goto(resolve(dest as '/'), { replaceState: true });
 });
 </script>
@@ -42,7 +56,10 @@ onMount(async () => {
 <div class="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center space-y-3">
   <p class="text-sm font-semibold">{status}</p>
   {#if error}
-    <p class="text-xs text-[var(--danger)]">{error}</p>
+    <p class="text-xs text-[var(--danger)] max-w-sm">{error}</p>
+    {#if isDev && errorCode}
+      <p class="text-[10px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
+    {/if}
     <a href={resolve('/auth')} class="text-xs font-semibold text-[var(--accent)] underline">Back to sign in</a>
   {/if}
 </div>

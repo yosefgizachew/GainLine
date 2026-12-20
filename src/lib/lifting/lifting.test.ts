@@ -13,6 +13,7 @@ import {
   effectiveSetRir,
   effectiveVolumeReps,
   estimate1RmEpley,
+  formatPartialHint,
   formatRecordValue,
   formatSetDisplay,
   summarizeExerciseSessions,
@@ -177,5 +178,8 @@ describe('PR math & weekly hard sets', () => {
 
     const recHalf = computeExerciseRecords([setWithPartials], { countPartialsAsHalf: true });
     expect(recHalf.bestSetVolumeKg).toBe(1150);
+
+    expect(formatPartialHint(10, 3, 'lengthened')).toBe('last: 10 + 3p (lengthened)');
+    expect(formatPartialHint(10, 0, null)).toBeNull();
   });
 });

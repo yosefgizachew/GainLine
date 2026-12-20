@@ -135,6 +135,15 @@ const showNav = $derived(
       </div>
       <p class="text-sm font-medium text-[var(--text-muted)]">Loading {APP_NAME}...</p>
     </div>
+  {:else if !authState.isConfigured && !page.url.pathname.startsWith('/legal') && !page.url.pathname.startsWith('/download')}
+    <div class="min-h-screen flex items-center justify-center p-6">
+      <div class="max-w-sm w-full rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 space-y-3 text-center">
+        <h1 class="text-lg font-bold">Supabase Not Configured</h1>
+        <p class="text-xs text-[var(--text-muted)]">
+          {authState.configError ?? 'Set PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_PUBLISHABLE_KEY in your environment.'}
+        </p>
+      </div>
+    </div>
   {:else}
     {#if appUpdate?.forceUpdate}
       <div class="min-h-screen flex items-center justify-center p-6">

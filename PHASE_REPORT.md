@@ -119,3 +119,15 @@
 - **Partial reps previous-session fixes:**
   - Where it was dropped: `addExerciseToWorkout`, `addSet`, `copyLastWorkout`, and `repeatWorkout` in `src/lib/state/lifting.svelte.ts` did not copy `partial_reps`/`partial_type`, and `src/routes/lift/+page.svelte` did not display a `Prev:` line per set.
   - Fixed: `formatSetDisplay` (`src/lib/lifting/pr.ts`) now renders optional `partial_type` (`100 kg × 10 + 3p (lengthened)`); `lift/+page.svelte` renders read-only `Prev:` per set even when partial tracking is toggled off; `addExerciseToWorkout`, `addSet`, `copyLastWorkout`, and `repeatWorkout` carry `partial_reps` and `partial_type` when partial tracking is enabled (and `copyLastWorkout`/`repeatWorkout` no longer double-add routine exercises); verified `partial_reps` round-trip in CSV export/import.
+
+## Strict Fix Pass: Auth + Auth Gate + Partial Reps + Build Stamp
+- **Build Stamp:** Injected `__APP_VERSION__`, `__GIT_HASH__`, `__BUILD_TIME__` in `vite.config.ts:1` via `define`, exposed in `src/lib/brand.ts:12`, rendered in `src/routes/settings/+page.svelte:604` (Profile > About) and `src/routes/auth/+page.svelte:299` (Sign-in footer).
+- **Auth Root Causes Fixed:**
+  - `src/lib/auth/auth.svelte.ts:120`: `init()` lacked an `initPromise` singleton (could register `onAuthStateChange` twice); `signOut()` (`408`) did not call `idbClearAll()`; errors were not logged with `AUTH-xxx` codes.
+  - `src/lib/db/supabase.ts:1`: lacked `validateSupabaseConfig` for missing/placeholder URLs and `sb_publishable_` key checks; `src/routes/+layout.svelte:138` now renders a clear config error screen when unconfigured.
+  - `src/routes/auth/callback/+page.svelte:16`: ignored OAuth `error` and `error_description` URL params; now parsed via `parseOAuthCallbackParams` (`src/lib/auth/security.ts:116`) with friendly errors + `AUTH-xxx` codes.
+  - `src/lib/db/sync.ts:31` & `src/lib/state/{lifting,cardio}.svelte.ts`: still had `'local-user'` fallbacks; replaced with `assertAuthenticatedUserId` (`src/lib/auth/security.ts:151`) so writes without an authenticated `user_id` throw.
+- **Target & Partial Reps Root Causes Fixed:**
+  - `src/routes/lift/+page.svelte:297`: restored `Prev:` / `Target:` header without altering target math, and added `formatPartialHint` (`src/lib/lifting/pr.ts:35`) to show `last: 10 + 3p` only when the previous set had partials.
+  - `src/lib/state/lifting.svelte.ts:460,690`: `startWorkout` now carries routine `partial_reps`/`partial_type`, `updateSet` queues `sets` to outbox (`src/lib/db/types.ts:125`, `src/lib/db/idb.ts:4` `DB_VERSION = 2`), and `exercises/[slug]/+page.svelte:278` + `workout/history/[id]/+page.svelte:164` display `partial_type` labels.
+- **Migrations:** Reviewed `0001`–`0013` (no `auth.users` trigger exists; profile creation is client-side upsert with `onConflict: 'user_id'`; `0010` adds `partial_reps` and `partial_type`). No new SQL migration required.

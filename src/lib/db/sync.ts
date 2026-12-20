@@ -1,3 +1,4 @@
+import { assertAuthenticatedUserId } from '#lib/auth/security';
 import { enqueueOutbox, idbDelete, idbGet, idbGetAll, idbPut } from './idb';
 import { getSupabase } from './supabase';
 import type { OutboxItem, SyncTable } from './types';
@@ -28,6 +29,7 @@ export async function queueLocalWrite(
   record: Record<string, unknown>,
   isCloudUser: boolean,
 ): Promise<void> {
+  assertAuthenticatedUserId(record.user_id as string | undefined);
   await idbPut(table, record);
   if (!isCloudUser) return;
   const recordId = recordKey(table, record);

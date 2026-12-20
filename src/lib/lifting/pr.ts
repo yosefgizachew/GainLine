@@ -32,6 +32,16 @@ export function formatSetDisplay(
   return `${base} + ${partialReps}p${typeLabel}`;
 }
 
+export function formatPartialHint(
+  reps: number,
+  partialReps?: number | null,
+  partialType?: string | null,
+): string | null {
+  if (!partialReps || partialReps <= 0) return null;
+  const typeLabel = partialType ? ` (${partialType.replace(/_/g, ' ')})` : '';
+  return `last: ${reps} + ${partialReps}p${typeLabel}`;
+}
+
 export function effectiveVolumeReps(
   reps: number,
   partialReps: number | null | undefined,

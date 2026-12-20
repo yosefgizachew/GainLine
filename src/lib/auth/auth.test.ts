@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { validateSupabaseConfig } from '../db/supabase';
+import { queueLocalWrite } from '../db/sync';
 import {
+  assertAuthenticatedUserId,
   canUnlinkIdentity,
   ClientRateLimiter,
   evaluatePasswordStrength,
   isAllowedRedirectPath,
   mapAuthError,
+  mapAuthErrorDetailed,
+  parseOAuthCallbackParams,
   resolveRouteGuard,
 } from './security';
 
@@ -93,5 +98,57 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     expect(rl.check(2000).allowed).toBe(true);
     expect(rl.check(3000).allowed).toBe(false);
     expect(rl.check(65_000).allowed).toBe(true);
+  });
+
+  it('validates Supabase URL and sb_publishable_ / anon key cleanly', () => {
+    expect(validateSupabaseConfig('https://abc.supabase.co', 'sb_publishable_12345').ok).toBe(true);
+    expect(validateSupabaseConfig('', 'sb_publishable_12345').ok).toBe(false);
+    expect(validateSupabaseConfig('https://your-project-ref.supabase.co', 'sb_publishable_12345').ok).toBe(false);
+    expect(validateSupabaseConfig('not-a-url', 'sb_publishable_12345').ok).toBe(false);
+  });
+
+  it('maps provider-not-enabled, redirect, DB trigger, and internal errors with AUTH codes', () => {
+    const prov = mapAuthErrorDetailed('Unsupported provider: provider is not enabled');
+    expect(prov.code).toBe('AUTH-106');
+    expect(prov.message).toContain('Google sign-in is not enabled');
+
+    const redir = mapAuthErrorDetailed('redirect_uri_mismatch');
+    expect(redir.code).toBe('AUTH-107');
+    expect(redir.message).toContain('Redirect URL');
+
+    const dbErr = mapAuthErrorDetailed('Database error saving new user');
+    expect(dbErr.code).toBe('AUTH-108');
+    expect(dbErr.message).toContain('profile');
+
+    const internal = mapAuthErrorDetailed('something went wrong, internal error');
+    expect(internal.code).toBe('AUTH-109');
+    expect(internal.message).not.toContain('internal error');
+  });
+
+  it('parses OAuth callback URL error and code params safely', () => {
+    const errRes = parseOAuthCallbackParams('?error=access_denied&error_description=User+denied+access', '');
+    expect(errRes.errorCode).toBe('AUTH-110');
+    expect(errRes.friendlyError).toContain('canceled');
+
+    const provRes = parseOAuthCallbackParams('?error=server_error&error_description=provider+is+not+enabled', '');
+    expect(provRes.errorCode).toBe('AUTH-106');
+    expect(provRes.friendlyError).toContain('Google sign-in is not enabled');
+
+    const okRes = parseOAuthCallbackParams('?code=pkce-123&next=%2Flift', '');
+    expect(okRes.code).toBe('pkce-123');
+    expect(okRes.next).toBe('/lift');
+    expect(okRes.friendlyError).toBeNull();
+  });
+
+  it('blocks writes without an authenticated user_id', async () => {
+    expect(() => assertAuthenticatedUserId(null)).toThrow();
+    expect(() => assertAuthenticatedUserId('')).toThrow();
+    expect(() => assertAuthenticatedUserId('local-user')).toThrow();
+    expect(() => assertAuthenticatedUserId('local-1234')).toThrow();
+    expect(assertAuthenticatedUserId('user-uuid-123')).toBe('user-uuid-123');
+
+    await expect(
+      queueLocalWrite('food_logs', { id: 'f1', name: 'Egg' }, true),
+    ).rejects.toThrow(/authenticated user_id/i);
   });
 });
