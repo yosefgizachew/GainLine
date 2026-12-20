@@ -10,4 +10,5 @@
 - **Part B (Multi-Step Onboarding):** DONE (`73/73` tests, `0` check errors, build PASS).
 - **Deploy Part 1 (Vercel + PWA + Security Headers + `/docs/DEPLOY.md`):** DONE (`0` check errors, build PASS).
 - **Deploy Part 2 (Account Management Audit + `delete-account` tables + `/docs/auth-setup.md`):** DONE (`0` check errors, build PASS).
-- **Next:** Deploy Part 3 (Steps feature + `/lib/steps` + CSV import/export).
+- **Deploy Part 3 (Steps Feature + `/lib/steps` + Steps CSV + Progress/Home UI):** DONE (`77/77` tests, `0` check errors, build PASS).
+- **Next:** Deploy Part 4 (Capacitor Android) & Part 5 (Signed Release APK + `/download` + `/version.json`) — **waiting on user** for Android `APP_ID` (e.g., `com.yourname.trackfuel`).

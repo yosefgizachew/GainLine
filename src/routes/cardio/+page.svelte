@@ -2,11 +2,13 @@
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import type { CardioActivityType } from '#lib/cardio/index';
+  import { STEP_SOURCE_LABELS } from '#lib/steps/index';
   import { appState } from '#lib/state/app.svelte';
   import { cardioState } from '#lib/state/cardio.svelte';
+  import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
   import { formatShortDate, todayIso } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
-  import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
+  import SectionCsvSheet, { type CsvSection } from '../../components/SectionCsvSheet.svelte';
   import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
   import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
@@ -16,6 +18,8 @@
   let datePickerOpen = $state(false);
   let activityPickerOpen = $state(false);
   let csvOpen = $state(false);
+  let csvSection = $state<CsvSection>('cardio');
+  const barChartMod = import('../../components/charts/BarSeriesChart.svelte');
   let durationMin = $state('30');
   let distanceKm = $state('');
   let avgHr = $state('');
@@ -30,6 +34,7 @@
 
   onMount(() => {
     void cardioState.ensureLoaded();
+    void weeklyPlanState.ensureLoaded();
   });
 
   const activities: Array<{ value: CardioActivityType; label: string }> = [
@@ -43,6 +48,11 @@
   ];
 
   const currentWeek = $derived(cardioState.weeklySummaries[cardioState.weeklySummaries.length - 1]);
+  const selectedDaySteps = $derived(cardioState.activeSteps.find((s) => s.date === date));
+  const dailyStepsGoal = $derived(weeklyPlanState.targets.dailyStepsTarget || 10000);
+  const weeklyStepBars = $derived(
+    cardioState.weeklyStepSummaries.map((w) => ({ label: w.weekStart.slice(5), value: w.avgDailySteps })),
+  );
 
   async function submitCardio(e: SubmitEvent) {
     e.preventDefault();
@@ -101,13 +111,28 @@
         <p class="text-xs text-[var(--text-muted)]">Tracked separately — not double-counted in adaptive TDEE.</p>
       </div>
     </div>
-    <button
-      type="button"
-      onclick={() => (csvOpen = true)}
-      class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold text-[var(--text-muted)] cursor-pointer shrink-0"
-    >
-      CSV
-    </button>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onclick={() => {
+          csvSection = 'steps';
+          csvOpen = true;
+        }}
+        class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold text-[var(--text-muted)] cursor-pointer"
+      >
+        Steps CSV
+      </button>
+      <button
+        type="button"
+        onclick={() => {
+          csvSection = 'cardio';
+          csvOpen = true;
+        }}
+        class="inline-flex h-10 items-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 text-xs font-semibold text-[var(--text-muted)] cursor-pointer"
+      >
+        Cardio CSV
+      </button>
+    </div>
   </header>
 
   {#if currentWeek}
@@ -127,24 +152,68 @@
     </div>
   {/if}
 
-  <!-- Steps quick entry -->
-  <form onsubmit={submitSteps} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 flex items-end gap-2.5">
-    <div class="flex-1">
-      <label for="c-steps" class="block text-xs font-medium text-[var(--text-muted)] mb-1">Daily steps ({formatShortDate(date)})</label>
-      <input
-        id="c-steps"
-        type="number"
-        inputmode="numeric"
-        min="0"
-        bind:value={stepsInput}
-        placeholder="e.g. 9500"
-        class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
-      />
+  <!-- Steps quick entry + goal progress + weekly chart -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold">Daily Steps ({formatShortDate(date)})</h2>
+          {#if selectedDaySteps}
+            <span class="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+              {STEP_SOURCE_LABELS[selectedDaySteps.source ?? 'manual']}
+            </span>
+          {/if}
+        </div>
+        <p class="text-xs text-[var(--text-muted)] tabular-nums">
+          {(selectedDaySteps?.steps ?? 0).toLocaleString()} / {dailyStepsGoal.toLocaleString()} goal
+        </p>
+      </div>
+      <div class="flex gap-1.5">
+        {#each [1000, 2500, 5000] as delta (delta)}
+          <button
+            type="button"
+            onclick={() => void cardioState.addSteps(date, delta)}
+            class="h-8 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[11px] font-semibold cursor-pointer"
+          >
+            +{(delta / 1000).toFixed(delta % 1000 ? 1 : 0)}k
+          </button>
+        {/each}
+      </div>
     </div>
-    <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
-      Save steps
-    </button>
-  </form>
+
+    <div class="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+      <div
+        class="h-full bg-[var(--accent)] rounded-full transition-all"
+        style:width={`${Math.min(100, Math.round(((selectedDaySteps?.steps ?? 0) / dailyStepsGoal) * 100))}%`}
+      ></div>
+    </div>
+
+    <form onsubmit={submitSteps} class="flex items-end gap-2.5">
+      <div class="flex-1">
+        <label for="c-steps" class="sr-only">Daily steps</label>
+        <input
+          id="c-steps"
+          type="text"
+          inputmode="numeric"
+          bind:value={stepsInput}
+          placeholder="Set exact steps (e.g. 9500)"
+          class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+        />
+      </div>
+      <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+        Save
+      </button>
+    </form>
+
+    {#if weeklyStepBars.some((b) => b.value > 0)}
+      <div class="pt-2 border-t border-[var(--border)]/60">
+        <p class="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Avg daily steps by week</p>
+        {#await barChartMod then mod}
+          <mod.default data={weeklyStepBars} unit="steps/day" height={150} />
+        {/await}
+      </div>
+    {/if}
+  </section>
 
   <!-- Cardio form -->
   <form onsubmit={submitCardio} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
@@ -243,4 +312,4 @@
   onClose={() => (activityPickerOpen = false)}
 />
 
-<SectionCsvSheet open={csvOpen} section="cardio" onClose={() => (csvOpen = false)} />
+<SectionCsvSheet open={csvOpen} section={csvSection} onClose={() => (csvOpen = false)} />

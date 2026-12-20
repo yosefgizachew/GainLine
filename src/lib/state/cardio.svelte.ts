@@ -8,11 +8,18 @@ import {
 } from '#lib/cardio/index';
 import { idbGet, idbPut } from '#lib/db/idb';
 import { getPlatform } from '#lib/platform/index';
+import {
+  DEFAULT_STEP_SOURCE_PRIORITY,
+  resolveDailySteps,
+  type StepSourceKind,
+  summarizeWeeklySteps,
+} from '#lib/steps/index';
 import { todayIso, uuid } from '#lib/units/convert';
 
 interface CardioBlob {
   cardio: CardioLogRecord[];
   steps: StepLogRecord[];
+  sourcePriority?: StepSourceKind[];
 }
 
 const META_KEY = 'cardio_data_v1';
@@ -21,22 +28,27 @@ class CardioState {
   loaded = $state(false);
   cardio = $state<CardioLogRecord[]>([]);
   steps = $state<StepLogRecord[]>([]);
+  sourcePriority = $state<StepSourceKind[]>([...DEFAULT_STEP_SOURCE_PRIORITY]);
 
   readonly activeCardio = $derived(
     this.cardio.filter((c) => !c.deleted_at).sort((a, b) => b.date.localeCompare(a.date)),
   );
 
   readonly activeSteps = $derived(
-    this.steps.filter((s) => !s.deleted_at).sort((a, b) => b.date.localeCompare(a.date)),
+    resolveDailySteps(this.steps, this.sourcePriority),
   );
 
   readonly weeklySummaries = $derived(summarizeCardioWeeks(this.cardio, this.steps, 6, todayIso()));
+  readonly weeklyStepSummaries = $derived(summarizeWeeklySteps(this.steps, 6, todayIso(), this.sourcePriority));
 
   async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
     const row = await idbGet<{ key: string; value: CardioBlob }>('meta', META_KEY);
     this.cardio = row?.value.cardio ?? [];
     this.steps = row?.value.steps ?? [];
+    if (row?.value.sourcePriority?.length) {
+      this.sourcePriority = row.value.sourcePriority;
+    }
     this.loaded = true;
   }
 
@@ -46,6 +58,7 @@ class CardioState {
       value: {
         cardio: $state.snapshot(this.cardio),
         steps: $state.snapshot(this.steps),
+        sourcePriority: $state.snapshot(this.sourcePriority),
       },
     });
   }
@@ -81,20 +94,36 @@ class CardioState {
     await this.persist();
   }
 
-  async logSteps(date: string, steps: number): Promise<void> {
+  async logSteps(date: string, steps: number, source: StepSourceKind = 'manual'): Promise<void> {
     await this.ensureLoaded();
-    const existing = this.steps.find((s) => !s.deleted_at && s.date === date);
+    const existing = this.steps.find((s) => !s.deleted_at && s.date === date && (s.source ?? 'manual') === source);
     const rec: StepLogRecord = {
       id: existing?.id ?? uuid(),
       user_id: authState.user?.id ?? 'local-user',
       date,
       steps: Math.max(0, Math.round(steps)),
+      source,
       updated_at: new Date().toISOString(),
       deleted_at: null,
     };
     this.steps = [...this.steps.filter((s) => s.id !== rec.id), rec];
     await this.persist();
     void getPlatform().haptics.impact('light');
+  }
+
+  async addSteps(date: string, delta: number): Promise<void> {
+    await this.ensureLoaded();
+    const existing = this.steps.find((s) => !s.deleted_at && s.date === date && (s.source ?? 'manual') === 'manual');
+    const current = existing?.steps ?? 0;
+    await this.logSteps(date, current + delta, 'manual');
+  }
+
+  async importStepsRows(rows: Array<{ date: string; steps: number; source: StepSourceKind }>): Promise<number> {
+    await this.ensureLoaded();
+    for (const r of rows) {
+      await this.logSteps(r.date, r.steps, r.source);
+    }
+    return rows.length;
   }
 }
 

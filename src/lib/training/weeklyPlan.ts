@@ -65,7 +65,7 @@ export function getDefaultWeeklyTargets(level: ExperienceLevel = 'intermediate')
   return {
     workoutsPerWeek: level === 'beginner' ? 3 : 4,
     cardioMinutesPerWeek: 90,
-    dailyStepsTarget: 8000,
+    dailyStepsTarget: 10000,
     proteinDaysTarget: 6,
     avgKcalTarget: 2200,
     weightRateKgPerWeek: 0,

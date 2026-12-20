@@ -1,3 +1,4 @@
+import { resolveDailySteps, type StepSourceKind } from '#lib/steps/index';
 import { addDaysIso, todayIso } from '#lib/units/convert';
 
 export type CardioActivityType = 'run' | 'walk' | 'cycle' | 'row' | 'swim' | 'stairs' | 'other';
@@ -32,6 +33,7 @@ export interface StepLogRecord {
   user_id: string;
   date: string;
   steps: number;
+  source?: StepSourceKind;
   updated_at: string;
   deleted_at: string | null;
 }
@@ -56,7 +58,7 @@ export function summarizeCardioWeeks(
   asOfDate = todayIso(),
 ): CardioWeeklySummary[] {
   const activeCardio = cardio.filter((c) => !c.deleted_at);
-  const activeSteps = steps.filter((s) => !s.deleted_at);
+  const activeSteps = resolveDailySteps(steps);
   const result: CardioWeeklySummary[] = [];
 
   for (let w = weeks - 1; w >= 0; w -= 1) {

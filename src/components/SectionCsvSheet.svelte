@@ -24,6 +24,12 @@
   } from '#lib/importers/food/index';
   import { type DuplicateStrategy, parseCsv } from '#lib/importers/shared/csv';
   import {
+    detectStepsColumns,
+    exportStepsCsv,
+    previewStepsImport,
+    STEPS_TEMPLATE_CSV,
+  } from '#lib/importers/steps/index';
+  import {
     detectWeightColumns,
     exportWeightCsv,
     previewWeightImport,
@@ -49,7 +55,7 @@
   import PickerSheet from './ui/PickerSheet.svelte';
   import SelectTrigger from './ui/SelectTrigger.svelte';
 
-  export type CsvSection = 'food' | 'workouts' | 'cardio' | 'weight';
+  export type CsvSection = 'food' | 'workouts' | 'cardio' | 'weight' | 'steps';
 
   interface Props {
     open: boolean;
@@ -112,7 +118,9 @@
         ? 'Workouts CSV'
         : section === 'cardio'
           ? 'Cardio CSV'
-          : 'Weight CSV',
+          : section === 'steps'
+            ? 'Steps CSV'
+            : 'Weight CSV',
   );
 
   const mappingFields = $derived(
@@ -122,13 +130,19 @@
         ? ['date', 'weight', 'bodyFat', 'note']
         : section === 'cardio'
           ? ['date', 'activity', 'duration', 'distance', 'avgHr', 'calories', 'notes']
-          : ['date', 'workout', 'exercise', 'setNumber', 'setType', 'weight', 'reps', 'rir', 'rpe', 'notes'],
+          : section === 'steps'
+            ? ['date', 'steps', 'source']
+            : ['date', 'workout', 'exercise', 'setNumber', 'setType', 'weight', 'reps', 'rir', 'rpe', 'notes'],
   );
 
   function autoDetect(hdrs: string[]) {
     if (section === 'food') mapping = detectFoodColumns(hdrs);
     else if (section === 'weight') mapping = detectWeightColumns(hdrs);
     else if (section === 'cardio') mapping = detectCardioColumns(hdrs);
+    else if (section === 'steps') {
+      const m = detectStepsColumns(hdrs);
+      mapping = { date: String(m.date), steps: String(m.steps), source: String(m.source) };
+    }
     else mapping = detectWorkoutColumns(hdrs, workoutFormat);
   }
 
@@ -182,6 +196,25 @@
       );
       return { kind: 'cardio' as const, data: previewCardioImport(csvText, mapping, distanceUnit, existing, duplicateStrategy) };
     }
+    if (section === 'steps') {
+      const colMap = {
+        date: Number(mapping.date ?? 0),
+        steps: Number(mapping.steps ?? 1),
+        source: Number(mapping.source ?? -1),
+      };
+      const data = previewStepsImport(csvText, colMap, cardioState.steps, duplicateStrategy);
+      return {
+        kind: 'steps' as const,
+        data: {
+          rows: data.rows.filter((r) => !r.error && (!r.isDuplicate || duplicateStrategy !== 'skip')),
+          skippedDuplicates: duplicateStrategy === 'skip' ? data.duplicateCount : 0,
+          overwrittenDuplicates: duplicateStrategy === 'overwrite' ? data.duplicateCount : 0,
+          issues: data.rows
+            .filter((r) => Boolean(r.error))
+            .map((r) => ({ rowNumber: r.rowNumber, severity: 'error' as const, reason: r.error ?? 'Invalid row' })),
+        },
+      };
+    }
     const existing = new Set<string>(
       liftingState.sets
         .filter((s) => !s.deleted_at)
@@ -211,7 +244,9 @@
           ? WEIGHT_TEMPLATE_CSV
           : section === 'cardio'
             ? CARDIO_TEMPLATE_CSV
-            : WORKOUTS_TEMPLATE_CSV;
+            : section === 'steps'
+              ? STEPS_TEMPLATE_CSV
+              : WORKOUTS_TEMPLATE_CSV;
     await getPlatform().files.saveFile(`trackfuel-${section}-template.csv`, tpl, 'text/csv');
   }
 
@@ -223,6 +258,8 @@
       csv = exportWeightCsv(appState.weights, { fromDate: fromDate || undefined, toDate: toDate || undefined, unit: weightUnit });
     } else if (section === 'cardio') {
       csv = exportCardioCsv(cardioState.cardio, { fromDate: fromDate || undefined, toDate: toDate || undefined, distanceUnit });
+    } else if (section === 'steps') {
+      csv = exportStepsCsv(cardioState.steps, fromDate || undefined, toDate || undefined);
     } else {
       csv = exportWorkoutsCsv(liftingState.workouts, liftingState.sets, liftingState.exerciseById, {
         fromDate: fromDate || undefined,
@@ -285,6 +322,8 @@
           });
         }
         for (const c of cardioState.cardio) if (!before.has(c.id)) ids.push(c.id);
+      } else if (preview.kind === 'steps') {
+        await cardioState.importStepsRows(preview.data.rows.map((r) => ({ date: r.date, steps: r.steps, source: r.source })));
       } else {
         const uid = authState.user?.id ?? 'local-user';
         const now = new Date().toISOString();

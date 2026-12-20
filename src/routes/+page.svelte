@@ -494,15 +494,24 @@ const todaySteps = $derived(
         </a>
 
       {:else if card.id === 'cardio_steps'}
+        {@const stepGoal = weeklyPlanState.targets.dailyStepsTarget || 10000}
+        {@const stepPct = todaySteps !== null ? Math.min(100, Math.round((todaySteps / stepGoal) * 100)) : 0}
         <a
           href={resolve('/cardio')}
-          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5 hover:border-[var(--accent)]/40 transition"
         >
           <div class="flex items-center justify-between">
             <h2 class="text-sm font-bold">Cardio &amp; Steps</h2>
             {#if todaySteps !== null}
-              <span class="text-xs font-semibold tabular-nums text-[var(--accent)]">{todaySteps.toLocaleString()} steps today</span>
+              <span class="text-xs font-semibold tabular-nums text-[var(--accent)]">
+                {todaySteps.toLocaleString()} / {stepGoal.toLocaleString()} steps
+              </span>
+            {:else}
+              <span class="text-[11px] text-[var(--text-muted)]">Goal: {stepGoal.toLocaleString()}</span>
             {/if}
+          </div>
+          <div class="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+            <div class="h-full bg-[var(--accent)] rounded-full transition-all" style:width={`${stepPct}%`}></div>
           </div>
           {#if cardioBars.length > 0}
             {#await barChartMod}
