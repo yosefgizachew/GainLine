@@ -17,6 +17,7 @@ import {
 import { appState } from '#lib/state/app.svelte';
 import { cardioState } from '#lib/state/cardio.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
+import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
 import { getDefaultLandmarks, type SpecializationPlan } from '#lib/training/index';
 import {
   addDaysIso,
@@ -52,6 +53,7 @@ function cardsKey(): string {
 onMount(() => {
   void liftingState.ensureLoaded();
   void cardioState.ensureLoaded();
+  void weeklyPlanState.ensureLoaded();
   void (async () => {
     const saved = await idbGet<{ key: string; value: HomeCardSetting[] }>('meta', cardsKey());
     if (saved?.value?.length) {
@@ -328,14 +330,19 @@ const todaySteps = $derived(
 
       {:else if card.id === 'next_workout'}
         <a
-          href={resolve('/lift')}
-          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2 hover:border-[var(--accent)]/40 transition"
+          href={resolve('/workout/plan')}
+          class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5 hover:border-[var(--accent)]/40 transition"
         >
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold">Next Workout</h2>
-            <span class="text-xs font-semibold text-[var(--accent)]">Open Workout →</span>
+            <h2 class="text-sm font-bold">Weekly Plan &amp; Next Workout</h2>
+            <span class="text-xs font-semibold text-[var(--accent)]">Open Plan →</span>
           </div>
-          {#if nextWorkoutPreview}
+          {#if weeklyPlanState.nextSession}
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">{weeklyPlanState.nextSession.label}</span>
+              <span class="text-[var(--text-muted)]">Scheduled</span>
+            </div>
+          {:else if nextWorkoutPreview}
             <div class="flex items-center justify-between text-xs">
               <span class="font-semibold">{nextWorkoutPreview.title}</span>
               <span class="text-[var(--text-muted)]">{nextWorkoutPreview.source} · ~{nextWorkoutPreview.estMinutes} min</span>
@@ -345,9 +352,24 @@ const todaySteps = $derived(
             </p>
           {:else}
             <p class="text-xs text-[var(--text-muted)]">
-              No scheduled session yet. Open the Workout tab to start a workout or create a specialization block.
+              No scheduled session yet. Open Workout → Plan to schedule your week or build a beginner plan.
             </p>
           {/if}
+
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border)] text-[11px] tabular-nums">
+            <div>
+              <span class="text-[var(--text-subtle)] block">Workouts</span>
+              <span class="font-bold">{workoutSummaries.buckets[workoutSummaries.buckets.length - 1]?.workouts ?? 0} / {weeklyPlanState.targets.workoutsPerWeek}</span>
+            </div>
+            <div>
+              <span class="text-[var(--text-subtle)] block">Cardio</span>
+              <span class="font-bold">{cardioBars[cardioBars.length - 1]?.value ?? 0} / {weeklyPlanState.targets.cardioMinutesPerWeek}m</span>
+            </div>
+            <div>
+              <span class="text-[var(--text-subtle)] block">Steps</span>
+              <span class="font-bold">{(todaySteps ?? 0).toLocaleString()} / {weeklyPlanState.targets.dailyStepsTarget.toLocaleString()}</span>
+            </div>
+          </div>
         </a>
 
       {:else if card.id === 'weekly_sets'}

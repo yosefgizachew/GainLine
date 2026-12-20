@@ -13,6 +13,7 @@
   } from '#lib/exercises/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
+  import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
   import {
     buildBlockEndSummary,
     evaluateMuscleAutoregulation,
@@ -221,6 +222,7 @@
     await liftingState.saveImportedWorkouts([], [], []);
     activePlan = plan;
     await saveEngineState();
+    await weeklyPlanState.applySpecializationBlock(plan, newRoutines);
     appState.toast(`Started ${plan.targetMuscle} block (${newRoutines.length} sessions added)`, 'success');
   }
 </script>
