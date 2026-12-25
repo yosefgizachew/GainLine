@@ -3,13 +3,32 @@
   "framework": "sveltekit",
   "buildCommand": "pnpm build",
   "outputDirectory": "build",
+  "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!_app/|media/|data/|auth/callback|auth/diagnostics|auth/reset|sw\\.js|workbox-.*|manifest\\.webmanifest|registerSW\\.js|version\\.json|icon-.*|favicon\\.svg).*)",
       "destination": "/404.html"
     }
   ],
   "headers": [
+    {
+      "source": "/(sw\\.js|registerSW\\.js|version\\.json|manifest\\.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/_app/immutable/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

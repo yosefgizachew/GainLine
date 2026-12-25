@@ -200,7 +200,7 @@
           class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
         />
       </div>
-      <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+      <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
         Save
       </button>
     </form>
@@ -257,7 +257,7 @@
 
     <input bind:value={notes} placeholder="Notes (optional)" class="w-full min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
 
-    <button type="submit" class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+    <button type="submit" class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
       Save cardio
     </button>
   </form>

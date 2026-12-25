@@ -56,8 +56,13 @@ export interface ExerciseStrengthSeries {
 }
 
 function getMondayIso(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return todayIso();
+  }
+  const [y, m, d] = parts;
   const dt = new Date(Date.UTC(y, m - 1, d));
+  if (!Number.isFinite(dt.getTime())) return todayIso();
   const day = dt.getUTCDay();
   const diff = day === 0 ? -6 : 1 - day;
   dt.setUTCDate(dt.getUTCDate() + diff);

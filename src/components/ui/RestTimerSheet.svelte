@@ -71,7 +71,7 @@
           onStart(draft);
           onClose();
         }}
-        class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer"
+        class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer"
       >
         Start {formatSec(draft)} timer
       </button>

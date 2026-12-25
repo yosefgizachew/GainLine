@@ -248,7 +248,7 @@ async function handleResend() {
           type="button"
           onclick={handleGoogle}
           disabled={busy || !authState.isConfigured}
-          class="w-full min-h-[48px] rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] font-semibold text-sm flex items-center justify-center gap-2.5 disabled:opacity-40 cursor-pointer"
+          class="btn-secondary w-full min-h-[48px] rounded-2xl text-sm"
         >
           <span class="text-base font-bold">G</span>
           Continue with Google
@@ -274,7 +274,7 @@ async function handleResend() {
               oninput={() => (touched.fullName = true)}
               onblur={() => (touched.fullName = true)}
               placeholder="Alex Morgan"
-              class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--text)]"
+              class="input-field w-full min-h-[46px] px-3.5 text-sm outline-none"
             />
             {#if touched.fullName && signupValidation.fullName}
               <p class="mt-1 text-[11px] text-[var(--danger)]">{signupValidation.fullName}</p>
@@ -292,7 +292,7 @@ async function handleResend() {
             bind:value={email}
             oninput={() => (touched.email = true)}
             onblur={() => (touched.email = true)}
-            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--text)]"
+            class="input-field w-full min-h-[46px] px-3.5 text-sm outline-none"
           />
           {#if touched.email && !isValidEmail(email)}
             <p class="mt-1 text-[11px] text-[var(--danger)]">Enter a valid email address.</p>
@@ -318,7 +318,7 @@ async function handleResend() {
                 bind:value={password}
                 oninput={() => (touched.password = true)}
                 onblur={() => (touched.password = true)}
-                class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] pl-3.5 pr-16 text-sm outline-none focus:border-[var(--text)]"
+                class="input-field w-full min-h-[46px] pl-3.5 pr-16 text-sm outline-none"
               />
               <button
                 type="button"
@@ -345,7 +345,7 @@ async function handleResend() {
                   bind:value={confirmPassword}
                   oninput={() => (touched.confirmPassword = true)}
                   onblur={() => (touched.confirmPassword = true)}
-                  class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] pl-3.5 pr-16 text-sm outline-none focus:border-[var(--text)]"
+                  class="input-field w-full min-h-[46px] pl-3.5 pr-16 text-sm outline-none"
                 />
                 <button
                   type="button"

@@ -291,4 +291,15 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
       }),
     ).toEqual({ redirectTo: null });
   });
+
+  it('parses email confirmation token_hash, type, and otp_expired error_code', () => {
+    const otp = parseOAuthCallbackParams('?token_hash=tok-123&type=signup', '');
+    expect(otp.tokenHash).toBe('tok-123');
+    expect(otp.type).toBe('signup');
+    expect(otp.friendlyError).toBeNull();
+
+    const expired = parseOAuthCallbackParams('?error=access_denied&error_code=otp_expired', '');
+    expect(expired.errorCode).toBe('AUTH-112');
+    expect(expired.friendlyError).toContain('expired');
+  });
 });

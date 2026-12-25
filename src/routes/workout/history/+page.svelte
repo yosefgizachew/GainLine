@@ -175,7 +175,7 @@
               <button
                 type="button"
                 onclick={() => (selectedDay = isPicked ? null : d)}
-                class="h-8 rounded-lg flex flex-col items-center justify-center text-xs cursor-pointer {isPicked ? 'bg-[var(--accent)] text-zinc-950 font-bold' : hasWorkout ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)]'}"
+                class="h-8 rounded-lg flex flex-col items-center justify-center text-xs cursor-pointer {isPicked ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-bold' : hasWorkout ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold' : 'text-[var(--text-muted)]'}"
               >
                 <span>{Number(d.slice(8))}</span>
                 {#if hasWorkout && !isPicked}

@@ -42,21 +42,43 @@ let cardSettings = $state<HomeCardSetting[]>(DEFAULT_HOME_CARDS.map((c) => ({ ..
 let customizeOpen = $state(false);
 let strengthRange = $state<'4w' | '12w' | '1y' | 'all'>('12w');
 let activePlan = $state<SpecializationPlan | null>(null);
+let dashboardError = $state<string | null>(null);
+let chartVersion = $state(0);
 
-const trendChartMod = import('../components/charts/Chart.svelte');
-const barChartMod = import('../components/charts/BarSeriesChart.svelte');
-const muscleBarsMod = import('../components/charts/HorizontalMuscleBars.svelte');
-const strengthChartMod = import('../components/charts/StrengthTrendChart.svelte');
+const trendChartMod = $derived.by(() => {
+  void chartVersion;
+  return import('../components/charts/Chart.svelte');
+});
+const barChartMod = $derived.by(() => {
+  void chartVersion;
+  return import('../components/charts/BarSeriesChart.svelte');
+});
+const muscleBarsMod = $derived.by(() => {
+  void chartVersion;
+  return import('../components/charts/HorizontalMuscleBars.svelte');
+});
+const strengthChartMod = $derived.by(() => {
+  void chartVersion;
+  return import('../components/charts/StrengthTrendChart.svelte');
+});
 
 function cardsKey(): string {
   return `${CARDS_KEY_PREFIX}:${authState.user?.id ?? 'local'}`;
 }
 
-onMount(() => {
-  void liftingState.ensureLoaded();
-  void cardioState.ensureLoaded();
-  void weeklyPlanState.ensureLoaded();
-  void (async () => {
+async function loadDashboardData() {
+  dashboardError = null;
+  const results = await Promise.allSettled([
+    liftingState.ensureLoaded(),
+    cardioState.ensureLoaded(),
+    weeklyPlanState.ensureLoaded(),
+  ]);
+  const failed = results.filter((r) => r.status === 'rejected');
+  if (failed.length > 0) {
+    console.error('[GainLine Home] Store load error:', failed.map((f) => (f as PromiseRejectedResult).reason));
+    dashboardError = 'Some dashboard data could not be loaded. Your saved logs are safe.';
+  }
+  try {
     const saved = await idbGet<{ key: string; value: HomeCardSetting[] }>('meta', cardsKey());
     if (saved?.value?.length) {
       const byId = new Map(saved.value.map((c) => [c.id, c]));
@@ -75,7 +97,13 @@ onMount(() => {
       'training_engine_v1',
     );
     activePlan = planRow?.value?.activePlan ?? null;
-  })();
+  } catch (err) {
+    console.error('[GainLine Home] Meta load error:', err);
+  }
+}
+
+onMount(() => {
+  void loadDashboardData();
 });
 
 async function saveCardSettings(next: HomeCardSetting[]) {
@@ -109,13 +137,16 @@ const trendSparkData = $derived(
     .filter((p) => p.date >= addDaysIso(todayIso(), -29))
     .map((p) => {
       const [y, m, d] = p.date.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (!Number.isFinite(dt.getTime())) return null;
       return {
-        date: new Date(Date.UTC(y, m - 1, d)),
+        date: dt,
         dateIso: p.date,
         raw: Number(kgToDisplay(p.rawKg, appState.units).toFixed(2)),
         trend: Number(kgToDisplay(p.trendKg, appState.units).toFixed(2)),
       };
-    }),
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null),
 );
 
 const weeklyWeightDeltaKg = $derived.by(() => {
@@ -238,6 +269,15 @@ const todaySteps = $derived(
     </div>
   </header>
 
+  {#if dashboardError}
+    <div class="rounded-2xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 px-4 py-3 flex items-center justify-between gap-3 text-xs">
+      <span class="text-[var(--warn)] font-medium">{dashboardError}</span>
+      <button type="button" onclick={() => void loadDashboardData()} class="btn-secondary px-3 py-1.5 text-xs shrink-0">
+        Retry
+      </button>
+    </div>
+  {/if}
+
   {#each cardSettings as card (card.id)}
     {#if card.visible}
       {#if card.id === 'nutrition_today'}
@@ -311,6 +351,10 @@ const todaySteps = $derived(
               <div class="h-[140px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
             {:then mod}
               <mod.default data={trendSparkData} unitLabel={appState.units} height={140} />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -387,6 +431,10 @@ const todaySteps = $derived(
               <div class="h-32 rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
             {:then mod}
               <mod.default items={muscleSetBars} {landmarks} />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <a href={resolve('/lift')} class="block rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -411,6 +459,10 @@ const todaySteps = $derived(
                 range={strengthRange}
                 onRangeChange={(r) => (strengthRange = r)}
               />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <a href={resolve('/lift')} class="block rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -439,6 +491,10 @@ const todaySteps = $derived(
                 unit="sessions / week (12w)"
                 height={180}
               />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -465,6 +521,10 @@ const todaySteps = $derived(
                 unit="{appState.units} × reps (12w)"
                 height={180}
               />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -522,6 +582,10 @@ const todaySteps = $derived(
               <div class="h-[170px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
             {:then mod}
               <mod.default data={cardioBars} unit="weekly cardio minutes" height={170} />
+            {:catch}
+              <div class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
+                Chart could not load right now.
+              </div>
             {/await}
           {:else}
             <p class="rounded-2xl border border-dashed border-[var(--border)] p-4 text-center text-xs text-[var(--text-muted)]">
@@ -561,7 +625,7 @@ const todaySteps = $derived(
               onclick={() => toggleCard(card.id)}
               class="flex items-center gap-2.5 flex-1 text-left cursor-pointer"
             >
-              <span class="h-5 w-5 rounded-md border flex items-center justify-center {card.visible ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950' : 'border-[var(--border)]'}">
+              <span class="h-5 w-5 rounded-md border flex items-center justify-center {card.visible ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--border)]'}">
                 {#if card.visible}<Icon name="check" size={12} />{/if}
               </span>
               <span class="text-xs font-semibold">{card.label}</span>

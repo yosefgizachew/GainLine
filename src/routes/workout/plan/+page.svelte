@@ -42,10 +42,10 @@
   <WorkoutSubNav />
 
   <div class="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
-    <button type="button" onclick={() => (tab = 'week')} class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'week' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">
+    <button type="button" onclick={() => (tab = 'week')} class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'week' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">
       Week View
     </button>
-    <button type="button" onclick={() => (tab = 'targets')} class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'targets' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">
+    <button type="button" onclick={() => (tab = 'targets')} class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'targets' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">
       Weekly Targets
     </button>
   </div>
@@ -122,7 +122,7 @@
               <button
                 type="button"
                 onclick={() => startPlannedDay(day.routineId, day.label)}
-                class="h-8 px-3 rounded-lg bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer"
+                class="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer"
               >
                 Start
               </button>

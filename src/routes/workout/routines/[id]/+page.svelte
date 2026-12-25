@@ -158,7 +158,7 @@
       <Icon name="chevron-left" size={18} />
     </button>
     <h1 class="text-base font-bold truncate">{isNew ? 'New Routine' : 'Edit Routine'}</h1>
-    <button type="button" onclick={() => save(false)} class="h-10 px-3.5 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+    <button type="button" onclick={() => save(false)} class="h-10 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
       Save
     </button>
   </header>
@@ -259,7 +259,7 @@
       <button
         type="button"
         onclick={() => save(true)}
-        class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer"
+        class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer"
       >
         Save &amp; Start Workout
       </button>
@@ -290,11 +290,11 @@
               <p class="text-sm font-semibold truncate">{liftingState.displayName(ex)}</p>
               <p class="text-[11px] text-[var(--text-muted)]">{ex.primary_muscle} · {ex.equipment.map((e) => EQUIPMENT_LABELS[e as EquipmentSlug]).join(', ')}</p>
             </div>
-            <span class="h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 {idx >= 0 ? 'bg-[var(--accent)] text-zinc-950' : 'border border-[var(--border)]'}">{idx >= 0 ? idx + 1 : '+'}</span>
+            <span class="h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 {idx >= 0 ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'border border-[var(--border)]'}">{idx >= 0 ? idx + 1 : '+'}</span>
           </button>
         {/each}
       </div>
-      <button type="button" onclick={commitAddExercises} disabled={selectedIds.length === 0} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm disabled:opacity-40 shrink-0 cursor-pointer">
+      <button type="button" onclick={commitAddExercises} disabled={selectedIds.length === 0} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm disabled:opacity-40 shrink-0 cursor-pointer">
         Add {selectedIds.length} {selectedIds.length === 1 ? 'exercise' : 'exercises'}
       </button>
     </div>

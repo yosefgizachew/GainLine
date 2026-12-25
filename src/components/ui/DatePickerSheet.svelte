@@ -87,7 +87,7 @@
               type="button"
               onclick={() => c.iso && pick(c.iso)}
               class="h-10 rounded-xl text-xs font-semibold tabular-nums transition cursor-pointer {selected
-                ? 'bg-[var(--accent)] text-zinc-950 font-bold'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] font-bold'
                 : 'hover:bg-[var(--bg-hover)] text-[var(--text)]'}"
             >
               {c.day}

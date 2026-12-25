@@ -345,7 +345,7 @@ function handleGlobalSearchInput() {
         <button
           type="button"
           onclick={() => (showForm = !showForm)}
-          class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-zinc-950 active:scale-95 transition cursor-pointer"
+          class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)] active:scale-95 transition cursor-pointer"
         >
           <Icon name={showForm ? 'x' : 'plus'} size={15} />
           {showForm ? 'Close' : 'New food'}
@@ -359,7 +359,7 @@ function handleGlobalSearchInput() {
       type="button"
       onclick={() => (tab = 'log')}
       class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'log'
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
       Today
@@ -371,7 +371,7 @@ function handleGlobalSearchInput() {
         ensureUsdaLoaded();
       }}
       class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'all'
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
       Search
@@ -380,7 +380,7 @@ function handleGlobalSearchInput() {
       type="button"
       onclick={() => (tab = 'packs')}
       class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'packs'
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
       Cuisines
@@ -389,7 +389,7 @@ function handleGlobalSearchInput() {
       type="button"
       onclick={() => (tab = 'foods')}
       class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'foods'
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
       Custom
@@ -398,7 +398,7 @@ function handleGlobalSearchInput() {
       type="button"
       onclick={() => (tab = 'meals')}
       class="min-h-[40px] rounded-xl text-[11px] font-semibold transition cursor-pointer {tab === 'meals'
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
       Meals
@@ -629,7 +629,7 @@ function handleGlobalSearchInput() {
         <button
           type="button"
           onclick={() => void appState.toggleCuisinePack('ethiopian_eritrean', true)}
-          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer"
+          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer"
         >
           Enable Ethiopian &amp; Eritrean Pack
         </button>
@@ -654,7 +654,7 @@ function handleGlobalSearchInput() {
               type="button"
               onclick={() => (oilLevel = lvl)}
               class="px-3 py-1.5 text-xs font-semibold rounded-lg capitalize transition cursor-pointer {oilLevel === lvl
-                ? 'bg-[var(--accent)] text-zinc-950'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                 : 'text-[var(--text-muted)]'}"
             >
               {lvl} oil
@@ -703,7 +703,7 @@ function handleGlobalSearchInput() {
         </div>
 
         <div class="flex gap-2">
-          <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer">Save preset</button>
+          <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer">Save preset</button>
           {#if editingPreset.isEdited}
             <button
               type="button"
@@ -811,7 +811,7 @@ function handleGlobalSearchInput() {
         {#if error}
           <p class="text-xs text-[var(--danger)]">{error}</p>
         {/if}
-        <button type="submit" class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm cursor-pointer">
+        <button type="submit" class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm cursor-pointer">
           Save custom food
         </button>
       </form>
@@ -896,7 +896,7 @@ function handleGlobalSearchInput() {
           type="button"
           onclick={createMeal}
           disabled={!mealName.trim() || selectedFoodIds.length === 0}
-          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm disabled:opacity-40 cursor-pointer"
+          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-40 cursor-pointer"
         >
           Save meal ({selectedFoodIds.length} items)
         </button>

@@ -18,7 +18,26 @@ import Toast from '../components/Toast.svelte';
 let { children } = $props();
 const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
 let swUpdateReady = $state(false);
+let waitingWorker: ServiceWorker | null = null;
 let appUpdate = $state<UpdateCheckResult | null>(null);
+
+async function applySwUpdate() {
+  try {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    }
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg?.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+      await reg?.update();
+    }
+  } catch {
+    // Fallback to reload
+  }
+  window.location.reload();
+}
 
 onNavigate((navigation) => {
   if (!document.startViewTransition) return;
@@ -53,19 +72,34 @@ onMount(() => {
   window.addEventListener('offline', handleOffline);
   window.addEventListener('wheel', handleWheel, { passive: false });
 
+  let swReg: ServiceWorkerRegistration | undefined;
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible' && swReg) {
+      void swReg.update();
+    }
+  };
+
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     void navigator.serviceWorker.getRegistration().then((reg) => {
       if (!reg) return;
+      swReg = reg;
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        waitingWorker = reg.waiting;
+        swUpdateReady = true;
+      }
+      void reg.update();
       reg.addEventListener('updatefound', () => {
         const next = reg.installing;
         if (!next) return;
         next.addEventListener('statechange', () => {
           if (next.state === 'installed' && navigator.serviceWorker.controller) {
+            waitingWorker = next;
             swUpdateReady = true;
           }
         });
       });
     });
+    document.addEventListener('visibilitychange', handleVisibility);
   }
 
   void (async () => {
@@ -95,6 +129,7 @@ onMount(() => {
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
     window.removeEventListener('wheel', handleWheel);
+    document.removeEventListener('visibilitychange', handleVisibility);
   };
 });
 
@@ -159,7 +194,7 @@ const showNav = $derived(
           </p>
           <a
             href={resolve('/download')}
-            class="w-full h-12 rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm flex items-center justify-center"
+            class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm flex items-center justify-center"
           >
             Go to Download
           </a>
@@ -169,7 +204,7 @@ const showNav = $derived(
       {#if appUpdate?.updateAvailable}
         <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
           <span class="font-medium text-[var(--accent)]">GainLine v{appUpdate.latestVersion} available</span>
-          <a href={resolve('/download')} class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold">Update</a>
+          <a href={resolve('/download')} class="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold">Update</a>
         </div>
       {/if}
       {#if swUpdateReady}
@@ -177,8 +212,8 @@ const showNav = $derived(
           <span class="font-medium text-[var(--accent)]">New version available</span>
           <button
             type="button"
-            onclick={() => window.location.reload()}
-            class="px-3 py-1 rounded-lg bg-[var(--accent)] text-zinc-950 font-bold"
+            onclick={() => void applySwUpdate()}
+            class="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold cursor-pointer"
           >
             Reload
           </button>

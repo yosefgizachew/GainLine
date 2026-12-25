@@ -113,7 +113,7 @@
           type="button"
           onclick={() => (range = r)}
           class="px-2.5 py-1 text-xs font-semibold rounded-lg cursor-pointer {range === r
-            ? 'bg-[var(--accent)] text-zinc-950'
+            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
             : 'text-[var(--text-muted)]'}"
         >
           {r}d

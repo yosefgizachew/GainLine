@@ -234,7 +234,7 @@
               onApply?.(draftValues);
               onClose();
             }}
-            class="min-h-[44px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer"
+            class="min-h-[44px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer"
           >
             Apply ({draftValues.length})
           </button>

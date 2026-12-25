@@ -170,7 +170,7 @@
         <button type="button" onclick={onSkip} class="min-h-[46px] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
           Skip
         </button>
-        <button type="button" onclick={submit} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+        <button type="button" onclick={submit} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
           Save feedback
         </button>
       </div>

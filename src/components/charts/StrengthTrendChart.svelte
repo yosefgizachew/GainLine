@@ -51,7 +51,7 @@
           type="button"
           onclick={() => onRangeChange(r)}
           class="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-md cursor-pointer {range === r
-            ? 'bg-[var(--accent)] text-zinc-950'
+            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
             : 'text-[var(--text-muted)]'}"
         >
           {r}

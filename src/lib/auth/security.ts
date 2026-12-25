@@ -168,6 +168,12 @@ export function mapAuthErrorDetailed(rawMessage: string | null | undefined): Map
       message: 'Google access is blocked while the OAuth app is in Testing. Add your email as a Test User or publish the app in Google Cloud.',
     };
   }
+  if (low.includes('otp_expired') || low.includes('expired')) {
+    return {
+      code: 'AUTH-112',
+      message: 'This verification or reset link has expired. Please request a new one.',
+    };
+  }
   if (low.includes('access_denied') || low.includes('user denied') || low.includes('canceled') || low.includes('cancelled')) {
     return {
       code: 'AUTH-G04',
@@ -192,12 +198,6 @@ export function mapAuthErrorDetailed(rawMessage: string | null | undefined): Map
       message: 'Your new password must be different from your current password.',
     };
   }
-  if (low.includes('otp_expired') || low.includes('expired')) {
-    return {
-      code: 'AUTH-112',
-      message: 'This verification or reset link has expired. Please request a new one.',
-    };
-  }
   return { code: 'AUTH-199', message: msg };
 }
 
@@ -210,6 +210,8 @@ export function parseOAuthCallbackParams(
   hash = '',
 ): {
   code: string | null;
+  tokenHash: string | null;
+  type: string | null;
   next: string;
   friendlyError: string | null;
   errorCode: string | null;
@@ -217,15 +219,18 @@ export function parseOAuthCallbackParams(
   const sp = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const hp = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
   const code = sp.get('code') ?? hp.get('code');
+  const tokenHash = sp.get('token_hash') ?? hp.get('token_hash');
+  const type = sp.get('type') ?? hp.get('type');
   const next = isAllowedRedirectPath(sp.get('next'));
   const rawErr = sp.get('error') ?? hp.get('error');
+  const rawErrCode = sp.get('error_code') ?? hp.get('error_code');
   const rawDesc = sp.get('error_description') ?? hp.get('error_description');
 
-  if (rawErr || rawDesc) {
-    const mapped = mapAuthErrorDetailed(`${rawErr ?? ''} ${rawDesc ?? ''}`.trim());
-    return { code, next, friendlyError: mapped.message, errorCode: mapped.code };
+  if (rawErr || rawErrCode || rawDesc) {
+    const mapped = mapAuthErrorDetailed(`${rawErrCode ?? ''} ${rawErr ?? ''} ${rawDesc ?? ''}`.trim());
+    return { code, tokenHash, type, next, friendlyError: mapped.message, errorCode: mapped.code };
   }
-  return { code, next, friendlyError: null, errorCode: null };
+  return { code, tokenHash, type, next, friendlyError: null, errorCode: null };
 }
 
 export function assertAuthenticatedUserId(userId: string | null | undefined): string {

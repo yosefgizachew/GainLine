@@ -244,7 +244,7 @@
             Rest
           </button>
           <button type="button" onclick={() => (showSaveRoutine = !showSaveRoutine)} class="h-9 px-2.5 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Routine</button>
-          <button type="button" onclick={tryFinishWorkout} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Finish</button>
+          <button type="button" onclick={tryFinishWorkout} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">Finish</button>
         </div>
       </div>
 
@@ -259,7 +259,7 @@
               routineName = '';
               showSaveRoutine = false;
             }}
-            class="px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer"
+            class="px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer"
           >
             Save
           </button>
@@ -414,7 +414,7 @@
                       onclick={() => liftingState.toggleSetComplete(s.id)}
                       title="e1RM ~{kgToDisplay(e1rm, appState.units).toFixed(1)} {appState.units}"
                       class="h-10 w-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer {s.completed_at
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                         : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
                       aria-label="Complete set"
                     >
@@ -492,7 +492,7 @@
       <button
         type="button"
         onclick={() => liftingState.startWorkout('Workout')}
-        class="min-h-[52px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm active:scale-[0.98] transition cursor-pointer"
+        class="min-h-[52px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm active:scale-[0.98] transition cursor-pointer"
       >
         + Empty workout
       </button>
@@ -628,7 +628,7 @@
             guardOpen = false;
             liftingState.activeWorkout && void liftingState.finishWorkout(liftingState.activeWorkout.id, true);
           }}
-          class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer"
+          class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer"
         >
           Finish and remove unfinished sets
         </button>
@@ -721,7 +721,7 @@
         <button
           type="button"
           onclick={() => (pickerMuscle = 'all')}
-          class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer {pickerMuscle === 'all' ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+          class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer {pickerMuscle === 'all' ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
         >
           All
         </button>
@@ -729,7 +729,7 @@
           <button
             type="button"
             onclick={() => (pickerMuscle = mg.slug)}
-            class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer {pickerMuscle === mg.slug ? 'border-[var(--accent)] bg-[var(--accent)] text-zinc-950' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+            class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer {pickerMuscle === mg.slug ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
           >
             {mg.name}
           </button>
@@ -768,7 +768,7 @@
               <p class="text-sm font-semibold truncate">{ex.name}</p>
               <p class="text-[11px] text-[var(--text-muted)]">{ex.primary_muscle} · {ex.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')}</p>
             </div>
-            <span class="h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 {isSelected ? 'bg-[var(--accent)] text-zinc-950' : 'border border-[var(--border)] text-[var(--text-subtle)]'}">
+            <span class="h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 {isSelected ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'border border-[var(--border)] text-[var(--text-subtle)]'}">
               {isSelected ? orderIdx + 1 : '+'}
             </span>
           </button>
@@ -781,7 +781,7 @@
           type="button"
           onclick={commitMultiAdd}
           disabled={selectedIds.length === 0}
-          class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm disabled:opacity-40 cursor-pointer"
+          class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm disabled:opacity-40 cursor-pointer"
         >
           Add {selectedIds.length} {selectedIds.length === 1 ? 'exercise' : 'exercises'}
         </button>

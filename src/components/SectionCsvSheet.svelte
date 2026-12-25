@@ -493,8 +493,8 @@
       </div>
 
       <div class="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">
-        <button type="button" onclick={() => (tab = 'import')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'import' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">Import CSV</button>
-        <button type="button" onclick={() => (tab = 'export')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'export' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}">Export CSV</button>
+        <button type="button" onclick={() => (tab = 'import')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'import' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">Import CSV</button>
+        <button type="button" onclick={() => (tab = 'export')} class="min-h-[40px] rounded-xl text-xs font-semibold cursor-pointer {tab === 'export' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">Export CSV</button>
       </div>
 
       {#if tab === 'import'}
@@ -507,7 +507,7 @@
         >
           <p class="text-xs text-[var(--text-muted)]">{fileName || 'Drop a .csv file here or choose from device'}</p>
           <div class="flex gap-2 justify-center">
-            <button type="button" onclick={pickFile} class="h-10 px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+            <button type="button" onclick={pickFile} class="h-10 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
               Choose CSV
             </button>
             <button type="button" onclick={downloadTemplate} class="h-10 px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold cursor-pointer">
@@ -669,7 +669,7 @@
               type="button"
               onclick={commitImport}
               disabled={importing || preview.data.rows.length === 0}
-              class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm disabled:opacity-40 cursor-pointer"
+              class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm disabled:opacity-40 cursor-pointer"
             >
               {importing ? 'Importing...' : `Confirm import (${preview.data.rows.length} rows)`}
             </button>
@@ -695,7 +695,7 @@
               onclick={() => (exportFormatPickerOpen = true)}
             />
           {/if}
-          <button type="button" onclick={runExport} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+          <button type="button" onclick={runExport} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
             Download {sectionTitle}
           </button>
         </div>

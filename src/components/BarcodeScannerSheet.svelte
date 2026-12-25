@@ -208,7 +208,7 @@
           <label for="bc-grams" class="block text-xs text-[var(--text-muted)] mb-1">Serving (grams)</label>
           <input id="bc-grams" type="text" inputmode="decimal" bind:value={grams} class="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm tabular-nums" />
         </div>
-        <button type="button" onclick={logFound} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+        <button type="button" onclick={logFound} class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
           Log {Math.round((foundFood.kcal * grams) / 100)} kcal
         </button>
       </div>
@@ -223,7 +223,7 @@
           <input type="text" inputmode="decimal" bind:value={customC} placeholder="C (g)" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2 text-xs tabular-nums" />
           <input type="text" inputmode="decimal" bind:value={customF} placeholder="F (g)" class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2 text-xs tabular-nums" />
         </div>
-        <button type="submit" class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">Save & Log</button>
+        <button type="submit" class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">Save & Log</button>
       </form>
     {:else}
       <div class="flex-1 flex flex-col gap-3">
@@ -247,7 +247,7 @@
             type="button"
             disabled={lookingUp || !manualCode.trim()}
             onclick={() => handleBarcode(manualCode)}
-            class="h-11 px-4 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold disabled:opacity-40 cursor-pointer"
+            class="h-11 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold disabled:opacity-40 cursor-pointer"
           >
             {lookingUp ? '...' : 'Lookup'}
           </button>

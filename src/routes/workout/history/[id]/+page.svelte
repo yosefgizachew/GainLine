@@ -107,7 +107,7 @@
 
     <!-- Action row -->
     <div class="grid grid-cols-4 gap-1.5 text-[11px] font-semibold">
-      <button type="button" onclick={handleRepeat} class="min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 cursor-pointer">Repeat</button>
+      <button type="button" onclick={handleRepeat} class="min-h-[40px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] cursor-pointer">Repeat</button>
       <button type="button" onclick={handleSaveAsRoutine} class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] cursor-pointer">Save routine</button>
       <button type="button" onclick={() => { editingMeta = !editingMeta; editTitle = workout.name; editNotes = workout.notes; }} class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] cursor-pointer">Edit</button>
       <button type="button" onclick={handleDelete} class="min-h-[40px] rounded-xl border border-[var(--danger)]/40 text-[var(--danger)] bg-[var(--bg-card)] cursor-pointer">Delete</button>
@@ -117,7 +117,7 @@
       <form onsubmit={saveMeta} class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
         <input bind:value={editTitle} placeholder="Workout title" class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm" />
         <input bind:value={editNotes} placeholder="Notes" class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
-        <button type="submit" class="w-full min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Save changes</button>
+        <button type="submit" class="w-full min-h-[40px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">Save changes</button>
       </form>
     {:else if workout.notes}
       <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2.5 text-xs text-[var(--text-muted)]">{workout.notes}</p>

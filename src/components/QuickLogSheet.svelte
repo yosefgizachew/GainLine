@@ -291,7 +291,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
             type="button"
             onclick={() => (tab = 'search')}
             class="min-h-[40px] rounded-lg text-xs font-medium transition cursor-pointer {tab === 'search'
-              ? 'bg-[var(--accent)] text-zinc-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
               : 'text-[var(--text-muted)]'}"
           >
             Search
@@ -300,7 +300,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
             type="button"
             onclick={() => (tab = 'manual')}
             class="min-h-[40px] rounded-lg text-xs font-medium transition cursor-pointer {tab === 'manual'
-              ? 'bg-[var(--accent)] text-zinc-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
               : 'text-[var(--text-muted)]'}"
           >
             Manual
@@ -309,7 +309,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
             type="button"
             onclick={() => (tab = 'quick')}
             class="min-h-[40px] rounded-lg text-xs font-medium transition cursor-pointer {tab === 'quick'
-              ? 'bg-[var(--accent)] text-zinc-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
               : 'text-[var(--text-muted)]'}"
           >
             Quick ({appState.activeCustomFoods.length + appState.activeSavedMeals.length})
@@ -501,7 +501,7 @@ const slotLabels: Array<{ value: MealSlot; label: string }> = [
           <button
             type="submit"
             disabled={submitting}
-            class="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
+            class="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm active:scale-[0.98] transition cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Saving...' : editing ? 'Save changes' : 'Log food'}
           </button>

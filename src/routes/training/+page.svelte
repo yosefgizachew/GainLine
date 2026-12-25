@@ -243,7 +243,7 @@
         <p class="text-xs text-[var(--text-muted)]">Adaptive training engine &amp; block wizard</p>
       </div>
     </div>
-    <a href={resolve('/lift')} class="h-10 px-3 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold inline-flex items-center">
+    <a href={resolve('/lift')} class="h-10 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold inline-flex items-center">
       Logger →
     </a>
   </header>
@@ -257,7 +257,7 @@
       <button
         type="button"
         onclick={() => (tab = t.k)}
-        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === t.k ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {tab === t.k ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}"
       >
         {t.l}
       </button>
@@ -313,7 +313,7 @@
             placeholder="Weak-point notes (optional, e.g. upper chest lockout)"
             class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs outline-none focus:border-[var(--accent)]"
           />
-          <button type="button" onclick={() => (wizardStep = 2)} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+          <button type="button" onclick={() => (wizardStep = 2)} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
             Next: Length &amp; Dates →
           </button>
         </section>
@@ -334,7 +334,7 @@
           <Switch checked={deloadEnabled} label="Include final deload week (~50% volume)" onchange={(v) => (deloadEnabled = v)} />
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick={() => (wizardStep = 1)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
-            <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Volume →</button>
+            <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">Next: Volume →</button>
           </div>
         </section>
 
@@ -377,7 +377,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick={() => (wizardStep = 2)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
-            <button type="button" onclick={() => (wizardStep = 4)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Other Muscles →</button>
+            <button type="button" onclick={() => (wizardStep = 4)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">Next: Other Muscles →</button>
           </div>
         </section>
 
@@ -407,7 +407,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
-            <button type="button" onclick={() => (wizardStep = 5)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Next: Gear &amp; Time →</button>
+            <button type="button" onclick={() => (wizardStep = 5)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">Next: Gear &amp; Time →</button>
           </div>
         </section>
 
@@ -433,7 +433,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick={() => (wizardStep = 4)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
-            <button type="button" onclick={() => generate(false)} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">Generate Block →</button>
+            <button type="button" onclick={() => generate(false)} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">Generate Block →</button>
           </div>
         </section>
 
@@ -452,7 +452,7 @@
                   Auto-fix volume
                 </button>
                 {#if !plan.overMrvOverrideActive}
-                  <button type="button" onclick={() => generate(true)} class="px-3 py-1.5 rounded-xl bg-[var(--warn)] text-zinc-950 font-bold cursor-pointer">
+                  <button type="button" onclick={() => generate(true)} class="px-3 py-1.5 rounded-xl bg-[var(--warn)] text-[var(--accent-fg)] font-bold cursor-pointer">
                     Override MRV warning
                   </button>
                 {/if}
@@ -467,7 +467,7 @@
                   type="button"
                   onclick={() => (activeBlockWeek = wk.weekNumber)}
                   class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer {activeBlockWeek === wk.weekNumber
-                    ? 'bg-[var(--accent)] text-zinc-950'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                     : 'border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
                 >
                   W{wk.weekNumber}{wk.isDeload ? ' (Deload)' : ''}
@@ -524,7 +524,7 @@
             <button type="button" onclick={() => generate(allowOverMrvOverride)} class="min-h-[46px] rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
               Regenerate
             </button>
-            <button type="button" onclick={startBlockInLogger} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer">
+            <button type="button" onclick={startBlockInLogger} class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">
               Start block
             </button>
           </div>
@@ -549,7 +549,7 @@
                 await saveEngineState();
               }}
               class="px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize cursor-pointer {expLevel === lvl
-                ? 'bg-[var(--accent)] text-zinc-950'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                 : 'border border-[var(--border)] text-[var(--text-muted)]'}"
             >
               {lvl.slice(0, 3)}

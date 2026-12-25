@@ -22,7 +22,7 @@
     <a
       href={resolve(item.href)}
       class="min-h-[38px] rounded-xl flex items-center justify-center transition truncate px-1 {active
-        ? 'bg-[var(--accent)] text-zinc-950'
+        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
     >
       {item.label}

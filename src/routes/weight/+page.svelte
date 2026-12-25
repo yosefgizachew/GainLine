@@ -96,7 +96,7 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
   </header>
 
   <nav aria-label="Progress sections" class="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 text-[11px] font-semibold">
-    <a href={resolve('/weight')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-zinc-950">Weight</a>
+    <a href={resolve('/weight')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-[var(--accent-fg)]">Weight</a>
     <a href={resolve('/checkin')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Check-in</a>
     <a href={resolve('/cardio')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Cardio</a>
     <a href={resolve('/dashboard')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Charts</a>
@@ -134,7 +134,7 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
             type="button"
             onclick={() => (range = r)}
             class="px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer {range === r
-              ? 'bg-[var(--accent)] text-zinc-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
               : 'text-[var(--text-muted)]'}"
           >
             {r}
@@ -187,7 +187,7 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
     {/if}
     <button
       type="submit"
-      class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm active:scale-[0.98] transition cursor-pointer"
+      class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm active:scale-[0.98] transition cursor-pointer"
     >
       Save weigh-in
     </button>

@@ -139,7 +139,7 @@
           type="button"
           onclick={() => (tab = t)}
           class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {tab === t
-            ? 'bg-[var(--accent)] text-zinc-950'
+            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
             : 'text-[var(--text-muted)]'}"
         >
           {label}
@@ -187,7 +187,7 @@
                 type="button"
                 onclick={() => (range = r)}
                 class="px-2.5 py-1 text-[11px] font-semibold rounded-lg uppercase cursor-pointer {range === r
-                  ? 'bg-[var(--accent)] text-zinc-950'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'text-[var(--text-muted)]'}"
               >
                 {r}

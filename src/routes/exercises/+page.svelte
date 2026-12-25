@@ -147,7 +147,7 @@
       <button
         type="button"
         onclick={() => (showCustomModal = !showCustomModal)}
-        class="h-10 px-3 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer"
+        class="h-10 px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer"
       >
         + Custom
       </button>
@@ -178,7 +178,7 @@
         />
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-semibold cursor-pointer">Save</button>
+        <button type="submit" class="flex-1 min-h-[42px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer">Save</button>
         <button type="button" onclick={() => (showCustomModal = false)} class="px-4 min-h-[42px] rounded-xl border border-[var(--border)] text-xs cursor-pointer">Cancel</button>
       </div>
     </form>
@@ -235,14 +235,14 @@
       <button
         type="button"
         onclick={() => (browseMode = 'muscle')}
-        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'muscle' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'muscle' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}"
       >
         By Muscle
       </button>
       <button
         type="button"
         onclick={() => (browseMode = 'equipment')}
-        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'equipment' ? 'bg-[var(--accent)] text-zinc-950' : 'text-[var(--text-muted)]'}"
+        class="min-h-[38px] rounded-xl text-xs font-semibold cursor-pointer {browseMode === 'equipment' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}"
       >
         By Equipment
       </button>

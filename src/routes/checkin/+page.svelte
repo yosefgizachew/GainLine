@@ -33,7 +33,7 @@ async function applyUpdate() {
         type="button"
         onclick={() => (windowDays = w)}
         class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {windowDays === w
-          ? 'bg-[var(--accent)] text-zinc-950'
+          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
           : 'text-[var(--text-muted)]'}"
       >
         {w} days
@@ -103,7 +103,7 @@ async function applyUpdate() {
         onclick={applyUpdate}
         class="w-full min-h-[50px] rounded-2xl font-semibold text-sm active:scale-[0.98] transition cursor-pointer {preview.status === 'not_enough_data'
           ? 'border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text)]'
-          : 'bg-[var(--accent)] text-zinc-950'}"
+          : 'bg-[var(--accent)] text-[var(--accent-fg)]'}"
       >
         {#if appliedNow}
           Check-in saved!

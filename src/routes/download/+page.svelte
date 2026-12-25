@@ -69,7 +69,7 @@
       <a
         href={meta.downloadUrl}
         rel="external noopener noreferrer"
-        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm flex items-center justify-center gap-2"
+        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm flex items-center justify-center gap-2"
       >
         <Icon name="plus" size={16} />
         Download for Android

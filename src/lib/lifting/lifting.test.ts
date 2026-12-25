@@ -194,4 +194,22 @@ describe('PR math & weekly hard sets', () => {
     expect(formatPartialHint(prevSets[0].reps, prevSets[0].partial_reps, prevSets[0].partial_type)).toBeNull();
     expect(formatPartialHint(prevSets[1].reps, prevSets[1].partial_reps, prevSets[1].partial_type)).toBe('last: 8 + 4p (lengthened)');
   });
+
+  it('does not throw on malformed workout or set dates in summary calculations', async () => {
+    const { computeWeeklyWorkoutSummaries } = await import('./summaries');
+    const badWorkout = {
+      id: 'w-bad',
+      user_id: 'u-1',
+      routine_id: null,
+      name: 'Bad Date Workout',
+      started_at: 'invalid-date',
+      completed_at: '2026-12-25T10:00:00Z',
+      notes: '',
+      updated_at: '2026-12-25T10:00:00Z',
+      deleted_at: null,
+    };
+    const badSet = makeSet({ id: 's-bad', workout_id: 'w-bad', completed_at: 'not-a-date' });
+    const res = computeWeeklyWorkoutSummaries([badWorkout], [badSet], 4, '2026-12-25');
+    expect(res.buckets).toHaveLength(4);
+  });
 });

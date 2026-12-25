@@ -70,7 +70,11 @@ export default defineConfig({
         },
         generateSW: {
           navigateFallback: 'index.html',
-          globIgnores: ['**/media/exercises/**', '**/data/**'],
+          navigateFallbackDenylist: [/^\/auth\/callback/, /^\/version\.json$/],
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
+          globIgnores: ['**/media/exercises/**', '**/data/**', '**/version.json'],
           runtimeCaching: [
             {
               urlPattern: /\.(?:mp4|webm|gif|png|jpg|jpeg|webp)$/i,

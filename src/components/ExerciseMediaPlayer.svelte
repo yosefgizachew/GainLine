@@ -99,7 +99,7 @@
         <button
           type="button"
           onclick={() => (frameIdx = (frameIdx + 1) % plan.frames.length)}
-          class="h-11 px-5 rounded-2xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer"
+          class="h-11 px-5 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer"
         >
           Next frame →
         </button>

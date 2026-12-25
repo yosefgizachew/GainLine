@@ -87,7 +87,7 @@
     </div>
     <a
       href={resolve('/workout/routines/[id]', { id: 'new' })}
-      class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-zinc-950"
+      class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-fg)]"
     >
       <Icon name="plus" size={14} />
       New routine
@@ -151,7 +151,7 @@
             <p class="text-sm font-bold truncate">{r.name}</p>
             <p class="text-[11px] text-[var(--text-muted)]">{r.items.length} exercises</p>
           </a>
-          <button type="button" onclick={() => startRoutine(r)} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+          <button type="button" onclick={() => startRoutine(r)} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
             Start
           </button>
         </div>
@@ -182,7 +182,7 @@
             <button type="button" onclick={() => (menuTarget = r)} class="h-8 px-2 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer" aria-label="Routine actions">
               ···
             </button>
-            <button type="button" onclick={() => startRoutine(r)} class="h-8 px-3 rounded-lg bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">
+            <button type="button" onclick={() => startRoutine(r)} class="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
               Start
             </button>
           </div>
@@ -236,7 +236,7 @@
       <input bind:value={renameValue} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm" />
       <div class="grid grid-cols-2 gap-2">
         <button type="button" onclick={() => (renameTarget = null)} class="min-h-[40px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
-        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Save</button>
+        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">Save</button>
       </div>
     </form>
   </div>
@@ -250,7 +250,7 @@
       <input bind:value={moveValue} placeholder="Folder name (e.g. Push/Pull/Legs)" class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm" />
       <div class="grid grid-cols-2 gap-2">
         <button type="button" onclick={() => (moveTarget = null)} class="min-h-[40px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
-        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-zinc-950 text-xs font-bold cursor-pointer">Move</button>
+        <button type="submit" class="min-h-[40px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">Move</button>
       </div>
     </form>
   </div>

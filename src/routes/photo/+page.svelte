@@ -247,7 +247,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
     <button
       type="button"
       onclick={copyPrompt}
-      class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm inline-flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
+      class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm inline-flex items-center justify-center gap-2 active:scale-[0.98] transition cursor-pointer"
     >
       <Icon name={copied ? 'check' : 'copy'} size={16} />
       {copied ? 'Prompt copied!' : 'Copy Prompt'}
@@ -386,7 +386,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
         type="button"
         onclick={confirmLog}
         disabled={logging}
-        class="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
+        class="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm active:scale-[0.98] transition disabled:opacity-50 cursor-pointer"
       >
         {logging ? 'Logging...' : `Confirm & Log ${totalPreview.kcal} kcal`}
       </button>
@@ -422,7 +422,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
               disabled={alreadySaved}
               class="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer {alreadySaved
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-subtle)]'
-                : 'bg-[var(--accent)] text-zinc-950'}"
+                : 'bg-[var(--accent)] text-[var(--accent-fg)]'}"
             >
               {alreadySaved ? 'Saved' : 'Save as quick-log food'}
             </button>
