@@ -81,7 +81,7 @@
   <button
     type="button"
     onclick={testSession}
-    class="w-full h-11 rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-xs cursor-pointer"
+    class="w-full h-11 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer"
   >
     Test Session
   </button>

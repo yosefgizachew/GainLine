@@ -7,10 +7,12 @@ import {
   ClientRateLimiter,
   evaluatePasswordStrength,
   isAllowedRedirectPath,
+  isValidEmail,
   mapAuthError,
   mapAuthErrorDetailed,
   parseOAuthCallbackParams,
   resolveRouteGuard,
+  validateSignupForm,
 } from './security';
 
 describe('Auth security, error mapping, route guards & identity linking', () => {
@@ -187,5 +189,106 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     expect(mapAuthErrorDetailed('Email rate limit exceeded').code).toBe('AUTH-103');
     expect(mapAuthErrorDetailed('Email not confirmed').code).toBe('AUTH-102');
     expect(mapAuthErrorDetailed('User already registered').code).toBe('AUTH-104');
+  });
+
+  it('validates 4-field signup form on the fly (name, email, password, confirm password)', () => {
+    expect(isValidEmail('bad-email')).toBe(false);
+    expect(isValidEmail('alex@example.com')).toBe(true);
+
+    const bad = validateSignupForm({
+      fullName: '   ',
+      email: 'nope',
+      password: 'short',
+      confirmPassword: 'other',
+    });
+    expect(bad.valid).toBe(false);
+    expect(bad.fullName).toBeTruthy();
+    expect(bad.email).toBeTruthy();
+    expect(bad.password).toBeTruthy();
+    expect(bad.confirmPassword).toBeTruthy();
+
+    const good = validateSignupForm({
+      fullName: 'Alex Morgan',
+      email: 'alex@example.com',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
+    });
+    expect(good.valid).toBe(true);
+    expect(good.fullName).toBeUndefined();
+    expect(good.email).toBeUndefined();
+    expect(good.password).toBeUndefined();
+    expect(good.confirmPassword).toBeUndefined();
+  });
+
+  it('maps PKCE verifier and rate-limit errors to AUTH-G05 and AUTH-103 (never AUTH-199)', () => {
+    const pkce = mapAuthErrorDetailed('PKCE code verifier not found in storage.');
+    expect(pkce.code).toBe('AUTH-G05');
+    expect(pkce.code).not.toBe('AUTH-199');
+
+    const tooMany = mapAuthErrorDetailed('Too many attempts. Please wait 45s.');
+    expect(tooMany.code).toBe('AUTH-103');
+    expect(tooMany.code).not.toBe('AUTH-199');
+
+    const afterSec = mapAuthErrorDetailed('For security purposes, you can only request this after 58 seconds.');
+    expect(afterSec.code).toBe('AUTH-103');
+    expect(afterSec.code).not.toBe('AUTH-199');
+  });
+
+  it('parses OAuth callback code and error parameters', () => {
+    const codeResult = parseOAuthCallbackParams('?code=pkce-xyz', '');
+    expect(codeResult.code).toBe('pkce-xyz');
+    expect(codeResult.friendlyError).toBeNull();
+    expect(codeResult.errorCode).toBeNull();
+
+    const errResult = parseOAuthCallbackParams('?error=access_denied&error_description=User%20canceled', '');
+    expect(errResult.code).toBeNull();
+    expect(errResult.errorCode).toBe('AUTH-G04');
+    expect(errResult.friendlyError).toBeTruthy();
+  });
+
+  it('enforces route guards for new user, incomplete profile, returning user, and restored session', () => {
+    // New signed-out user on protected route -> redirect to /auth?next=...
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: false,
+        onboardingCompleted: false,
+        pathname: '/workout',
+      }),
+    ).toEqual({ redirectTo: '/auth?next=%2Fworkout' });
+
+    // Signed-in user with incomplete profile on protected route -> /onboarding
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: false,
+        pathname: '/',
+      }),
+    ).toEqual({ redirectTo: '/onboarding' });
+
+    // Signed-out user on /onboarding is allowed (account step happens at end of onboarding)
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: false,
+        onboardingCompleted: false,
+        pathname: '/onboarding',
+      }),
+    ).toEqual({ redirectTo: null });
+
+    // Restored session with completed onboarding on protected route -> allow
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: true,
+        pathname: '/progress',
+      }),
+    ).toEqual({ redirectTo: null });
   });
 });

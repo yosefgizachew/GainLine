@@ -61,7 +61,7 @@ export const emailPasswordProvider: AuthProvider = {
       options: credentials.captchaToken ? { captchaToken: credentials.captchaToken } : undefined,
     });
     if (error || !data.user) {
-      return { user: null, error: mapAuthError(error?.message) };
+      return { user: null, error: error?.message ?? 'Invalid login credentials' };
     }
     return { user: mapSupabaseUser(data.user), error: null };
   },
@@ -74,16 +74,18 @@ export const emailPasswordProvider: AuthProvider = {
     if (!supabase) {
       return { user: null, error: 'Cloud auth is not configured yet.' };
     }
+    const cleanName = credentials.displayName?.trim();
     const { data, error } = await supabase.auth.signUp({
       email: credentials.email.trim(),
       password: credentials.password,
       options: {
         emailRedirectTo: credentials.redirectTo ?? callbackUrl('/onboarding'),
         captchaToken: credentials.captchaToken,
+        ...(cleanName ? { data: { full_name: cleanName } } : {}),
       },
     });
     if (error) {
-      return { user: null, error: mapAuthError(error.message) };
+      return { user: null, error: error.message };
     }
     if (!data.user) {
       return { user: null, error: 'Could not create account.' };
@@ -107,7 +109,7 @@ export const googleOAuthProvider: AuthProvider = {
         queryParams: { access_type: 'offline', prompt: 'select_account' },
       },
     });
-    if (error) return { user: null, error: mapAuthError(error.message) };
+    if (error) return { user: null, error: error.message };
     return { user: null, error: null };
   },
   async linkAccount(opts): Promise<{ error: string | null }> {
@@ -203,11 +205,18 @@ class AuthState {
     return res;
   }
 
-  async signUpWithEmail(email: string, password: string, nextPath = '/onboarding', captchaToken?: string): Promise<AuthResult> {
+  async signUpWithEmail(
+    email: string,
+    password: string,
+    nextPath = '/onboarding',
+    captchaToken?: string,
+    displayName?: string,
+  ): Promise<AuthResult> {
     this.lastErrorCode = null;
     const res = await emailPasswordProvider.signUp!({
       email,
       password,
+      displayName,
       captchaToken,
       redirectTo: callbackUrl(nextPath),
     });
@@ -324,11 +333,19 @@ class AuthState {
   async updateDisplayName(displayName: string): Promise<{ error: string | null }> {
     const supabase = getSupabase();
     const clean = displayName.trim();
+    if (!clean) return { error: 'Display name cannot be empty.' };
     if (this.user) this.user = { ...this.user, displayName: clean };
     if (!supabase || !this.user || this.user.isLocalOnly) return { error: null };
     const { error } = await supabase.auth.updateUser({ data: { full_name: clean } });
-    await supabase.from('profiles').update({ display_name: clean }).eq('id', this.user.id);
-    return { error: error ? mapAuthError(error.message) : null };
+    const { error: profErr } = await supabase
+      .from('profiles')
+      .update({ display_name: clean, updated_at: new Date().toISOString() })
+      .eq('user_id', this.user.id);
+    if (error) return { error: this.recordError('updateDisplayName', error.message) };
+    if (profErr && !profErr.message.includes('0 rows')) {
+      console.warn('[GainLine Auth] profiles.display_name update note:', profErr.message);
+    }
+    return { error: null };
   }
 
   async uploadAvatar(file: File): Promise<{ url: string | null; error: string | null }> {
@@ -366,7 +383,10 @@ class AuthState {
     const { data: pub } = supabase.storage.from('avatars').getPublicUrl(path);
     const avatarUrl = pub.publicUrl;
     await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
-    await supabase.from('profiles').update({ avatar_url: avatarUrl }).eq('id', this.user.id);
+    await supabase
+      .from('profiles')
+      .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+      .eq('user_id', this.user.id);
     this.user = { ...this.user, avatarUrl };
     return { url: avatarUrl, error: null };
   }

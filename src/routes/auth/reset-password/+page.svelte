@@ -51,7 +51,7 @@ async function submit(e: SubmitEvent) {
     </div>
     {#if error}<p class="text-xs text-[var(--danger)]">{error}</p>{/if}
     {#if done}<p class="text-xs text-[var(--accent)]">Password updated! Redirecting...</p>{/if}
-    <button type="submit" disabled={busy} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-bold text-sm cursor-pointer">
+    <button type="submit" disabled={busy} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
       {busy ? 'Updating...' : 'Update password'}
     </button>
   </form>

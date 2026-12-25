@@ -29,6 +29,44 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   return { score, label, rules };
 }
 
+export interface SignupValidationResult {
+  valid: boolean;
+  fullName?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+}
+
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+export function validateSignupForm(input: {
+  fullName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}): SignupValidationResult {
+  const fullName = input.fullName.trim() ? undefined : 'Full name is required.';
+  const email = isValidEmail(input.email) ? undefined : 'Enter a valid email address.';
+  const strength = evaluatePasswordStrength(input.password);
+  const password = strength.rules.minLength ? undefined : 'Password must be at least 8 characters.';
+  const confirmPassword =
+    input.confirmPassword.length > 0 && input.confirmPassword === input.password
+      ? undefined
+      : input.confirmPassword.length === 0
+        ? 'Please confirm your password.'
+        : 'Passwords do not match.';
+
+  return {
+    valid: !fullName && !email && !password && !confirmPassword,
+    fullName,
+    email,
+    password,
+    confirmPassword,
+  };
+}
+
 export interface MappedAuthError {
   code: string;
   message: string;
@@ -50,7 +88,14 @@ export function mapAuthErrorDetailed(rawMessage: string | null | undefined): Map
       message: 'Please verify your email address before signing in. You can resend the verification link below.',
     };
   }
-  if (low.includes('rate limit') || low.includes('too many requests') || low.includes('429')) {
+  if (
+    low.includes('rate limit') ||
+    low.includes('too many requests') ||
+    low.includes('too many attempts') ||
+    low.includes('only request this after') ||
+    low.includes('over_email_send_rate_limit') ||
+    low.includes('429')
+  ) {
     return {
       code: 'AUTH-103',
       message: 'Too many attempts. Please wait a minute before trying again.',
@@ -99,6 +144,17 @@ export function mapAuthErrorDetailed(rawMessage: string | null | undefined): Map
     return {
       code: 'AUTH-109',
       message: 'The sign-in service encountered a temporary error. Please verify your auth provider setup and try again.',
+    };
+  }
+  if (
+    low.includes('code verifier') ||
+    low.includes('code_verifier') ||
+    low.includes('pkce') ||
+    low.includes('invalid_grant')
+  ) {
+    return {
+      code: 'AUTH-G05',
+      message: 'Google sign-in session expired or was opened in a different browser. Please try Continue with Google again.',
     };
   }
   if (

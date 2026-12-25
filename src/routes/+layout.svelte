@@ -111,6 +111,8 @@ $effect(() => {
   }
 });
 
+const isDashboardRoute = $derived(page.url.pathname === '/' || page.url.pathname === '/dashboard');
+
 const showNav = $derived(
   authState.initialized &&
     !appState.loading &&
@@ -127,7 +129,10 @@ const showNav = $derived(
   {@html webManifestLink}
 </svelte:head>
 
-<div class="min-h-screen bg-[var(--bg)] text-[var(--text)] pt-safe pl-safe pr-safe">
+<div
+  class="min-h-screen bg-[var(--bg)] text-[var(--text)] pt-safe pl-safe pr-safe"
+  data-route={isDashboardRoute ? 'dashboard' : undefined}
+>
   {#if !authState.initialized || appState.loading}
     <div class="min-h-screen flex flex-col items-center justify-center gap-3 p-6">
       <div class="h-10 w-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center animate-pulse">

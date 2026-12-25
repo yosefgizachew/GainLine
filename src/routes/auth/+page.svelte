@@ -2,9 +2,14 @@
 import { onMount } from 'svelte';
 import * as v from 'valibot';
 import { authState } from '#lib/auth/auth.svelte';
-import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
+import {
+  evaluatePasswordStrength,
+  isAllowedRedirectPath,
+  isValidEmail,
+  validateSignupForm,
+} from '#lib/auth/security';
 import { APP_NAME, BUILD_STAMP } from '#lib/brand';
-import { evaluatePasswordStrength, isAllowedRedirectPath } from '#lib/auth/security';
+import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
 import { AuthCredentialsSchema } from '#lib/validation/schemas';
 import { goto } from '$app/navigation';
@@ -13,9 +18,13 @@ import { page } from '$app/state';
 import Icon from '../../components/Icon.svelte';
 
 let mode = $state<'signin' | 'signup' | 'forgot' | 'verify' | 'magic'>('signin');
+let fullName = $state('');
 let email = $state('');
 let password = $state('');
+let confirmPassword = $state('');
 let showPassword = $state(false);
+let showConfirmPassword = $state(false);
+let touched = $state({ fullName: false, email: false, password: false, confirmPassword: false });
 let error = $state<string | null>(null);
 let info = $state<string | null>(null);
 let busy = $state(false);
@@ -23,12 +32,33 @@ let resendCooldown = $state(0);
 
 const nextPath = $derived(isAllowedRedirectPath(page.url.searchParams.get('next')));
 const strength = $derived(evaluatePasswordStrength(password));
+const signupValidation = $derived(
+  validateSignupForm({ fullName, email, password, confirmPassword }),
+);
+const signinValid = $derived(isValidEmail(email) && password.length >= 6);
+const emailOnlyValid = $derived(isValidEmail(email));
+const canSubmit = $derived(
+  !busy &&
+    authState.isConfigured &&
+    (mode === 'signup'
+      ? signupValidation.valid
+      : mode === 'signin'
+        ? signinValid
+        : emailOnlyValid),
+);
 
 onMount(() => {
   if (page.url.searchParams.get('mode') === 'signup') {
     mode = 'signup';
   }
 });
+
+function switchMode(next: typeof mode) {
+  mode = next;
+  error = null;
+  info = null;
+  touched = { fullName: false, email: false, password: false, confirmPassword: false };
+}
 
 function startCooldown() {
   resendCooldown = 60;
@@ -40,11 +70,12 @@ function startCooldown() {
 
 async function submit(e: SubmitEvent) {
   e.preventDefault();
+  if (busy) return;
   error = null;
   info = null;
 
   if (mode === 'forgot') {
-    if (!email.trim().includes('@')) {
+    if (!isValidEmail(email)) {
       error = 'Enter a valid email address.';
       return;
     }
@@ -60,7 +91,7 @@ async function submit(e: SubmitEvent) {
   }
 
   if (mode === 'magic') {
-    if (!email.trim().includes('@')) {
+    if (!isValidEmail(email)) {
       error = 'Enter a valid email address.';
       return;
     }
@@ -75,6 +106,46 @@ async function submit(e: SubmitEvent) {
     return;
   }
 
+  if (mode === 'signup') {
+    touched = { fullName: true, email: true, password: true, confirmPassword: true };
+    if (!signupValidation.valid) {
+      error =
+        signupValidation.fullName ??
+        signupValidation.email ??
+        signupValidation.password ??
+        signupValidation.confirmPassword ??
+        'Please complete all required fields.';
+      return;
+    }
+    busy = true;
+    try {
+      const res = await authState.signUpWithEmail(
+        email.trim(),
+        password,
+        nextPath,
+        undefined,
+        fullName.trim(),
+      );
+      if (res.error) {
+        error = res.error;
+        return;
+      }
+      if (res.needsEmailConfirmation) {
+        mode = 'verify';
+        startCooldown();
+        return;
+      }
+      await appState.loadFromCache();
+      await appState.syncNow();
+      await attachPendingOnboardingDraft();
+      const target = appState.profile?.onboarding_completed ? nextPath : '/onboarding';
+      await goto(resolve(target as '/'), { replaceState: true });
+    } finally {
+      busy = false;
+    }
+    return;
+  }
+
   const parsed = v.safeParse(AuthCredentialsSchema, { email, password });
   if (!parsed.success) {
     error = parsed.issues[0]?.message ?? 'Enter a valid email and password.';
@@ -83,18 +154,9 @@ async function submit(e: SubmitEvent) {
 
   busy = true;
   try {
-    const res =
-      mode === 'signin'
-        ? await authState.signInWithEmail(parsed.output.email, parsed.output.password)
-        : await authState.signUpWithEmail(parsed.output.email, parsed.output.password, nextPath);
-
+    const res = await authState.signInWithEmail(parsed.output.email, parsed.output.password);
     if (res.error) {
       error = res.error;
-      return;
-    }
-    if (res.needsEmailConfirmation) {
-      mode = 'verify';
-      startCooldown();
       return;
     }
     await appState.loadFromCache();
@@ -108,6 +170,7 @@ async function submit(e: SubmitEvent) {
 }
 
 async function handleGoogle() {
+  if (busy) return;
   error = null;
   busy = true;
   try {
@@ -132,7 +195,7 @@ async function handleResend() {
 
 <div class="min-h-[82vh] flex flex-col justify-center space-y-5">
   <div class="text-center space-y-2">
-    <div class="mx-auto h-14 w-14 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
+    <div class="mx-auto h-14 w-14 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] flex items-center justify-center text-[var(--text)]">
       <Icon name="flame" size={28} />
     </div>
     <h1 class="text-2xl font-bold tracking-tight">{APP_NAME}</h1>
@@ -152,7 +215,7 @@ async function handleResend() {
       <p class="font-semibold text-[var(--warn)]">Supabase env vars not set yet</p>
       <p>
         Configure <code class="text-[var(--text)]">PUBLIC_SUPABASE_URL</code> and
-        <code class="text-[var(--text)]">PUBLIC_SUPABASE_ANON_KEY</code> in <code class="text-[var(--text)]">.env</code>
+        <code class="text-[var(--text)]">PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> in <code class="text-[var(--text)]">.env</code>
         for Google &amp; email cloud auth.
       </p>
     </div>
@@ -165,17 +228,17 @@ async function handleResend() {
         <p class="text-xs text-[var(--text-muted)]">
           We sent a confirmation link to <strong class="text-[var(--text)]">{email}</strong>. Click the link to activate your account. Check your spam or junk folder if you don't see it.
         </p>
-        {#if info}<p class="text-xs text-[var(--accent)]">{info}</p>{/if}
+        {#if info}<p class="text-xs text-[var(--text)]">{info}</p>{/if}
         {#if error}<p class="text-xs text-[var(--danger)]">{error}</p>{/if}
         <button
           type="button"
           onclick={handleResend}
           disabled={resendCooldown > 0}
-          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-xs disabled:opacity-40 cursor-pointer"
+          class="w-full min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-xs disabled:opacity-40 cursor-pointer"
         >
           {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend verification email'}
         </button>
-        <button type="button" onclick={() => (mode = 'signin')} class="text-xs text-[var(--text-muted)] underline cursor-pointer">
+        <button type="button" onclick={() => switchMode('signin')} class="text-xs text-[var(--text-muted)] underline cursor-pointer">
           Back to sign in
         </button>
       </div>
@@ -198,7 +261,27 @@ async function handleResend() {
         </div>
       {/if}
 
-      <form onsubmit={submit} class="space-y-3">
+      <form onsubmit={submit} class="space-y-3" novalidate>
+        {#if mode === 'signup'}
+          <div>
+            <label for="auth-name" class="block text-xs text-[var(--text-muted)] mb-1">Full name</label>
+            <input
+              id="auth-name"
+              type="text"
+              required
+              autocomplete="name"
+              bind:value={fullName}
+              oninput={() => (touched.fullName = true)}
+              onblur={() => (touched.fullName = true)}
+              placeholder="Alex Morgan"
+              class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--text)]"
+            />
+            {#if touched.fullName && signupValidation.fullName}
+              <p class="mt-1 text-[11px] text-[var(--danger)]">{signupValidation.fullName}</p>
+            {/if}
+          </div>
+        {/if}
+
         <div>
           <label for="auth-email" class="block text-xs text-[var(--text-muted)] mb-1">Email</label>
           <input
@@ -207,8 +290,13 @@ async function handleResend() {
             required
             autocomplete="email"
             bind:value={email}
-            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--accent)]"
+            oninput={() => (touched.email = true)}
+            onblur={() => (touched.email = true)}
+            class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--text)]"
           />
+          {#if touched.email && !isValidEmail(email)}
+            <p class="mt-1 text-[11px] text-[var(--danger)]">Enter a valid email address.</p>
+          {/if}
         </div>
 
         {#if mode === 'signin' || mode === 'signup'}
@@ -216,7 +304,7 @@ async function handleResend() {
             <div class="flex items-center justify-between mb-1">
               <label for="auth-pw" class="text-xs text-[var(--text-muted)]">Password</label>
               {#if mode === 'signin'}
-                <button type="button" onclick={() => (mode = 'forgot')} class="text-[11px] text-[var(--accent)] cursor-pointer">
+                <button type="button" onclick={() => switchMode('forgot')} class="text-[11px] text-[var(--text)] underline cursor-pointer">
                   Forgot password?
                 </button>
               {/if}
@@ -228,7 +316,9 @@ async function handleResend() {
                 required
                 autocomplete={mode === 'signin' ? 'current-password' : 'new-password'}
                 bind:value={password}
-                class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] pl-3.5 pr-16 text-sm outline-none focus:border-[var(--accent)]"
+                oninput={() => (touched.password = true)}
+                onblur={() => (touched.password = true)}
+                class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] pl-3.5 pr-16 text-sm outline-none focus:border-[var(--text)]"
               />
               <button
                 type="button"
@@ -238,23 +328,54 @@ async function handleResend() {
                 {showPassword ? 'Hide' : 'Show'}
               </button>
             </div>
+            {#if mode === 'signup' && touched.password && signupValidation.password}
+              <p class="mt-1 text-[11px] text-[var(--danger)]">{signupValidation.password}</p>
+            {/if}
           </div>
 
-          {#if mode === 'signup' && password.length > 0}
-            <div class="space-y-1.5 rounded-xl bg-[var(--bg-elevated)] p-2.5 text-[11px]">
-              <div class="flex items-center justify-between">
-                <span class="text-[var(--text-muted)]">Password strength</span>
-                <span class="font-bold {strength.score >= 3 ? 'text-[var(--accent)]' : 'text-[var(--warn)]'}">{strength.label}</span>
+          {#if mode === 'signup'}
+            <div>
+              <label for="auth-pw-confirm" class="block text-xs text-[var(--text-muted)] mb-1">Confirm password</label>
+              <div class="relative">
+                <input
+                  id="auth-pw-confirm"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  autocomplete="new-password"
+                  bind:value={confirmPassword}
+                  oninput={() => (touched.confirmPassword = true)}
+                  onblur={() => (touched.confirmPassword = true)}
+                  class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] pl-3.5 pr-16 text-sm outline-none focus:border-[var(--text)]"
+                />
+                <button
+                  type="button"
+                  onclick={() => (showConfirmPassword = !showConfirmPassword)}
+                  class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-semibold text-[var(--text-muted)] cursor-pointer"
+                >
+                  {showConfirmPassword ? 'Hide' : 'Show'}
+                </button>
               </div>
-              <div class="grid grid-cols-4 gap-1 h-1.5">
-                {#each [1, 2, 3, 4] as bar (bar)}
-                  <div class="rounded-full {strength.score >= bar ? (strength.score >= 3 ? 'bg-[var(--accent)]' : 'bg-[var(--warn)]') : 'bg-[var(--border)]'}"></div>
-                {/each}
-              </div>
-              <p class="text-[var(--text-subtle)]">
-                Use 8+ chars with upper/lowercase and numbers or symbols.
-              </p>
+              {#if touched.confirmPassword && signupValidation.confirmPassword}
+                <p class="mt-1 text-[11px] text-[var(--danger)]">{signupValidation.confirmPassword}</p>
+              {/if}
             </div>
+
+            {#if password.length > 0}
+              <div class="space-y-1.5 rounded-xl bg-[var(--bg-elevated)] p-2.5 text-[11px]">
+                <div class="flex items-center justify-between">
+                  <span class="text-[var(--text-muted)]">Password strength</span>
+                  <span class="font-bold {strength.score >= 3 ? 'text-[var(--text)]' : 'text-[var(--warn)]'}">{strength.label}</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1 h-1.5">
+                  {#each [1, 2, 3, 4] as bar (bar)}
+                    <div class="rounded-full {strength.score >= bar ? (strength.score >= 3 ? 'bg-[var(--text)]' : 'bg-[var(--warn)]') : 'bg-[var(--border)]'}"></div>
+                  {/each}
+                </div>
+                <p class="text-[var(--text-subtle)]">
+                  Use 8+ chars with upper/lowercase and numbers or symbols.
+                </p>
+              </div>
+            {/if}
           {/if}
         {/if}
 
@@ -267,13 +388,13 @@ async function handleResend() {
           </p>
         {/if}
         {#if info}
-          <p class="text-xs text-[var(--accent)]">{info}</p>
+          <p class="text-xs text-[var(--text)]">{info}</p>
         {/if}
 
         <button
           type="submit"
-          disabled={busy || !authState.isConfigured}
-          class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-zinc-950 font-semibold text-sm disabled:opacity-40 cursor-pointer"
+          disabled={!canSubmit}
+          class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-40 cursor-pointer"
         >
           {busy
             ? 'Please wait...'
@@ -289,14 +410,14 @@ async function handleResend() {
 
       <div class="flex items-center justify-between text-xs pt-1">
         {#if mode === 'signin'}
-          <button type="button" onclick={() => { mode = 'signup'; error = null; }} class="text-[var(--accent)] font-semibold cursor-pointer">
+          <button type="button" onclick={() => switchMode('signup')} class="text-[var(--text)] font-semibold underline cursor-pointer">
             Create account
           </button>
-          <button type="button" onclick={() => { mode = 'magic'; error = null; }} class="text-[var(--text-muted)] cursor-pointer">
+          <button type="button" onclick={() => switchMode('magic')} class="text-[var(--text-muted)] cursor-pointer">
             Email magic link
           </button>
         {:else}
-          <button type="button" onclick={() => { mode = 'signin'; error = null; }} class="text-[var(--accent)] font-semibold cursor-pointer">
+          <button type="button" onclick={() => switchMode('signin')} class="text-[var(--text)] font-semibold underline cursor-pointer">
             I already have an account
           </button>
         {/if}

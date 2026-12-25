@@ -160,7 +160,7 @@ async function handleChangePassword(e: SubmitEvent) {
             type="button"
             onclick={() => setUnits(u)}
             class="px-3.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer {appState.units === u
-              ? 'bg-[var(--accent)] text-zinc-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
               : 'text-[var(--text-muted)]'}"
           >
             {u}
@@ -380,7 +380,7 @@ async function handleChangePassword(e: SubmitEvent) {
           </div>
         {/if}
         <div class="min-w-0">
-          <p class="text-sm font-semibold truncate">{authState.user?.displayName || `${APP_NAME} Athlete`}</p>
+          <p class="text-sm font-semibold truncate">{appState.displayName || `${APP_NAME} Athlete`}</p>
           <p class="text-xs text-[var(--text-muted)] truncate">
             {authState.user?.email ?? 'Local profile (no email linked)'}
           </p>
@@ -403,6 +403,9 @@ async function handleChangePassword(e: SubmitEvent) {
         type="button"
         onclick={async () => {
           const res = await authState.updateDisplayName(displayNameInput);
+          if (!res.error && appState.profile) {
+            await appState.updateProfile({ display_name: displayNameInput.trim() });
+          }
           appState.toast(res.error ?? 'Display name saved', res.error ? 'error' : 'success');
         }}
         class="px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
@@ -505,7 +508,7 @@ async function handleChangePassword(e: SubmitEvent) {
                     appState.toast('2FA enabled', 'success');
                   }
                 }}
-                class="px-3 rounded-xl bg-[var(--accent)] text-zinc-950 font-bold cursor-pointer"
+                class="px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold cursor-pointer"
               >
                 Verify
               </button>

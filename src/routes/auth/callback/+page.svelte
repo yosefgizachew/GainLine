@@ -12,6 +12,10 @@ import { appState } from '#lib/state/app.svelte';
 let status = $state('Completing sign-in...');
 let error = $state<string | null>(null);
 let errorCode = $state<string | null>(null);
+let needsNameConfirm = $state(false);
+let displayNameInput = $state('');
+let savingName = $state(false);
+let targetNext = $state('/');
 
 onMount(async () => {
   const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
@@ -31,7 +35,10 @@ onMount(async () => {
     return;
   }
 
-  if (parsed.code) {
+  await authState.init();
+
+  // Only exchange the code manually if detectSessionInUrl did not already establish a session
+  if (parsed.code && !authState.user) {
     const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
     if (exErr) {
       const mapped = mapAuthErrorDetailed(exErr.message);
@@ -41,6 +48,7 @@ onMount(async () => {
       console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
       return;
     }
+    await authState.init();
   }
 
   let storedNext = '/';
@@ -50,24 +58,96 @@ onMount(async () => {
   } catch {
     // Ignore
   }
-  const targetNext = parsed.next !== '/' ? parsed.next : storedNext;
+  targetNext = parsed.next !== '/' ? parsed.next : storedNext;
 
-  await authState.init();
   await appState.loadFromCache();
   await appState.syncNow();
+
+  // For first-time Google registrations (not yet onboarded), confirm/edit display name first
+  if (authState.user && !appState.profile?.onboarding_completed && authState.user.providers.includes('google')) {
+    displayNameInput = authState.user.displayName ?? '';
+    needsNameConfirm = true;
+    status = 'Confirm your name';
+    return;
+  }
+
   const attached = await attachPendingOnboardingDraft();
   const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
   await goto(resolve(dest as '/'), { replaceState: true });
 });
+
+async function confirmName(e: SubmitEvent) {
+  e.preventDefault();
+  error = null;
+  const clean = displayNameInput.trim();
+  if (!clean) {
+    error = 'Please enter your name to continue.';
+    return;
+  }
+  savingName = true;
+  try {
+    const res = await authState.updateDisplayName(clean);
+    if (res.error) {
+      error = res.error;
+      return;
+    }
+    if (appState.profile) {
+      await appState.updateProfile({ display_name: clean });
+    }
+    const attached = await attachPendingOnboardingDraft();
+    const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
+    await goto(resolve(dest as '/'), { replaceState: true });
+  } finally {
+    savingName = false;
+  }
+}
 </script>
 
-<div class="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center space-y-3">
-  <p class="text-sm font-semibold">{status}</p>
-  {#if error}
-    <p class="text-xs text-[var(--danger)] max-w-sm">{error}</p>
-    {#if errorCode}
-      <p class="text-[11px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
-    {/if}
-    <a href={resolve('/auth')} class="text-xs font-semibold text-[var(--accent)] underline">Back to sign in</a>
+<div class="min-h-[70vh] flex flex-col items-center justify-center p-6 space-y-4">
+  {#if needsNameConfirm}
+    <form
+      onsubmit={confirmName}
+      class="w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4"
+    >
+      <div class="space-y-1">
+        <h1 class="text-lg font-bold tracking-tight">Confirm your name</h1>
+        <p class="text-xs text-[var(--text-muted)]">
+          This is how GainLine will greet you on your dashboard.
+        </p>
+      </div>
+      <div>
+        <label for="cb-name" class="block text-xs text-[var(--text-muted)] mb-1">Full name</label>
+        <input
+          id="cb-name"
+          type="text"
+          required
+          autocomplete="name"
+          bind:value={displayNameInput}
+          placeholder="Your name"
+          class="w-full min-h-[46px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 text-sm outline-none focus:border-[var(--text)]"
+        />
+      </div>
+      {#if error}
+        <p class="text-xs text-[var(--danger)]">{error}</p>
+      {/if}
+      <button
+        type="submit"
+        disabled={savingName || !displayNameInput.trim()}
+        class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-40 cursor-pointer"
+      >
+        {savingName ? 'Saving...' : 'Continue'}
+      </button>
+    </form>
+  {:else}
+    <div class="text-center space-y-3">
+      <p class="text-sm font-semibold">{status}</p>
+      {#if error}
+        <p class="text-xs text-[var(--danger)] max-w-sm">{error}</p>
+        {#if errorCode}
+          <p class="text-[11px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
+        {/if}
+        <a href={resolve('/auth')} class="text-xs font-semibold text-[var(--text)] underline">Back to sign in</a>
+      {/if}
+    </div>
   {/if}
 </div>

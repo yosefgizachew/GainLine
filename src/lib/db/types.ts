@@ -21,6 +21,8 @@ export interface ProfileRecord {
   fat_g: number;
   estimated_tdee_kcal: number;
   onboarding_completed: boolean;
+  display_name?: string | null;
+  avatar_url?: string | null;
   birthday?: string | null;
   body_fat_pct?: number | null;
   goal_weight_kg?: number | null;

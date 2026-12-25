@@ -29,6 +29,6 @@ export interface AuthResult {
 export interface AuthProvider {
   readonly id: AuthProviderId;
   signIn(credentials?: { email: string; password: string; captchaToken?: string; redirectTo?: string }): Promise<AuthResult>;
-  signUp?(credentials: { email: string; password: string; captchaToken?: string; redirectTo?: string }): Promise<AuthResult>;
+  signUp?(credentials: { email: string; password: string; displayName?: string; captchaToken?: string; redirectTo?: string }): Promise<AuthResult>;
   linkAccount?(credentials?: { redirectTo?: string }): Promise<{ error: string | null }>;
 }

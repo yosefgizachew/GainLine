@@ -214,8 +214,10 @@ const todaySteps = $derived(
         <Icon name="flame" size={20} />
       </div>
       <div>
-        <h1 class="text-lg font-bold tracking-tight leading-tight">{APP_NAME}</h1>
-        <p class="text-xs text-[var(--text-muted)]">Read-only progress dashboard</p>
+        <h1 class="text-lg font-bold tracking-tight leading-tight">
+          Hi, {appState.displayName || 'there'}
+        </h1>
+        <p class="text-xs text-[var(--text-muted)]">{APP_NAME} · Daily overview</p>
       </div>
     </div>
     <div class="flex items-center gap-2">

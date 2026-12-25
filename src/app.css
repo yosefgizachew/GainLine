@@ -10,9 +10,11 @@
   --text: #fafafa;
   --text-muted: #a1a1aa;
   --text-subtle: #71717a;
-  --accent: #10b981;
-  --accent-strong: #059669;
-  --accent-soft: rgba(16, 185, 129, 0.14);
+  /* Monochrome default across the app */
+  --accent: #fafafa;
+  --accent-strong: #e4e4e7;
+  --accent-soft: rgba(250, 250, 250, 0.1);
+  --accent-fg: #09090b;
   --danger: #f43f5e;
   --warn: #f59e0b;
   --info: #38bdf8;
@@ -36,9 +38,25 @@ html.light {
   --text: #09090b;
   --text-muted: #52525b;
   --text-subtle: #71717a;
+  --accent: #18181b;
+  --accent-strong: #09090b;
+  --accent-soft: rgba(24, 24, 27, 0.08);
+  --accent-fg: #fafafa;
+}
+
+/* Reserve green accents primarily for the Home dashboard */
+[data-route="dashboard"] {
+  --accent: #10b981;
+  --accent-strong: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-fg: #09090b;
+}
+
+html.light [data-route="dashboard"] {
   --accent: #059669;
   --accent-strong: #047857;
   --accent-soft: rgba(5, 150, 105, 0.12);
+  --accent-fg: #ffffff;
 }
 
 html,

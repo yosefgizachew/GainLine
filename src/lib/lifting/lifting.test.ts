@@ -163,6 +163,8 @@ describe('PR math & weekly hard sets', () => {
   });
 
   it('handles partial reps: display "100 kg × 10 + 3p", ignores partials in e1RM/PRs, defaults RIR to 0, optional half-rep volume', () => {
+    expect(formatSetDisplay(100, 10, 'kg')).toBe('100 kg × 10');
+    expect(formatSetDisplay(100, 10, 'kg', null)).toBe('100 kg × 10');
     expect(formatSetDisplay(100, 10, 'kg', 3)).toBe('100 kg × 10 + 3p');
     expect(formatSetDisplay(100, 10, 'kg', 3, 'lengthened')).toBe('100 kg × 10 + 3p (lengthened)');
     expect(effectiveSetRir(null, 3)).toBe(0);
@@ -181,5 +183,15 @@ describe('PR math & weekly hard sets', () => {
 
     expect(formatPartialHint(10, 3, 'lengthened')).toBe('last: 10 + 3p (lengthened)');
     expect(formatPartialHint(10, 0, null)).toBeNull();
+  });
+
+  it('shows previous partial hint on later sets even when set 1 has no partials', () => {
+    const prevSets = [
+      makeSet({ id: 's1', set_number: 1, weight_kg: 100, reps: 10, partial_reps: null }),
+      makeSet({ id: 's2', set_number: 2, weight_kg: 100, reps: 8, partial_reps: 4, partial_type: 'lengthened' }),
+    ];
+    expect(formatSetDisplay(prevSets[0].weight_kg, prevSets[0].reps, 'kg', prevSets[0].partial_reps, prevSets[0].partial_type)).toBe('100 kg × 10');
+    expect(formatPartialHint(prevSets[0].reps, prevSets[0].partial_reps, prevSets[0].partial_type)).toBeNull();
+    expect(formatPartialHint(prevSets[1].reps, prevSets[1].partial_reps, prevSets[1].partial_type)).toBe('last: 8 + 4p (lengthened)');
   });
 });

@@ -86,6 +86,10 @@ class AppState {
       : null,
   );
 
+  readonly displayName = $derived(
+    this.profile?.display_name?.trim() || authState.user?.displayName?.trim() || null,
+  );
+
   readonly latestTrendKg = $derived(
     this.weightTrend.length > 0 ? this.weightTrend[this.weightTrend.length - 1].trendKg : null,
   );
@@ -298,6 +302,8 @@ class AppState {
       fat_g: macros.fatG,
       estimated_tdee_kcal: formulaTdee,
       onboarding_completed: true,
+      display_name: authState.user?.displayName ?? null,
+      avatar_url: authState.user?.avatarUrl ?? null,
       birthday: input.birthday ?? null,
       body_fat_pct: input.body_fat_pct ?? null,
       goal_weight_kg: input.goal_weight_kg ?? null,

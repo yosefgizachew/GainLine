@@ -10,7 +10,7 @@
     type SetType,
     type WorkoutSetRecord,
   } from '#lib/exercises/index';
-  import { estimate1RmEpley, formatPartialHint } from '#lib/lifting/pr';
+  import { estimate1RmEpley, formatPartialHint, formatSetDisplay } from '#lib/lifting/pr';
   import { getPlatform } from '#lib/platform/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
@@ -295,7 +295,7 @@
                 {#if nextTarget || prevExSets.length > 0}
                   <p class="text-[10px] text-[var(--text-muted)] tabular-nums truncate">
                     {#if prevExSets[0]}
-                      Prev: {kgToDisplay(prevExSets[0].weight_kg, appState.units).toFixed(1)} {appState.units} × {prevExSets[0].reps}
+                      Prev: {formatSetDisplay(prevExSets[0].weight_kg, prevExSets[0].reps, appState.units, prevExSets[0].partial_reps, prevExSets[0].partial_type)}
                     {/if}
                     {#if nextTarget}
                       <span class="text-[var(--accent)] font-semibold">
@@ -303,11 +303,6 @@
                       </span>
                     {/if}
                   </p>
-                  {#if formatPartialHint(prevExSets[0]?.reps ?? 0, prevExSets[0]?.partial_reps, prevExSets[0]?.partial_type)}
-                    <p class="text-[10px] text-[var(--text-subtle)] tabular-nums">
-                      {formatPartialHint(prevExSets[0]?.reps ?? 0, prevExSets[0]?.partial_reps, prevExSets[0]?.partial_type)}
-                    </p>
-                  {/if}
                 {/if}
                 {#if note}
                   <p class="text-[11px] text-[var(--text-muted)] truncate">Note: {note}</p>
@@ -368,7 +363,7 @@
               {@const partialHint = prev ? formatPartialHint(prev.reps, prev.partial_reps, prev.partial_type) : null}
               {@const e1rm = estimate1RmEpley(s.weight_kg, s.reps)}
               <div class="space-y-1.5">
-                {#if partialHint && !liftingState.shouldTrackPartials(we.exercise_id)}
+                {#if partialHint}
                   <p class="px-1 text-[10px] text-[var(--text-subtle)] tabular-nums">{partialHint}</p>
                 {/if}
                 <div class="grid grid-cols-12 gap-1.5 items-center">
