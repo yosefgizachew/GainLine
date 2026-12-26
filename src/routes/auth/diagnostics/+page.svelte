@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
-  import { authState } from '#lib/auth/auth.svelte';
-  import { APP_NAME, BUILD_STAMP } from '#lib/brand';
+import { authState } from '#lib/auth/auth.svelte';
+import { resolveOAuthCallbackUrl } from '#lib/auth/security';
+import { APP_NAME, BUILD_STAMP } from '#lib/brand';
   import { getSupabase, supabaseConfigStatus } from '#lib/db/supabase';
 
   let origin = $state('');
@@ -66,7 +67,7 @@
     </div>
     <div>
       <span class="text-[var(--text-muted)]">App redirectTo:</span>
-      <span class="font-mono break-all ml-1">{origin ? `${origin}/auth/callback` : '/auth/callback'}</span>
+      <span class="font-mono break-all ml-1">{origin ? resolveOAuthCallbackUrl(origin) : '/auth/callback'}</span>
     </div>
     <div>
       <span class="text-[var(--text-muted)]">Supabase Callback (paste in Google Cloud):</span>

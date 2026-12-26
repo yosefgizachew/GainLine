@@ -9,6 +9,7 @@ import {
   isAllowedRedirectPath,
   mapAuthError,
   mapAuthErrorDetailed,
+  resolveOAuthCallbackUrl,
 } from './security';
 
 const authRateLimiter = new ClientRateLimiter(6, 60_000);
@@ -41,7 +42,7 @@ function callbackUrl(nextPath = '/'): string {
   } catch {
     // Ignore storage errors
   }
-  return `${window.location.origin}/auth/callback`;
+  return resolveOAuthCallbackUrl(window.location.origin);
 }
 
 export const emailPasswordProvider: AuthProvider = {

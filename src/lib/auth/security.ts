@@ -1,3 +1,5 @@
+import { PRODUCTION_WEB_ORIGIN } from '#lib/brand';
+
 export interface PasswordStrength {
   score: 0 | 1 | 2 | 3 | 4;
   label: 'Weak' | 'Fair' | 'Good' | 'Strong';
@@ -273,6 +275,23 @@ export function isAllowedRedirectPath(raw: string | null | undefined): string {
     return trimmed;
   }
   return '/';
+}
+
+export function resolveOAuthCallbackUrl(origin: string): string {
+  const clean = origin.trim().replace(/\/+$/, '');
+  if (!clean) return `${PRODUCTION_WEB_ORIGIN}/auth/callback`;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+      return `${parsed.origin}/auth/callback`;
+    }
+    if (parsed.hostname.endsWith('.vercel.app')) {
+      return `${PRODUCTION_WEB_ORIGIN}/auth/callback`;
+    }
+    return `${parsed.origin}/auth/callback`;
+  } catch {
+    return `${PRODUCTION_WEB_ORIGIN}/auth/callback`;
+  }
 }
 
 export function canUnlinkIdentity(

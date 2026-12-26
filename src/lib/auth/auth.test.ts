@@ -11,6 +11,7 @@ import {
   mapAuthError,
   mapAuthErrorDetailed,
   parseOAuthCallbackParams,
+  resolveOAuthCallbackUrl,
   resolveRouteGuard,
   validateSignupForm,
 } from './security';
@@ -301,5 +302,23 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     const expired = parseOAuthCallbackParams('?error=access_denied&error_code=otp_expired', '');
     expect(expired.errorCode).toBe('AUTH-112');
     expect(expired.friendlyError).toContain('expired');
+  });
+
+  it('normalizes production Vercel OAuth callbacks to gain-line.vercel.app while preserving localhost', () => {
+    expect(resolveOAuthCallbackUrl('https://gain-line-yosef-gizachews-projects.vercel.app')).toBe(
+      'https://gain-line.vercel.app/auth/callback',
+    );
+    expect(resolveOAuthCallbackUrl('https://gain-line-git-main-yosef.vercel.app')).toBe(
+      'https://gain-line.vercel.app/auth/callback',
+    );
+    expect(resolveOAuthCallbackUrl('https://gain-line.vercel.app')).toBe(
+      'https://gain-line.vercel.app/auth/callback',
+    );
+    expect(resolveOAuthCallbackUrl('http://localhost:5173')).toBe(
+      'http://localhost:5173/auth/callback',
+    );
+    expect(resolveOAuthCallbackUrl('http://127.0.0.1:4173')).toBe(
+      'http://127.0.0.1:4173/auth/callback',
+    );
   });
 });
