@@ -7,18 +7,21 @@
 
   interface Props {
     exercise: ExerciseRecord;
+    compact?: boolean;
   }
 
-  let { exercise }: Props = $props();
+  let { exercise, compact = false }: Props = $props();
 
   const plan = $derived(resolveExerciseMedia(exercise));
   let paused = $state(false);
   let frameIdx = $state(0);
   let fullscreenOpen = $state(false);
+  let imageError = $state(false);
 
   $effect(() => {
     paused = plan.startPaused;
     frameIdx = 0;
+    imageError = false;
   });
 
   $effect(() => {
@@ -31,8 +34,8 @@
 </script>
 
 <!-- Fixed-height light background pane prevents layout shift -->
-<div class="relative w-full h-56 rounded-3xl bg-zinc-100 text-zinc-900 overflow-hidden flex items-center justify-center border border-[var(--border)]">
-  {#if (plan.mode === 'frames' || plan.mode === 'image') && plan.frames.length > 0}
+<div class="relative w-full {compact ? 'h-40 rounded-2xl' : 'h-56 rounded-3xl'} bg-zinc-100 text-zinc-900 overflow-hidden flex items-center justify-center border border-[var(--border)]">
+  {#if !imageError && (plan.mode === 'frames' || plan.mode === 'image') && plan.frames.length > 0}
     <button
       type="button"
       onclick={() => (fullscreenOpen = true)}
@@ -44,12 +47,13 @@
           src={src}
           alt="{exercise.name} frame {i + 1}"
           loading="lazy"
+          onerror={() => (imageError = true)}
           class="absolute inset-0 h-full w-full object-contain transition-opacity duration-300 {i === frameIdx ? 'opacity-100' : 'opacity-0'}"
         />
       {/each}
     </button>
   {:else}
-    <MuscleMap primary={exercise.primary_muscle} secondary={exercise.secondary_muscles} size={185} />
+    <MuscleMap primary={exercise.primary_muscle} secondary={exercise.secondary_muscles} size={compact ? 130 : 185} />
   {/if}
 
   {#if plan.mode === 'frames'}

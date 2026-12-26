@@ -292,16 +292,30 @@
         {@const isFav = liftingState.favoriteExerciseIds.includes(ex.id)}
         {@const dispName = liftingState.displayName(ex)}
         <div class="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3">
-          <a href={resolve('/exercises/[slug]', { slug: ex.slug })} class="min-w-0 flex-1">
-            <p class="text-sm font-semibold truncate">{dispName}</p>
-            <p class="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1.5">
-              <span class="capitalize">{ex.primary_muscle}</span>
-              {#if ex.equipment[0]}
-                <span class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] border border-[var(--border)]">
-                  {EQUIPMENT_LABELS[ex.equipment[0]]}
-                </span>
-              {/if}
-            </p>
+          <a href={resolve('/exercises/[slug]', { slug: ex.slug })} class="flex items-center gap-3 min-w-0 flex-1">
+            {#if ex.media?.[0]}
+              <img
+                src={ex.media[0].posterUrl ?? ex.media[0].url}
+                alt=""
+                loading="lazy"
+                class="h-11 w-11 rounded-xl bg-zinc-100 object-cover shrink-0 border border-[var(--border)]"
+              />
+            {:else}
+              <div class="h-11 w-11 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border)] flex items-center justify-center shrink-0">
+                <MuscleMap primary={ex.primary_muscle} size={34} />
+              </div>
+            {/if}
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold truncate">{dispName}</p>
+              <p class="text-[11px] text-[var(--text-muted)] truncate flex items-center gap-1.5">
+                <span class="capitalize">{ex.primary_muscle}</span>
+                {#if ex.equipment[0]}
+                  <span class="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] border border-[var(--border)]">
+                    {EQUIPMENT_LABELS[ex.equipment[0]]}
+                  </span>
+                {/if}
+              </p>
+            </div>
           </a>
           <button
             type="button"

@@ -212,4 +212,20 @@ describe('PR math & weekly hard sets', () => {
     const res = computeWeeklyWorkoutSummaries([badWorkout], [badSet], 4, '2026-12-25');
     expect(res.buckets).toHaveLength(4);
   });
+
+  it('resolves self-hosted exercise media with MuscleMap fallback when missing', async () => {
+    const { resolveExerciseMedia } = await import('../media/index');
+    const { BUILTIN_EXERCISES } = await import('../exercises/catalog');
+
+    const withMedia = BUILTIN_EXERCISES.filter((e) => e.media.length > 0);
+    expect(withMedia.length).toBeGreaterThan(850);
+
+    const samplePlan = resolveExerciseMedia(withMedia[0]);
+    expect(samplePlan.mode).toBe('frames');
+    expect(samplePlan.frames.length).toBeGreaterThanOrEqual(2);
+
+    const emptyPlan = resolveExerciseMedia({ media: [] });
+    expect(emptyPlan.mode).toBe('muscle-map');
+    expect(emptyPlan.frames).toEqual([]);
+  });
 });

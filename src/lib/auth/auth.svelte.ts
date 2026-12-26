@@ -225,7 +225,8 @@ class AuthState {
     return res;
   }
 
-  async signInWithGoogle(nextPath = '/'): Promise<{ error: string | null }> {
+  async signInWithGoogle(nextPath = '/'): Promise<{ error: string | null; signedInDirectly?: boolean }> {
+    this.lastErrorCode = null;
     try {
       const { Capacitor } = await import('@capacitor/core');
       if (Capacitor.isNativePlatform()) {
@@ -236,11 +237,15 @@ class AuthState {
         try {
           const idToken = await nativeGoogleIdToken(webClientId);
           if (idToken) {
-            const { error } = await supabase.auth.signInWithIdToken({
+            const { data, error } = await supabase.auth.signInWithIdToken({
               provider: 'google',
               token: idToken,
             });
-            return { error: error ? mapAuthError(error.message) : null };
+            if (error) return { error: this.recordError('signInWithGoogle:idToken', error.message) };
+            if (data.user) {
+              this.user = mapSupabaseUser(data.user);
+              return { error: null, signedInDirectly: true };
+            }
           }
         } catch {
           // Fall back to system-browser OAuth below
@@ -252,7 +257,7 @@ class AuthState {
             skipBrowserRedirect: true,
           },
         });
-        if (error) return { error: mapAuthError(error.message) };
+        if (error) return { error: this.recordError('signInWithGoogle:nativeOAuth', error.message) };
         if (data?.url) await openSystemBrowser(data.url);
         return { error: null };
       }

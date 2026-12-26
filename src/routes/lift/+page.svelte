@@ -15,7 +15,9 @@
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
   import { displayToKg, formatShortDate, kgToDisplay } from '#lib/units/convert';
+  import ExerciseMediaPlayer from '../../components/ExerciseMediaPlayer.svelte';
   import Icon from '../../components/Icon.svelte';
+  import MuscleMap from '../../components/MuscleMap.svelte';
   import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
   import SessionFeedbackSheet from '../../components/SessionFeedbackSheet.svelte';
   import WorkoutSubNav from '../../components/WorkoutSubNav.svelte';
@@ -55,8 +57,15 @@
   let confirmDeleteIds = $state<string[] | null>(null);
   let lastDeletedIds = $state<string[] | null>(null);
 
-  // Drag reorder state
+  // Drag reorder & inline demo state
   let draggingWeId = $state<string | null>(null);
+  let expandedMediaWeIds = $state<string[]>([]);
+
+  function toggleMediaWe(weId: string) {
+    expandedMediaWeIds = expandedMediaWeIds.includes(weId)
+      ? expandedMediaWeIds.filter((id) => id !== weId)
+      : [...expandedMediaWeIds, weId];
+  }
 
   onMount(() => {
     void liftingState.ensureLoaded();
@@ -288,6 +297,22 @@
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <span class="text-[var(--text-subtle)] cursor-grab select-none px-1" title="Drag to reorder">⋮⋮</span>
+              {#if ex?.media?.[0]}
+                <button
+                  type="button"
+                  onclick={() => toggleMediaWe(we.id)}
+                  class="h-10 w-10 rounded-xl bg-zinc-100 border border-[var(--border)] overflow-hidden shrink-0 cursor-pointer"
+                  aria-label="Toggle {ex.name} demonstration"
+                  title="Show demonstration"
+                >
+                  <img
+                    src={ex.media[0].posterUrl ?? ex.media[0].url}
+                    alt=""
+                    loading="lazy"
+                    class="h-full w-full object-cover"
+                  />
+                </button>
+              {/if}
               <div class="min-w-0">
                 <a href={resolve('/exercises/[slug]', { slug: we.exercise_id })} class="text-sm font-bold text-[var(--accent)] hover:underline truncate block">
                   {ex?.name ?? we.exercise_id}
@@ -310,6 +335,16 @@
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+              {#if ex}
+                <button
+                  type="button"
+                  onclick={() => toggleMediaWe(we.id)}
+                  class="h-8 px-2 rounded-lg border text-[11px] font-semibold cursor-pointer {expandedMediaWeIds.includes(we.id) ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--text-muted)]'}"
+                  aria-label="Toggle demonstration"
+                >
+                  Demo
+                </button>
+              {/if}
               <button
                 type="button"
                 disabled={weIdx === 0}
@@ -348,6 +383,10 @@
               </button>
             </div>
           </div>
+
+          {#if ex && expandedMediaWeIds.includes(we.id)}
+            <ExerciseMediaPlayer exercise={ex} compact={true} />
+          {/if}
 
           <div class="space-y-2">
             <div class="grid grid-cols-12 gap-1.5 text-[10px] font-semibold uppercase text-[var(--text-subtle)] px-1">
@@ -764,9 +803,23 @@
               ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
               : 'border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)]'}"
           >
-            <div class="min-w-0 pr-2">
-              <p class="text-sm font-semibold truncate">{ex.name}</p>
-              <p class="text-[11px] text-[var(--text-muted)]">{ex.primary_muscle} · {ex.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')}</p>
+            <div class="flex items-center gap-2.5 min-w-0 pr-2">
+              {#if ex.media?.[0]}
+                <img
+                  src={ex.media[0].posterUrl ?? ex.media[0].url}
+                  alt=""
+                  loading="lazy"
+                  class="h-10 w-10 rounded-lg bg-zinc-100 object-cover shrink-0 border border-[var(--border)]"
+                />
+              {:else}
+                <div class="h-10 w-10 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border)] flex items-center justify-center shrink-0">
+                  <MuscleMap primary={ex.primary_muscle} size={32} />
+                </div>
+              {/if}
+              <div class="min-w-0">
+                <p class="text-sm font-semibold truncate">{ex.name}</p>
+                <p class="text-[11px] text-[var(--text-muted)]">{ex.primary_muscle} · {ex.equipment.map((e) => EQUIPMENT_LABELS[e]).join(', ')}</p>
+              </div>
             </div>
             <span class="h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold shrink-0 {isSelected ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'border border-[var(--border)] text-[var(--text-subtle)]'}">
               {isSelected ? orderIdx + 1 : '+'}

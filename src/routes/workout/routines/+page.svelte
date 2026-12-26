@@ -16,7 +16,7 @@
   let renameValue = $state('');
   let moveTarget = $state<WorkoutRoutineRecord | null>(null);
   let moveValue = $state('');
-  let confirmDeleteId = $state<string | null>(null);
+  let confirmDeleteTarget = $state<WorkoutRoutineRecord | null>(null);
   let lastDeletedId = $state<string | null>(null);
 
   onMount(() => {
@@ -52,14 +52,19 @@
   }
 
   async function confirmDelete() {
-    if (!confirmDeleteId) return;
-    const id = confirmDeleteId;
-    confirmDeleteId = null;
-    await liftingState.deleteRoutine(id);
-    lastDeletedId = id;
-    setTimeout(() => {
-      if (lastDeletedId === id) lastDeletedId = null;
-    }, 8000);
+    if (!confirmDeleteTarget) return;
+    const target = confirmDeleteTarget;
+    confirmDeleteTarget = null;
+    try {
+      await liftingState.deleteRoutine(target.id);
+      lastDeletedId = target.id;
+      appState.toast(`Deleted "${target.name}". Workout history preserved.`, 'info');
+      setTimeout(() => {
+        if (lastDeletedId === target.id) lastDeletedId = null;
+      }, 8000);
+    } catch (err) {
+      appState.toast(err instanceof Error ? err.message : 'Could not delete routine.', 'error');
+    }
   }
 
   async function undoDelete() {
@@ -143,20 +148,16 @@
   </div>
 
   {#if blockRoutines.length > 0}
-    <section class="space-y-2">
-      <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--accent)] px-1">Blocks</h2>
-      {#each blockRoutines as r (r.id)}
-        <div class="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/40 p-3.5 flex items-center justify-between gap-2">
-          <a href={resolve('/workout/routines/[id]', { id: r.id })} class="min-w-0 flex-1">
-            <p class="text-sm font-bold truncate">{r.name}</p>
-            <p class="text-[11px] text-[var(--text-muted)]">{r.items.length} exercises</p>
-          </a>
-          <button type="button" onclick={() => startRoutine(r)} class="h-9 px-3.5 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer">
-            Start
-          </button>
-        </div>
-      {/each}
-    </section>
+    <a
+      href={resolve('/training')}
+      class="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-3 hover:bg-[var(--bg-hover)] transition"
+    >
+      <div class="min-w-0">
+        <p class="text-xs font-bold">Specialization Blocks ({blockRoutines.length} sessions)</p>
+        <p class="text-[11px] text-[var(--text-muted)]">Managed in the dedicated Blocks tab so routines stay uncluttered.</p>
+      </div>
+      <span class="btn-secondary px-3 py-1.5 text-xs shrink-0">Open Blocks →</span>
+    </a>
   {/if}
 
   <section class="space-y-2.5">
@@ -178,6 +179,9 @@
             </button>
             <button type="button" disabled={idx === regularRoutines.length - 1} onclick={() => moveRoutineOrder(idx, 1)} class="h-8 w-8 rounded-lg border border-[var(--border)] inline-flex items-center justify-center disabled:opacity-30 cursor-pointer" aria-label="Move down">
               <Icon name="arrow-down" size={13} />
+            </button>
+            <button type="button" onclick={() => (confirmDeleteTarget = r)} class="h-8 w-8 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/50 inline-flex items-center justify-center cursor-pointer" aria-label="Delete {r.name}">
+              <Icon name="trash" size={13} />
             </button>
             <button type="button" onclick={() => (menuTarget = r)} class="h-8 px-2 rounded-lg border border-[var(--border)] text-xs font-bold cursor-pointer" aria-label="Routine actions">
               ···
@@ -223,7 +227,7 @@
       <button type="button" onclick={() => { renameTarget = menuTarget; renameValue = menuTarget!.name; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Rename</button>
       <button type="button" onclick={() => { moveTarget = menuTarget; moveValue = menuTarget!.folder || 'General'; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Move to folder</button>
       <button type="button" onclick={async () => { const t = menuTarget!; menuTarget = null; await liftingState.archiveRoutine(t.id, true); appState.toast('Routine archived', 'info'); }} class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3.5 text-left text-xs font-semibold cursor-pointer">Archive</button>
-      <button type="button" onclick={() => { confirmDeleteId = menuTarget!.id; menuTarget = null; }} class="w-full min-h-[42px] rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] px-3.5 text-left text-xs font-bold cursor-pointer">Delete</button>
+      <button type="button" onclick={() => { confirmDeleteTarget = menuTarget; menuTarget = null; }} class="btn-danger w-full min-h-[42px] px-3.5 justify-start text-xs">Delete</button>
     </div>
   </div>
 {/if}
@@ -256,15 +260,17 @@
   </div>
 {/if}
 
-{#if confirmDeleteId}
-  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
-    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (confirmDeleteId = null)} aria-label="Close"></button>
+{#if confirmDeleteTarget}
+  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Confirm routine deletion">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (confirmDeleteTarget = null)} aria-label="Close"></button>
     <div class="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 pb-6 space-y-3">
-      <h2 class="text-base font-bold">Delete routine?</h2>
-      <p class="text-xs text-[var(--text-muted)]">You can undo this immediately after deleting.</p>
+      <h2 class="text-base font-bold">Delete "{confirmDeleteTarget.name}"?</h2>
+      <p class="text-xs text-[var(--text-muted)]">
+        This removes the routine template only. Your completed workout history and personal records will be preserved.
+      </p>
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" onclick={() => (confirmDeleteId = null)} class="min-h-[44px] rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Cancel</button>
-        <button type="button" onclick={confirmDelete} class="min-h-[44px] rounded-xl bg-[var(--danger)] text-white text-xs font-bold cursor-pointer">Delete</button>
+        <button type="button" onclick={() => (confirmDeleteTarget = null)} class="btn-secondary min-h-[44px] text-xs">Cancel</button>
+        <button type="button" onclick={confirmDelete} class="min-h-[44px] rounded-xl bg-[var(--danger)] text-white text-xs font-bold cursor-pointer hover:opacity-90">Delete routine</button>
       </div>
     </div>
   </div>

@@ -1,9 +1,9 @@
-# TrackFuel Third-Party & Media Licenses
+# GainLine Third-Party & Media Licenses
 
 ## Exercise Metadata & Images
 - **Free Exercise DB** (`github.com/yuhonas/free-exercise-db`)
   - **Metadata License:** The Unlicense (Public Domain) — commercial and non-commercial use allowed.
-  - **Images:** Self-hosted WebP frames in `static/media/exercises/`. Because upstream image provenance is not fully documented, `commercial_ok = false` is set for all imported images; `pnpm media:audit --production` fails until commercial-verified assets are supplied. Personal use is never blocked.
+  - **Images:** Self-hosted WebP frames in `static/media/exercises/` (covering 875 / 915 catalog exercises, 95.6%; remaining 40 fall back to `MuscleMap`). Because upstream image provenance is not fully documented, `commercial_ok = false` is set for all imported images; `pnpm media:audit --production` fails until commercial-verified assets are supplied. Personal use is never blocked.
 
 ## Nutrition & Food Databases
 - **USDA FoodData Central** (`fdc.nal.usda.gov`) — SR Legacy, Survey Foods (FNDDS), and Foundation Foods.

@@ -42,8 +42,8 @@ const checkinReady = $derived.by(() => {
       <a
         href={resolve(tab.href)}
         class="relative flex flex-col items-center justify-center gap-1 min-h-[60px] py-2 text-[11px] font-medium transition active:scale-95 {active
-          ? 'text-[var(--accent)]'
-          : 'text-[var(--text-subtle)] hover:text-[var(--text-muted)]'}"
+          ? 'text-[var(--accent)] font-semibold'
+          : 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
       >
         <span class="relative inline-flex">
           <Icon name={tab.icon} size={20} strokeWidth={active ? 2.2 : 1.8} />

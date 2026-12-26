@@ -175,7 +175,17 @@ async function handleGoogle() {
   busy = true;
   try {
     const res = await authState.signInWithGoogle(nextPath);
-    if (res.error) error = res.error;
+    if (res.error) {
+      error = res.error;
+      return;
+    }
+    if (res.signedInDirectly) {
+      await appState.loadFromCache();
+      await appState.syncNow();
+      await attachPendingOnboardingDraft();
+      const target = appState.profile?.onboarding_completed ? nextPath : '/onboarding';
+      await goto(resolve(target as '/'), { replaceState: true });
+    }
   } finally {
     busy = false;
   }

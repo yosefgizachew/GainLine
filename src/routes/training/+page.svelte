@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { authState } from '#lib/auth/auth.svelte';
   import { assertAuthenticatedUserId } from '#lib/auth/security';
@@ -73,8 +74,21 @@
   ]);
   let weakPointNotes = $state('');
 
+  interface SavedBlockEntry {
+    id: string;
+    name: string;
+    status: 'active' | 'completed' | 'cancelled';
+    startedAt: string;
+    endedAt?: string | null;
+    plan: SpecializationPlan;
+    routineIds: string[];
+  }
+
   let plan = $state<SpecializationPlan | null>(null);
   let activePlan = $state<SpecializationPlan | null>(null);
+  let activeBlockEntry = $state<SavedBlockEntry | null>(null);
+  let blockHistory = $state<SavedBlockEntry[]>([]);
+  let showWizard = $state(false);
   let activeBlockWeek = $state(1);
   let showEndSummary = $state(false);
 
@@ -91,12 +105,31 @@
     void (async () => {
       const saved = await idbGet<{
         key: string;
-        value: { landmarks?: VolumeLandmarkMap; activePlan?: SpecializationPlan | null };
+        value: {
+          landmarks?: VolumeLandmarkMap;
+          activePlan?: SpecializationPlan | null;
+          activeBlockEntry?: SavedBlockEntry | null;
+          blockHistory?: SavedBlockEntry[];
+        };
       }>('meta', META_KEY);
       if (saved?.value?.landmarks) landmarks = saved.value.landmarks;
-      if (saved?.value?.activePlan) {
+      if (saved?.value?.blockHistory) blockHistory = saved.value.blockHistory;
+      if (saved?.value?.activeBlockEntry) {
+        activeBlockEntry = saved.value.activeBlockEntry;
+        activePlan = saved.value.activeBlockEntry.plan;
+        plan = saved.value.activeBlockEntry.plan;
+        wizardStep = 6;
+      } else if (saved?.value?.activePlan) {
         activePlan = saved.value.activePlan;
         plan = saved.value.activePlan;
+        activeBlockEntry = {
+          id: uuid(),
+          name: `${saved.value.activePlan.blockWeeks}-Week ${saved.value.activePlan.targetMuscle.charAt(0).toUpperCase() + saved.value.activePlan.targetMuscle.slice(1)} Specialization`,
+          status: 'active',
+          startedAt: saved.value.activePlan.startDate ?? todayIso(),
+          plan: saved.value.activePlan,
+          routineIds: [],
+        };
         wizardStep = 6;
       }
       if (liftingState.myEquipment.length > 0) {
@@ -111,8 +144,70 @@
       value: {
         landmarks: $state.snapshot(landmarks),
         activePlan: $state.snapshot(activePlan),
+        activeBlockEntry: $state.snapshot(activeBlockEntry),
+        blockHistory: $state.snapshot(blockHistory),
       },
     });
+  }
+
+  function computeBlockProgress(entry: SavedBlockEntry) {
+    const totalSessions = entry.plan.weeks.reduce((s, w) => s + w.sessions.length, 0);
+    const matchingWorkouts = liftingState.completedWorkouts.filter(
+      (w) =>
+        w.started_at.slice(0, 10) >= entry.startedAt.slice(0, 10) &&
+        (w.name.toLowerCase().includes(`${entry.plan.targetMuscle.toLowerCase()} spec`) ||
+          (entry.routineIds.length > 0 && w.routine_id && entry.routineIds.includes(w.routine_id))),
+    );
+    const doneSessions = Math.min(totalSessions, matchingWorkouts.length);
+    const allSessions = entry.plan.weeks.flatMap((w) =>
+      w.sessions.map((s) => ({ weekNumber: w.weekNumber, label: s.label, exercises: s.exercises })),
+    );
+    const nextSession = allSessions[doneSessions] ?? null;
+    return {
+      totalSessions,
+      doneSessions,
+      pct: totalSessions > 0 ? Math.round((doneSessions / totalSessions) * 100) : 0,
+      nextSession,
+    };
+  }
+
+  async function resumeActiveBlockSession() {
+    if (!activeBlockEntry) return;
+    const prog = computeBlockProgress(activeBlockEntry);
+    const next = prog.nextSession;
+    if (!next) {
+      appState.toast('All sessions in this block are complete!', 'success');
+      return;
+    }
+    const matchingRoutine = liftingState.activeRoutines.find(
+      (r) =>
+        (activeBlockEntry!.routineIds.includes(r.id) || r.source_block_id === activeBlockEntry!.id) &&
+        r.name.toLowerCase().includes(next.label.toLowerCase()),
+    );
+    await liftingState.startWorkout(
+      `${activeBlockEntry.plan.targetMuscle.toUpperCase()} Spec · W${next.weekNumber} ${next.label}`,
+      matchingRoutine?.id ?? null,
+    );
+    await goto(resolve('/lift'));
+  }
+
+  async function archiveActiveBlock(status: 'completed' | 'cancelled') {
+    if (!activeBlockEntry) return;
+    const finished: SavedBlockEntry = {
+      ...activeBlockEntry,
+      status,
+      endedAt: new Date().toISOString(),
+    };
+    blockHistory = [finished, ...blockHistory];
+    activeBlockEntry = null;
+    activePlan = null;
+    await saveEngineState();
+    appState.toast(
+      status === 'completed'
+        ? 'Specialization block completed! Workout history preserved.'
+        : 'Specialization block ended. Workout history preserved.',
+      'info',
+    );
   }
 
   const targetMuscleMeta = $derived(MUSCLE_GROUPS.find((m) => m.slug === targetMuscle));
@@ -207,9 +302,11 @@
     if (!wk) return;
     const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
+    const blockId = uuid();
     const newRoutines: WorkoutRoutineRecord[] = wk.sessions.map((s) => ({
       id: uuid(),
       user_id: uid,
+      source_block_id: blockId,
       name: `${plan!.targetMuscle.toUpperCase()} Spec · ${s.label}`,
       items: s.exercises.map((e) => ({
         exercise_id: e.exerciseId,
@@ -222,9 +319,18 @@
     liftingState.routines = [...newRoutines, ...liftingState.routines];
     await liftingState.saveImportedWorkouts([], [], []);
     activePlan = plan;
+    activeBlockEntry = {
+      id: blockId,
+      name: `${plan.blockWeeks}-Week ${plan.targetMuscle.charAt(0).toUpperCase() + plan.targetMuscle.slice(1)} Specialization`,
+      status: 'active',
+      startedAt: now,
+      plan: $state.snapshot(plan) as SpecializationPlan,
+      routineIds: newRoutines.map((r) => r.id),
+    };
+    showWizard = false;
     await saveEngineState();
     await weeklyPlanState.applySpecializationBlock(plan, newRoutines);
-    appState.toast(`Started ${plan.targetMuscle} block (${newRoutines.length} sessions added)`, 'success');
+    appState.toast(`Started ${plan.targetMuscle} block (${newRoutines.length} sessions scheduled)`, 'success');
   }
 </script>
 
@@ -270,6 +376,67 @@
         Specialization block builder is not included in your current plan.
       </div>
     {:else}
+      <!-- Active Specialization Block Folder Card -->
+      {#if activeBlockEntry}
+        {@const prog = computeBlockProgress(activeBlockEntry)}
+        <section class="rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="inline-block rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                Active Block
+              </span>
+              <h2 class="text-base font-bold mt-1 truncate">{activeBlockEntry.name}</h2>
+              <p class="text-xs text-[var(--text-muted)] capitalize">
+                {activeBlockEntry.plan.targetMuscle} · {activeBlockEntry.plan.blockWeeks} weeks · {prog.doneSessions}/{prog.totalSessions} sessions
+              </p>
+            </div>
+            <span class="text-sm font-bold tabular-nums">{prog.pct}%</span>
+          </div>
+
+          <div class="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+            <div class="h-full bg-[var(--accent)] rounded-full transition-all" style:width={`${prog.pct}%`}></div>
+          </div>
+
+          {#if prog.nextSession}
+            <p class="text-xs text-[var(--text-muted)]">
+              Next up: <strong class="text-[var(--text)]">Week {prog.nextSession.weekNumber} · {prog.nextSession.label}</strong>
+              ({prog.nextSession.exercises.length} exercises)
+            </p>
+          {:else}
+            <p class="text-xs text-[var(--text)] font-semibold">All sessions completed!</p>
+          {/if}
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onclick={() => void resumeActiveBlockSession()}
+              class="btn-primary flex-1 min-h-[42px] px-4 text-xs"
+            >
+              {prog.doneSessions > 0 ? 'Resume Block' : 'Start First Session'}
+            </button>
+            <button
+              type="button"
+              onclick={() => {
+                plan = activeBlockEntry!.plan;
+                wizardStep = 6;
+                showWizard = !showWizard;
+              }}
+              class="btn-secondary min-h-[42px] px-3 text-xs"
+            >
+              {showWizard ? 'Hide Schedule' : 'View Schedule'}
+            </button>
+            <button
+              type="button"
+              onclick={() => void archiveActiveBlock(prog.doneSessions >= prog.totalSessions ? 'completed' : 'cancelled')}
+              class="btn-outline min-h-[42px] px-3 text-xs"
+            >
+              {prog.doneSessions >= prog.totalSessions ? 'Complete' : 'End Block'}
+            </button>
+          </div>
+        </section>
+      {/if}
+
+      {#if !activeBlockEntry || showWizard}
       <!-- Stepper pills -->
       <div class="flex gap-1 overflow-x-auto pb-1">
         {#each ([
@@ -528,6 +695,35 @@
               Start block
             </button>
           </div>
+        </section>
+      {/if}
+      {/if}
+
+      {#if blockHistory.length > 0}
+        <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Past Specialization Blocks</h2>
+          {#each blockHistory as hb (hb.id)}
+            {@const hbProg = computeBlockProgress(hb)}
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold truncate">{hb.name}</p>
+                <p class="text-[11px] text-[var(--text-muted)] capitalize">
+                  {hb.status} · {hbProg.doneSessions}/{hbProg.totalSessions} sessions
+                </p>
+              </div>
+              <button
+                type="button"
+                onclick={() => {
+                  plan = hb.plan;
+                  wizardStep = 6;
+                  showWizard = true;
+                }}
+                class="btn-secondary px-2.5 py-1.5 text-[11px] shrink-0"
+              >
+                Inspect
+              </button>
+            </div>
+          {/each}
         </section>
       {/if}
     {/if}

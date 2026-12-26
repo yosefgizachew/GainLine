@@ -106,11 +106,7 @@ onMount(() => {
     await initPlatform((url) => {
       if (url.includes('auth/callback')) {
         const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
-        const code = parsed.searchParams.get('code');
-        const supabase = getSupabase();
-        if (code && supabase) {
-          void supabase.auth.exchangeCodeForSession(code).then(() => authState.init());
-        }
+        void goto(resolve(`/auth/callback${parsed.search}${parsed.hash}` as '/'), { replaceState: true });
       }
     });
     await authState.init();
