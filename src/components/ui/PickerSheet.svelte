@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { getPlatform } from '#lib/platform/index';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -47,6 +47,7 @@
   let dragStartY = $state<number | null>(null);
   let panelEl = $state<HTMLDivElement | null>(null);
   let previouslyFocused: HTMLElement | null = null;
+  let wasOpen = false;
 
   const filtered = $derived(
     search.trim()
@@ -62,19 +63,27 @@
   );
 
   $effect(() => {
-    if (open) {
-      previouslyFocused = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
-      search = '';
-      draftValues = [...values];
-      dragY = 0;
-      const selectedIdx = filtered.findIndex((o) =>
-        multiple ? draftValues.includes(o.value) : o.value === value,
-      );
-      activeIndex = selectedIdx >= 0 ? selectedIdx : 0;
-      void tick().then(() => panelEl?.focus());
-    } else if (previouslyFocused) {
-      previouslyFocused.focus?.();
-      previouslyFocused = null;
+    if (open && !wasOpen) {
+      wasOpen = true;
+      untrack(() => {
+        previouslyFocused = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+        search = '';
+        draftValues = Array.isArray(values) ? [...values] : [];
+        dragY = 0;
+        const selectedIdx = options.findIndex((o) =>
+          multiple ? draftValues.includes(o.value) : o.value === value,
+        );
+        activeIndex = selectedIdx >= 0 ? selectedIdx : 0;
+        void tick().then(() => panelEl?.focus());
+      });
+    } else if (!open && wasOpen) {
+      wasOpen = false;
+      untrack(() => {
+        if (previouslyFocused) {
+          previouslyFocused.focus?.();
+          previouslyFocused = null;
+        }
+      });
     }
   });
 

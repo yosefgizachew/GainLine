@@ -148,8 +148,8 @@
         };
         wizardStep = 6;
       }
-      if (liftingState.myEquipment.length > 0) {
-        selectedEquipment = [...liftingState.myEquipment];
+      if (Array.isArray(liftingState.myEquipment) && liftingState.myEquipment.length > 0) {
+        selectedEquipment = liftingState.myEquipment.filter((eq): eq is EquipmentSlug => eq in EQUIPMENT_LABELS);
       }
     })();
   });
@@ -664,7 +664,7 @@
           <div>
             <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1.5">Tap muscles allowed to drop (unselected = maintain at MV–MEV)</p>
             <div class="flex flex-wrap gap-1.5">
-              {#each MUSCLE_GROUPS.filter((m) => m.slug !== targetMuscle) as m (m.slug)}
+              {#each MUSCLE_GROUPS.filter((m) => !priorityMuscles.includes(m.slug)) as m (m.slug)}
                 {@const dropped = dropMuscles.includes(m.slug)}
                 <button
                   type="button"
@@ -987,7 +987,10 @@
     value: eq,
     label: EQUIPMENT_LABELS[eq],
   }))}
-  onApply={(vals) => (selectedEquipment = vals as EquipmentSlug[])}
+  onApply={(vals) => {
+    selectedEquipment = vals as EquipmentSlug[];
+    void liftingState.setMyEquipment(selectedEquipment);
+  }}
   onClose={() => (equipPickerOpen = false)}
 />
 
