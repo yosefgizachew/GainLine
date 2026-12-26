@@ -278,7 +278,7 @@
         <button
           type="button"
           onclick={() => (draft.step = 1)}
-          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm"
         >
           Get Started
         </button>
@@ -701,7 +701,7 @@
         <button
           type="button"
           onclick={nextStep}
-          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm"
         >
           Continue
         </button>
@@ -719,7 +719,7 @@
           type="button"
           disabled={saving}
           onclick={finishOnboarding}
-          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm disabled:opacity-50"
+          class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-50"
         >
           {authState.user
             ? saving

@@ -251,7 +251,7 @@
       <button
         type="button"
         onclick={() => (step = 2)}
-        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
+        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm"
       >
         Next: Schedule & Safety
       </button>
@@ -348,7 +348,7 @@
       <button
         type="button"
         onclick={buildPreview}
-        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm"
+        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm"
       >
         Preview My Plan
       </button>
@@ -411,7 +411,7 @@
         type="button"
         disabled={saving}
         onclick={startPlan}
-        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-white font-semibold text-sm disabled:opacity-50"
+        class="w-full h-12 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-50"
       >
         {saving ? 'Saving routines & weekly schedule...' : 'Start This Plan'}
       </button>
