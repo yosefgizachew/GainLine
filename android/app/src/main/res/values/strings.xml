@@ -4,4 +4,5 @@
     <string name="title_activity_main">GainLine</string>
     <string name="package_name">com.yosef.gainline</string>
     <string name="custom_url_scheme">com.yosef.gainline</string>
+    <string name="health_connect_privacy_policy_url">https://gain-line.vercel.app/legal</string>
 </resources>

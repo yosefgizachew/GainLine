@@ -224,6 +224,9 @@ importers:
       '@capacitor/status-bar':
         specifier: ^9.0.2
         version: 9.0.2(@capacitor/core@9.2.0)
+      '@capgo/capacitor-health':
+        specifier: ^9.0.1
+        version: 9.0.1(@capacitor/core@9.2.0)
       '@capgo/capacitor-social-login':
         specifier: ^9.0.3
         version: 9.0.3(@capacitor/core@9.2.0)
@@ -455,6 +458,11 @@ packages:
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
+
+  '@capgo/capacitor-health@9.0.1':
+    resolution: {integrity: sha512-MSbTYbNw6PHquWlK02SQiRaynBpHlbuhc9/csCYXz8yTStd0xm/X7R5IoZuQuXQAfYdsPRQvOfgrznJX1MODsQ==}
+    peerDependencies:
+      '@capacitor/core': ^9.0.0
 
   '@capgo/capacitor-social-login@9.0.3':
     resolution: {integrity: sha512-FrFaY0YS+QmmxGyDY/guaL8oUaPd238vIhBlAOOkPYY340bdd0oLE3xdUXYE1oWyDPlYjGW1rpWr821Ej35cqw==}
@@ -2416,6 +2424,10 @@ snapshots:
       '@capacitor/core': 9.2.0
 
   '@capacitor/synapse@1.0.4': {}
+
+  '@capgo/capacitor-health@9.0.1(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@capgo/capacitor-social-login@9.0.3(@capacitor/core@9.2.0)':
     dependencies:
