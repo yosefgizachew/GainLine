@@ -1,5 +1,4 @@
 <script lang="ts">
-import type { EmailOtpType } from '@supabase/supabase-js';
 import { onMount } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
@@ -22,96 +21,97 @@ let displayNameInput = $state('');
 let savingName = $state(false);
 let targetNext = $state('/');
 
-onMount(async () => {
-  const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
-  if (parsed.friendlyError) {
-    status = 'Sign-in could not be completed.';
-    error = parsed.friendlyError;
-    errorCode = parsed.errorCode;
-    console.error(`[GainLine Auth ${parsed.errorCode ?? 'AUTH-109'}] OAuth callback returned error.`);
-    return;
-  }
-
-  const supabase = getSupabase();
-  if (!supabase) {
-    status = 'Authentication is not configured.';
-    error = authState.configError ?? 'Missing Supabase environment variables.';
-    errorCode = 'AUTH-100';
-    return;
-  }
-
-  await authState.init();
-
-  // Handle token_hash email confirmation / recovery / magiclink links
-  if (parsed.tokenHash && parsed.type && !authState.user) {
-    const { error: otpErr } = await supabase.auth.verifyOtp({
-      token_hash: parsed.tokenHash,
-      type: parsed.type as EmailOtpType,
-    });
-    if (otpErr) {
-      const mapped = mapAuthErrorDetailed(otpErr.message);
-      error = mapped.message;
-      errorCode = mapped.code;
-      status = 'Verification link could not be completed.';
-      console.error(`[GainLine Auth ${mapped.code}] verifyOtp: ${otpErr.message}`);
+async function runCallback() {
+  error = null;
+  errorCode = null;
+  status = 'Completing sign-in...';
+  try {
+    const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
+    if (parsed.friendlyError) {
+      status = 'Sign-in could not be completed.';
+      error = parsed.friendlyError;
+      errorCode = parsed.errorCode;
+      console.error(`[GainLine Auth ${parsed.errorCode ?? 'AUTH-109'}] OAuth callback returned error.`);
       return;
     }
-    await authState.init();
-  }
 
-  // Only exchange the PKCE code manually if detectSessionInUrl did not already establish a session
-  if (parsed.code && !authState.user) {
-    const { data: existingSession } = await supabase.auth.getSession();
-    if (!existingSession.session) {
-      const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
-      if (exErr) {
-        const mapped = mapAuthErrorDetailed(exErr.message);
-        error =
-          mapped.code === 'AUTH-G05'
-            ? 'Your Google sign-in session could not be verified (browser storage was cleared or opened in a different context). Please try signing in with Google again.'
-            : mapped.message;
-        errorCode = mapped.code;
-        status = 'Sign-in could not be completed.';
-        console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
-        return;
-      }
+    const supabase = getSupabase();
+    if (!supabase) {
+      status = 'Authentication is not configured.';
+      error = authState.configError ?? 'Missing Supabase environment variables.';
+      errorCode = 'AUTH-100';
+      return;
     }
+
     await authState.init();
+
+    // Only exchange the PKCE code manually if detectSessionInUrl did not already establish a session
+    if (parsed.code && !authState.user) {
+      const { data: existingSession } = await supabase.auth.getSession();
+      if (!existingSession.session) {
+        const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
+        if (exErr) {
+          const mapped = mapAuthErrorDetailed(exErr.message);
+          error =
+            mapped.code === 'AUTH-G05'
+              ? 'Your Google sign-in session could not be verified (browser storage was cleared or opened in a different context). Please try signing in with Google again.'
+              : mapped.message;
+          errorCode = mapped.code;
+          status = 'Sign-in could not be completed.';
+          console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
+          return;
+        }
+      }
+      await authState.init();
+    }
+
+    // Strip one-time ?code= from URL so a page reload never re-attempts PKCE exchange
+    if (typeof window !== 'undefined' && parsed.code) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    if (!authState.user) {
+      status = 'Sign-in could not be completed.';
+      error = 'No active Google session was established. Please try signing in again.';
+      errorCode = authState.lastErrorCode ?? 'AUTH-G06';
+      return;
+    }
+
+    let storedNext = '/';
+    try {
+      storedNext = isAllowedRedirectPath(sessionStorage.getItem('gainline_auth_next'));
+      sessionStorage.removeItem('gainline_auth_next');
+    } catch {
+      // Ignore
+    }
+    targetNext = parsed.next !== '/' ? parsed.next : storedNext;
+
+    await appState.loadFromCache();
+    await appState.syncNow();
+
+    // For first-time Google registrations (not yet onboarded), confirm/edit display name first
+    if (authState.user && !appState.profile?.onboarding_completed && authState.user.providers.includes('google')) {
+      displayNameInput = authState.user.displayName ?? '';
+      needsNameConfirm = true;
+      status = 'Confirm your name';
+      return;
+    }
+
+    const attached = await attachPendingOnboardingDraft();
+    const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
+    await goto(resolve(dest as '/'), { replaceState: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unexpected error while completing sign-in.';
+    const mapped = mapAuthErrorDetailed(msg);
+    status = 'Sign-in could not be completed.';
+    error = mapped.message;
+    errorCode = mapped.code;
+    console.error(`[GainLine Auth ${mapped.code}] Callback exception:`, err);
   }
+}
 
-  // Strip one-time ?code= from URL so a page reload never re-attempts PKCE exchange
-  if (typeof window !== 'undefined' && parsed.code) {
-    window.history.replaceState({}, '', window.location.pathname);
-  }
-
-  if (parsed.type === 'recovery' && authState.user) {
-    await goto(resolve('/auth/reset-password'), { replaceState: true });
-    return;
-  }
-
-  let storedNext = '/';
-  try {
-    storedNext = isAllowedRedirectPath(sessionStorage.getItem('gainline_auth_next'));
-    sessionStorage.removeItem('gainline_auth_next');
-  } catch {
-    // Ignore
-  }
-  targetNext = parsed.next !== '/' ? parsed.next : storedNext;
-
-  await appState.loadFromCache();
-  await appState.syncNow();
-
-  // For first-time Google registrations (not yet onboarded), confirm/edit display name first
-  if (authState.user && !appState.profile?.onboarding_completed && authState.user.providers.includes('google')) {
-    displayNameInput = authState.user.displayName ?? '';
-    needsNameConfirm = true;
-    status = 'Confirm your name';
-    return;
-  }
-
-  const attached = await attachPendingOnboardingDraft();
-  const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
-  await goto(resolve(dest as '/'), { replaceState: true });
+onMount(() => {
+  void runCallback();
 });
 
 async function confirmName(e: SubmitEvent) {
@@ -184,9 +184,14 @@ async function confirmName(e: SubmitEvent) {
         {#if errorCode}
           <p class="text-[11px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
         {/if}
-        <a href={resolve('/auth')} class="btn-primary w-full min-h-[44px] text-xs">
-          Back to Google sign in
-        </a>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick={() => void runCallback()} class="btn-secondary flex-1 min-h-[44px] text-xs">
+            Retry
+          </button>
+          <a href={resolve('/auth')} class="btn-primary flex-1 min-h-[44px] text-xs">
+            Back to sign in
+          </a>
+        </div>
       {/if}
     </div>
   {/if}

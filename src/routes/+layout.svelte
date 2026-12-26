@@ -103,21 +103,27 @@ onMount(() => {
   }
 
   void (async () => {
-    await initPlatform((url) => {
-      if (url.includes('auth/callback')) {
-        const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
-        void goto(resolve(`/auth/callback${parsed.search}${parsed.hash}` as '/'), { replaceState: true });
+    try {
+      await initPlatform((url) => {
+        if (url.includes('auth/callback')) {
+          const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
+          void goto(resolve(`/auth/callback${parsed.search}${parsed.hash}` as '/'), { replaceState: true });
+        }
+      });
+      await authState.init();
+      void checkAppUpdate().then((res) => {
+        if (res && (res.updateAvailable || res.forceUpdate)) {
+          appUpdate = res;
+        }
+      });
+      await appState.loadFromCache();
+      if (authState.user && !authState.user.isLocalOnly) {
+        await appState.syncNow();
       }
-    });
-    await authState.init();
-    void checkAppUpdate().then((res) => {
-      if (res && (res.updateAvailable || res.forceUpdate)) {
-        appUpdate = res;
-      }
-    });
-    await appState.loadFromCache();
-    if (authState.user && !authState.user.isLocalOnly) {
-      await appState.syncNow();
+    } catch (err) {
+      console.error('[GainLine Boot]', err);
+      authState.initialized = true;
+      appState.loading = false;
     }
   })();
 
@@ -143,6 +149,7 @@ $effect(() => {
 });
 
 const isDashboardRoute = $derived(page.url.pathname === '/' || page.url.pathname === '/dashboard');
+const isCallbackRoute = $derived(page.url.pathname.startsWith('/auth/callback'));
 
 const showNav = $derived(
   authState.initialized &&
@@ -164,7 +171,7 @@ const showNav = $derived(
   class="min-h-screen bg-[var(--bg)] text-[var(--text)] pt-safe pl-safe pr-safe"
   data-route={isDashboardRoute ? 'dashboard' : undefined}
 >
-  {#if !authState.initialized || appState.loading}
+  {#if !isCallbackRoute && (!authState.initialized || appState.loading)}
     <div class="min-h-screen flex flex-col items-center justify-center gap-3 p-6">
       <div class="h-10 w-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center animate-pulse">
         <div class="h-4 w-4 rounded-full bg-[var(--accent)]"></div>

@@ -145,45 +145,54 @@ class AuthState {
     if (this.initialized) return;
     if (this.initPromise) return this.initPromise;
     this.initPromise = (async () => {
-      const supabase = getSupabase();
-      if (!supabase) {
+      try {
+        const supabase = getSupabase();
+        if (!supabase) {
+          this.user = null;
+          return;
+        }
+
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Auth session check timed out.')), 10_000),
+        );
+        const { data, error } = await Promise.race([sessionPromise, timeoutPromise]);
+        if (error) {
+          this.recordError('getSession', error.message);
+          this.sessionExpired = true;
+          this.user = null;
+        } else if (data.session?.user) {
+          this.user = mapSupabaseUser(data.session.user);
+          void this.refreshAal();
+        } else {
+          this.user = null;
+        }
+
+        if (!this.authListenerRegistered) {
+          this.authListenerRegistered = true;
+          supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+              this.sessionExpired = false;
+            }
+            if (event === 'SIGNED_OUT') {
+              this.user = null;
+              return;
+            }
+            if (session?.user) {
+              this.user = mapSupabaseUser(session.user);
+              void this.refreshAal();
+            } else {
+              this.user = null;
+            }
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err ?? 'Session initialization failed');
+        this.recordError('init', msg);
         this.user = null;
+      } finally {
         this.initialized = true;
-        return;
       }
-
-      const { data, error } = await supabase.auth.getSession();
-      if (error) {
-        this.recordError('getSession', error.message);
-        this.sessionExpired = true;
-        this.user = null;
-      } else if (data.session?.user) {
-        this.user = mapSupabaseUser(data.session.user);
-        void this.refreshAal();
-      } else {
-        this.user = null;
-      }
-
-      if (!this.authListenerRegistered) {
-        this.authListenerRegistered = true;
-        supabase.auth.onAuthStateChange((event, session) => {
-          if (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-            this.sessionExpired = false;
-          }
-          if (event === 'SIGNED_OUT') {
-            this.user = null;
-            return;
-          }
-          if (session?.user) {
-            this.user = mapSupabaseUser(session.user);
-            void this.refreshAal();
-          } else {
-            this.user = null;
-          }
-        });
-      }
-
-      this.initialized = true;
     })();
     return this.initPromise;
   }

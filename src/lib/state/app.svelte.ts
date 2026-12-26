@@ -62,6 +62,7 @@ class AppState {
 
   selectedDate = $state<string>(todayIso());
   theme = $state<ThemeMode>('dark');
+  cacheLoaded = $state(false);
   loading = $state(true);
   syncing = $state(false);
   pendingOutbox = $state(0);
@@ -176,7 +177,9 @@ class AppState {
   }
 
   async loadFromCache(): Promise<void> {
-    this.loading = true;
+    if (!this.cacheLoaded) {
+      this.loading = true;
+    }
     try {
       const userId = authState.user?.id;
       const [profiles, weights, foods, customFoods, savedMeals, checkins, outboxCount, presetMeta, packsMeta, regionMeta] =
@@ -216,6 +219,7 @@ class AppState {
         }
       }
     } finally {
+      this.cacheLoaded = true;
       this.loading = false;
     }
   }
@@ -230,6 +234,8 @@ class AppState {
       if (res.pulled > 0) {
         await this.loadFromCache();
       }
+    } catch (err) {
+      this.lastSyncError = err instanceof Error ? err.message : 'Sync failed.';
     } finally {
       this.syncing = false;
     }
