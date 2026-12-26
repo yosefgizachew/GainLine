@@ -40,7 +40,9 @@
   let tab = $state<'blocks' | 'landmarks' | 'autoregulate'>('blocks');
   let wizardStep = $state<1 | 2 | 3 | 4 | 5 | 6>(1);
   let musclePickerOpen = $state(false);
+  let secondaryMusclePickerOpen = $state(false);
   let regionPickerOpen = $state(false);
+  let secondaryRegionPickerOpen = $state(false);
   let datePickerOpen = $state(false);
   let equipPickerOpen = $state(false);
   let fbMusclePickerOpen = $state(false);
@@ -48,10 +50,16 @@
   let expLevel = $state<ExperienceLevel>('intermediate');
   let landmarks = $state<VolumeLandmarkMap>(getDefaultLandmarks('intermediate'));
 
-  // Wizard inputs
-  let priorityMuscles = $state<MuscleSlug[]>(['chest']);
-  let targetMuscle = $derived(priorityMuscles[0] ?? 'chest');
+  // Wizard inputs (max 2 priority muscles: primary + optional secondary)
+  let targetMuscle = $state<MuscleSlug>('chest');
+  let secondaryMuscle = $state<MuscleSlug | null>(null);
+  let priorityMuscles = $derived<MuscleSlug[]>(
+    secondaryMuscle && secondaryMuscle !== targetMuscle
+      ? [targetMuscle, secondaryMuscle]
+      : [targetMuscle],
+  );
   let regionEmphasis = $state('upper_chest');
+  let secondaryRegionEmphasis = $state('');
   let blockWeeks = $state(4);
   let deloadEnabled = $state(true);
   let startDate = $state(todayIso());
@@ -61,7 +69,7 @@
   let startingSetsPerExercise = $state(2);
   let progressionSetsPerExercise = $state(3);
   let otherMuscleFrequency = $state(2);
-  let dropMuscles = $state<MuscleSlug[]>(['quads', 'hamstrings', 'glutes', 'calves']);
+  let dropMuscles = $state<MuscleSlug[]>([]);
   let daysAvailable = $state(6);
   let minutesPerSession = $state(60);
   let allowOverMrvOverride = $state(false);
@@ -90,6 +98,13 @@
   let activeBlockEntry = $state<SavedBlockEntry | null>(null);
   let blockHistory = $state<SavedBlockEntry[]>([]);
   let showWizard = $state(false);
+  let transitionContext = $state<{
+    previousBlockName: string;
+    previousMuscles: MuscleSlug[];
+    completionPct: number;
+    recommendation: 'extend' | 'deload' | 'rotate';
+    recommendationText: string;
+  } | null>(null);
   let activeBlockWeek = $state(1);
   let showEndSummary = $state(false);
 
@@ -194,24 +209,66 @@
 
   async function archiveActiveBlock(status: 'completed' | 'cancelled') {
     if (!activeBlockEntry) return;
+    const prog = computeBlockProgress(activeBlockEntry);
+    const summary = buildBlockEndSummary(activeBlockEntry.plan);
     const finished: SavedBlockEntry = {
       ...activeBlockEntry,
       status,
       endedAt: new Date().toISOString(),
     };
     blockHistory = [finished, ...blockHistory];
+    const prevMuscles = activeBlockEntry.plan.priorityMuscles?.length
+      ? activeBlockEntry.plan.priorityMuscles
+      : [activeBlockEntry.plan.targetMuscle];
+    transitionContext = {
+      previousBlockName: activeBlockEntry.name,
+      previousMuscles: prevMuscles,
+      completionPct: prog.pct,
+      recommendation: summary.recommendation,
+      recommendationText: summary.recommendationText,
+    };
     activeBlockEntry = null;
     activePlan = null;
+    showWizard = true;
+    wizardStep = 1;
     await saveEngineState();
     appState.toast(
       status === 'completed'
-        ? 'Specialization block completed! Workout history preserved.'
-        : 'Specialization block ended. Workout history preserved.',
+        ? 'Mesocycle completed. Choose your next phase below.'
+        : 'Mesocycle ended. Choose your next phase below.',
       'info',
     );
   }
 
+  function startTransitionPhase(mode: 'rotate' | 'deload' | 'extend') {
+    if (!transitionContext) return;
+    if (mode === 'rotate') {
+      const nextPrimary =
+        MUSCLE_GROUPS.find((m) => !transitionContext!.previousMuscles.includes(m.slug))?.slug ?? 'back';
+      targetMuscle = nextPrimary;
+      secondaryMuscle = null;
+      regionEmphasis = '';
+      secondaryRegionEmphasis = '';
+      deloadEnabled = true;
+      blockWeeks = 4;
+      dropMuscles = [];
+    } else if (mode === 'deload') {
+      deloadEnabled = true;
+      startingSetsPerExercise = 1;
+      progressionSetsPerExercise = 2;
+      blockWeeks = 4;
+    } else {
+      blockWeeks = 4;
+      deloadEnabled = true;
+    }
+    transitionContext = null;
+    wizardStep = 1;
+  }
+
   const targetMuscleMeta = $derived(MUSCLE_GROUPS.find((m) => m.slug === targetMuscle));
+  const secondaryMuscleMeta = $derived(
+    secondaryMuscle ? MUSCLE_GROUPS.find((m) => m.slug === secondaryMuscle) ?? null : null,
+  );
   const preferredExerciseIds = $derived(
     [...new Set(liftingState.sets.filter((s) => !s.deleted_at).map((s) => s.exercise_id))],
   );
@@ -238,22 +295,14 @@
 
   const endSummary = $derived(plan ? buildBlockEndSummary(plan) : null);
 
-  function togglePriorityMuscle(slug: MuscleSlug) {
-    if (priorityMuscles.includes(slug)) {
-      if (priorityMuscles.length <= 1) return;
-      priorityMuscles = priorityMuscles.filter((m) => m !== slug);
-    } else {
-      priorityMuscles = [...priorityMuscles, slug];
-    }
-    dropMuscles = dropMuscles.filter((m) => !priorityMuscles.includes(m));
-  }
-
   function generate(overrideMrv = allowOverMrvOverride) {
     allowOverMrvOverride = overrideMrv;
     plan = generateSpecializationBlock({
       targetMuscle,
+      secondaryMuscle,
       priorityMuscles: [...priorityMuscles],
       regionEmphasis: regionEmphasis || undefined,
+      secondaryRegionEmphasis: secondaryMuscle && secondaryRegionEmphasis ? secondaryRegionEmphasis : undefined,
       blockWeeks,
       deloadEnabled,
       startDate,
@@ -452,6 +501,29 @@
         </section>
       {/if}
 
+      {#if transitionContext}
+        <section class="rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-4 space-y-3">
+          <div>
+            <span class="inline-block rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+              Mesocycle Evaluation · {transitionContext.completionPct}% Completed
+            </span>
+            <h2 class="text-base font-bold mt-1">{transitionContext.previousBlockName}</h2>
+            <p class="text-xs text-[var(--text-muted)] mt-0.5">{transitionContext.recommendationText}</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick={() => startTransitionPhase('rotate')} class="btn-primary min-h-[42px] px-3 text-xs">
+              Rotate Priority Muscle
+            </button>
+            <button type="button" onclick={() => startTransitionPhase('deload')} class="btn-secondary min-h-[42px] px-3 text-xs">
+              Recovery / Conservative
+            </button>
+            <button type="button" onclick={() => startTransitionPhase('extend')} class="btn-outline min-h-[42px] px-3 text-xs">
+              Extend Block
+            </button>
+          </div>
+        </section>
+      {/if}
+
       {#if !activeBlockEntry || showWizard}
       <!-- Stepper pills -->
       <div class="flex gap-1 overflow-x-auto pb-1">
@@ -481,29 +553,33 @@
       {#if wizardStep === 1}
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
           <div>
-            <h2 class="text-sm font-bold">1. Priority Muscle Groups &amp; Regional Emphasis</h2>
-            <p class="text-[11px] text-[var(--text-muted)]">Select one or more priority muscles to overload near MAV–MRV while maintaining all others.</p>
+            <h2 class="text-sm font-bold">1. Priority Muscle Groups (Max 2) &amp; Regional Emphasis</h2>
+            <p class="text-[11px] text-[var(--text-muted)]">Select up to 2 priority muscles per mesocycle (1 primary, 1 optional secondary). All remaining muscles stay scheduled at maintenance volume.</p>
           </div>
-          <div>
-            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1.5">Priority muscles ({priorityMuscles.length} selected)</p>
-            <div class="flex flex-wrap gap-1.5">
-              {#each MUSCLE_GROUPS as mg (mg.slug)}
-                {@const active = priorityMuscles.includes(mg.slug)}
-                <button
-                  type="button"
-                  onclick={() => togglePriorityMuscle(mg.slug)}
-                  class="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer {active
-                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
-                >
-                  {mg.name}
-                </button>
-              {/each}
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Primary priority</p>
+              <SelectTrigger valueLabel={targetMuscleMeta?.name ?? targetMuscle} onclick={() => (musclePickerOpen = true)} />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Primary region</p>
+              <SelectTrigger valueLabel={regionEmphasis ? regionEmphasis.replaceAll('_', ' ') : 'Balanced'} onclick={() => (regionPickerOpen = true)} />
             </div>
           </div>
-          <div>
-            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Primary regional emphasis</p>
-            <SelectTrigger valueLabel={regionEmphasis ? regionEmphasis.replaceAll('_', ' ') : 'Balanced'} onclick={() => (regionPickerOpen = true)} />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Secondary priority (opt.)</p>
+              <SelectTrigger valueLabel={secondaryMuscleMeta?.name ?? 'None'} onclick={() => (secondaryMusclePickerOpen = true)} />
+            </div>
+            <div>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Secondary region</p>
+              <SelectTrigger
+                valueLabel={secondaryMuscle ? (secondaryRegionEmphasis ? secondaryRegionEmphasis.replaceAll('_', ' ') : 'Balanced') : 'Select secondary first'}
+                onclick={() => {
+                  if (secondaryMuscle) secondaryRegionPickerOpen = true;
+                }}
+              />
+            </div>
           </div>
           <input
             bind:value={weakPointNotes}
@@ -849,17 +925,38 @@
   options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
   onSelect={(v) => {
     const slug = v as MuscleSlug;
-    if (!priorityMuscles.includes(slug)) {
-      priorityMuscles = [slug, ...priorityMuscles];
+    targetMuscle = slug;
+    if (secondaryMuscle === slug) {
+      secondaryMuscle = null;
+      secondaryRegionEmphasis = '';
     }
+    dropMuscles = dropMuscles.filter((m) => m !== slug);
     regionEmphasis = '';
   }}
   onClose={() => (musclePickerOpen = false)}
 />
 
 <PickerSheet
+  open={secondaryMusclePickerOpen}
+  title="Secondary priority muscle"
+  value={secondaryMuscle ?? ''}
+  options={[
+    { value: '', label: 'None (1 priority muscle)' },
+    ...MUSCLE_GROUPS.filter((m) => m.slug !== targetMuscle).map((m) => ({ value: m.slug, label: m.name })),
+  ]}
+  onSelect={(v) => {
+    secondaryMuscle = v ? (v as MuscleSlug) : null;
+    if (secondaryMuscle) {
+      dropMuscles = dropMuscles.filter((m) => m !== secondaryMuscle);
+    }
+    secondaryRegionEmphasis = '';
+  }}
+  onClose={() => (secondaryMusclePickerOpen = false)}
+/>
+
+<PickerSheet
   open={regionPickerOpen}
-  title="Weak-point region"
+  title="Primary regional emphasis"
   value={regionEmphasis}
   options={[
     { value: '', label: 'Balanced (all regions)' },
@@ -867,6 +964,18 @@
   ]}
   onSelect={(v) => (regionEmphasis = v)}
   onClose={() => (regionPickerOpen = false)}
+/>
+
+<PickerSheet
+  open={secondaryRegionPickerOpen}
+  title="Secondary regional emphasis"
+  value={secondaryRegionEmphasis}
+  options={[
+    { value: '', label: 'Balanced (all regions)' },
+    ...(secondaryMuscleMeta?.regions ?? []).map((r) => ({ value: r, label: r.replaceAll('_', ' ') })),
+  ]}
+  onSelect={(v) => (secondaryRegionEmphasis = v)}
+  onClose={() => (secondaryRegionPickerOpen = false)}
 />
 
 <PickerSheet

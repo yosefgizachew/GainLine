@@ -160,6 +160,27 @@ export function rankLocalFoodHits(
   ).slice(0, limit);
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 8000,
+): Promise<Response> {
+  const ctrl = new AbortController();
+  const externalSignal = init.signal;
+  const onAbort = () => ctrl.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) ctrl.abort();
+    else externalSignal.addEventListener('abort', onAbort, { once: true });
+  }
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onAbort);
+  }
+}
+
 export async function lookupOpenFoodFactsBarcode(
   barcode: string,
   signal?: AbortSignal,
@@ -172,10 +193,15 @@ export async function lookupOpenFoodFactsBarcode(
   if (cached?.value) return cached.value;
 
   const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(clean)}.json`;
-  const res = await fetch(url, {
-    signal,
-    headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
-  });
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(url, {
+      signal,
+      headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
+    });
+  } catch {
+    return null;
+  }
   if (!res.ok) return null;
   const data = (await res.json()) as {
     status?: number;
@@ -219,10 +245,15 @@ export async function searchOpenFoodFactsText(
 
   const ccParam = countryCode ? `&cc=${encodeURIComponent(countryCode.toLowerCase())}` : '';
   const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=10${ccParam}`;
-  const res = await fetch(url, {
-    signal,
-    headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
-  });
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(url, {
+      signal,
+      headers: { 'User-Agent': `${APP_NAME}/1.0 (https://gainline.app)` },
+    });
+  } catch {
+    return [];
+  }
   if (!res.ok) return [];
   const data = (await res.json()) as {
     products?: Array<{

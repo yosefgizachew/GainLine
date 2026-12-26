@@ -89,8 +89,11 @@ export interface AutoSplitDayConstraint {
 
 export interface SpecializationInput {
   targetMuscle: MuscleSlug;
+  secondaryMuscle?: MuscleSlug | null;
+  /** Up to 2 priority muscles: [primary, secondary?]. */
   priorityMuscles?: MuscleSlug[];
   regionEmphasis?: string;
+  secondaryRegionEmphasis?: string;
   blockWeeks: number; // 4-8
   deloadEnabled?: boolean;
   startDate?: string;
@@ -141,8 +144,10 @@ export interface PlannedWeek {
 export interface SpecializationPlan {
   id: string;
   targetMuscle: MuscleSlug;
+  secondaryMuscle?: MuscleSlug | null;
   priorityMuscles?: MuscleSlug[];
   regionEmphasis?: string;
+  secondaryRegionEmphasis?: string;
   startDate?: string;
   blockWeeks: number;
   overMrvOverrideActive: boolean;

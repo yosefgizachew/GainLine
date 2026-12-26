@@ -79,11 +79,16 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
   const prefSet = new Set(input.preferredExerciseIds ?? []);
   const dropSet = new Set(input.dropMuscles ?? []);
 
-  const priorityMuscles: MuscleSlug[] =
+  const rawPriority: MuscleSlug[] =
     input.priorityMuscles && input.priorityMuscles.length > 0
-      ? [...new Set(input.priorityMuscles)]
-      : [input.targetMuscle];
+      ? input.priorityMuscles
+      : input.secondaryMuscle && input.secondaryMuscle !== input.targetMuscle
+        ? [input.targetMuscle, input.secondaryMuscle]
+        : [input.targetMuscle];
+  // Enforce max 2 priority muscles per mesocycle (1 primary + optional 1 secondary)
+  const priorityMuscles: MuscleSlug[] = [...new Set(rawPriority)].slice(0, 2);
   const primaryTarget = priorityMuscles[0];
+  const secondaryTarget = priorityMuscles[1] ?? null;
 
   const warnings: string[] = [];
   const alternatives: string[] = [];
@@ -121,6 +126,12 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
 
   const priorityPools = new Map<MuscleSlug, ExerciseRecord[]>();
   for (const pm of priorityMuscles) {
+    const region =
+      pm === primaryTarget
+        ? input.regionEmphasis
+        : pm === secondaryTarget
+          ? input.secondaryRegionEmphasis
+          : undefined;
     priorityPools.set(
       pm,
       pickExercisesForMuscle(
@@ -128,7 +139,7 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         pm,
         eqSet,
         Math.max(targetDaysPerWeek * exercisesPerSession, 6),
-        pm === primaryTarget ? input.regionEmphasis : undefined,
+        region,
         prefSet,
       ),
     );
@@ -141,9 +152,21 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
       if (!prioritySet.has(syn)) synergists.add(syn);
     }
   }
-  const maintenanceMuscles: MuscleSlug[] = (
-    ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'biceps', 'triceps'] as MuscleSlug[]
-  ).filter((m) => !prioritySet.has(m) && !dropSet.has(m));
+  const ALL_MAINTENANCE_MUSCLES: MuscleSlug[] = [
+    'chest',
+    'back',
+    'shoulders',
+    'quads',
+    'hamstrings',
+    'glutes',
+    'biceps',
+    'triceps',
+    'calves',
+    'abs',
+  ];
+  const maintenanceMuscles: MuscleSlug[] = ALL_MAINTENANCE_MUSCLES.filter(
+    (m) => !prioritySet.has(m) && !dropSet.has(m),
+  );
 
   const targetDaySet = new Set<number>();
   for (let i = 0; i < targetDaysPerWeek; i += 1) {
@@ -225,17 +248,19 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         });
       }
 
-      const maintCandidates = maintenanceMuscles.filter(
-        (m) => !(nextDayIsTarget && synergists.has(m)),
-      );
-      const maintPick = maintCandidates[(day - 1) % Math.max(1, maintCandidates.length)];
-      if (maintPick) {
+      // Distribute ALL non-priority maintenance muscles across the week so none are omitted
+      const maintPerDay = Math.max(1, Math.ceil(maintenanceMuscles.length / daysAvailable));
+      const dayMaintStart = (day - 1) * maintPerDay;
+      for (let mOffset = 0; mOffset < maintPerDay; mOffset += 1) {
+        const idx = dayMaintStart + mOffset;
+        if (idx >= maintenanceMuscles.length) break;
+        const maintPick = maintenanceMuscles[idx];
         const maintEx = pickExercisesForMuscle(input.catalog, maintPick, eqSet, 1, undefined, prefSet)[0];
         if (maintEx) {
           const lm = input.landmarks[maintPick];
           const maintSets = isDeload
             ? 1
-            : clamp(Math.round(lm.mv / Math.max(1, input.otherMuscleFrequency)), 2, 3);
+            : clamp(Math.round(lm.mv), 2, 4);
           weeklySetsByMuscle[maintPick] = (weeklySetsByMuscle[maintPick] ?? 0) + maintSets;
           maintSlots.push({
             exerciseId: maintEx.id,
@@ -288,12 +313,13 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
     });
   }
 
-  const labelMuscles = priorityMuscles.join(' + ');
   return {
     id: `spec-${priorityMuscles.join('-')}-${blockWeeks}w`,
     targetMuscle: primaryTarget,
+    secondaryMuscle: secondaryTarget,
     priorityMuscles,
     regionEmphasis: input.regionEmphasis,
+    secondaryRegionEmphasis: input.secondaryRegionEmphasis,
     startDate: input.startDate,
     blockWeeks,
     overMrvOverrideActive: allowOverMrv && peakTargetSets > targetLandmarks.mrv,

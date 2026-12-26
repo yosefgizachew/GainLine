@@ -272,11 +272,14 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(overridden.weeks[1].weeklySetsByMuscle.chest).toBe(30);
   });
 
-  it('supports multiple priority muscles in one specialization block while maintaining other muscles', () => {
+  it('enforces max 2 priority muscles, applies both regional selections, and covers all remaining muscles', () => {
     const landmarks = getDefaultLandmarks('intermediate');
     const multi = generateSpecializationBlock({
       targetMuscle: 'chest',
-      priorityMuscles: ['chest', 'biceps'],
+      secondaryMuscle: 'shoulders',
+      priorityMuscles: ['chest', 'shoulders', 'biceps'], // 3rd must be ignored (max 2)
+      regionEmphasis: 'upper_chest',
+      secondaryRegionEmphasis: 'side_delt',
       blockWeeks: 4,
       deloadEnabled: true,
       targetDaysPerWeek: 4,
@@ -284,20 +287,22 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
       sessionsPerDay: 1,
       startingSetsPerExercise: 2,
       progressionSetsPerExercise: 3,
-      availableEquipment: ['barbell', 'dumbbell', 'cable', 'bench'],
-      currentWeeklyVolume: { chest: 10, biceps: 8 },
+      availableEquipment: ['barbell', 'dumbbell', 'cable', 'bench', 'selectorized-machine'],
+      currentWeeklyVolume: { chest: 10, shoulders: 8 },
       otherMuscleFrequency: 2,
       dropMuscles: [],
-      daysAvailable: 5,
+      daysAvailable: 4,
       landmarks,
       catalog: BUILTIN_EXERCISES,
     });
 
-    expect(multi.priorityMuscles).toEqual(['chest', 'biceps']);
+    expect(multi.priorityMuscles).toEqual(['chest', 'shoulders']);
+    expect(multi.regionEmphasis).toBe('upper_chest');
+    expect(multi.secondaryRegionEmphasis).toBe('side_delt');
     expect(multi.weeks).toHaveLength(4);
-    expect(multi.weeks[1].weeklySetsByMuscle.chest).toBeGreaterThan(0);
-    expect(multi.weeks[1].weeklySetsByMuscle.biceps).toBeGreaterThan(0);
-    expect(multi.weeks[1].weeklySetsByMuscle.back).toBeGreaterThan(0);
+    for (const m of ['chest', 'shoulders', 'back', 'quads', 'hamstrings', 'glutes', 'biceps', 'triceps', 'calves', 'abs'] as const) {
+      expect(multi.weeks[1].weeklySetsByMuscle[m]).toBeGreaterThan(0);
+    }
   });
 
   it('recommends automatic split structures with assigned muscle groups for manual exercise population', async () => {
