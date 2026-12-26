@@ -3,12 +3,12 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { WorkoutRoutineRecord } from '#lib/exercises/types';
-  import { can } from '#lib/entitlements/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
   import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
-  import { DAY_NAMES } from '#lib/training/index';
+  import { DAY_NAMES, recommendSplitStructure } from '#lib/training/index';
   import Icon from '../../../components/Icon.svelte';
+  import NumberStepper from '../../../components/ui/NumberStepper.svelte';
   import PickerSheet from '../../../components/ui/PickerSheet.svelte';
   import WorkoutSubNav from '../../../components/WorkoutSubNav.svelte';
 
@@ -23,7 +23,33 @@
   let confirmDeleteTarget = $state<WorkoutRoutineRecord | null>(null);
   let lastDeletedId = $state<string | null>(null);
   let assignDay = $state<(1 | 2 | 3 | 4 | 5 | 6 | 7) | null>(null);
-  const autoSplitUnlocked = can('auto_routine_split');
+  let autoSplitOpen = $state(false);
+  let autoDays = $state(4);
+  const autoSplitPreview = $derived(recommendSplitStructure(autoDays));
+
+  async function createAutoSplit() {
+    const split = autoSplitPreview;
+    for (const d of [1, 2, 3, 4, 5, 6, 7] as const) {
+      await weeklyPlanState.setDayAssignment(d, 'rest', null, 'Rest');
+    }
+    let firstId: string | null = null;
+    for (const day of split.days) {
+      const saved = await liftingState.saveRoutine({
+        name: day.name,
+        folder: split.splitName,
+        notes: `Assigned muscles: ${day.allowedMuscles.join(', ')}`,
+        allowed_muscles: day.allowedMuscles,
+        items: [],
+      });
+      if (!firstId) firstId = saved.id;
+      await weeklyPlanState.setDayAssignment(day.dayOfWeek, 'routine', saved.id, saved.name);
+    }
+    autoSplitOpen = false;
+    appState.toast(`Created ${split.splitName}. Tap a day to add exercises.`, 'success');
+    if (firstId) {
+      await goto(resolve('/workout/routines/[id]', { id: firstId }));
+    }
+  }
 
   onMount(() => {
     void liftingState.ensureLoaded();
@@ -97,13 +123,22 @@
       <h1 class="text-xl font-bold tracking-tight">Routines</h1>
       <p class="text-xs text-[var(--text-muted)]">Reusable templates, folders &amp; specialization splits.</p>
     </div>
-    <a
-      href={resolve('/workout/routines/[id]', { id: 'new' })}
-      class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-fg)]"
-    >
-      <Icon name="plus" size={14} />
-      New routine
-    </a>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onclick={() => (autoSplitOpen = true)}
+        class="btn-secondary h-10 px-3 text-xs"
+      >
+        Auto-Split
+      </button>
+      <a
+        href={resolve('/workout/routines/[id]', { id: 'new' })}
+        class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-[var(--accent-fg)]"
+      >
+        <Icon name="plus" size={14} />
+        New routine
+      </a>
+    </div>
   </header>
 
   <WorkoutSubNav />
@@ -156,16 +191,9 @@
 
   <!-- Fixed Weekday Schedule (Mon-Sun) -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-    <div class="flex items-center justify-between gap-2">
-      <div>
-        <h2 class="text-sm font-bold">Fixed Weekday Schedule</h2>
-        <p class="text-[11px] text-[var(--text-muted)]">Assign workout days or rest days across Mon–Sun.</p>
-      </div>
-      {#if !autoSplitUnlocked}
-        <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
-          Auto-Split · Premium Soon
-        </span>
-      {/if}
+    <div>
+      <h2 class="text-sm font-bold">Fixed Weekday Schedule</h2>
+      <p class="text-[11px] text-[var(--text-muted)]">Assign workout days or rest days across Mon–Sun.</p>
     </div>
     <div class="grid grid-cols-7 gap-1">
       {#each weeklyPlanState.currentPlan.days as day (day.dayOfWeek)}
@@ -342,3 +370,36 @@
   }}
   onClose={() => (assignDay = null)}
 />
+
+{#if autoSplitOpen}
+  <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Automatic Split">
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (autoSplitOpen = false)} aria-label="Close"></button>
+    <div class="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 pb-6 pb-safe space-y-4">
+      <div>
+        <h2 class="text-base font-bold">Automatic Split Recommendation</h2>
+        <p class="text-xs text-[var(--text-muted)]">
+          GainLine recommends the weekly split and muscle groups; you manually populate each day with matching exercises.
+        </p>
+      </div>
+      <div>
+        <p class="text-xs text-[var(--text-muted)] mb-1.5">Training days per week (2–6)</p>
+        <NumberStepper min={2} max={6} step={1} value={autoDays} onchange={(v) => (autoDays = v)} ariaLabel="Training days per week" />
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-2">
+        <p class="text-xs font-bold">{autoSplitPreview.splitName}</p>
+        <div class="space-y-1.5">
+          {#each autoSplitPreview.days as day (day.dayOfWeek)}
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold">{DAY_NAMES[day.dayOfWeek - 1]} · {day.name}</span>
+              <span class="text-[11px] text-[var(--text-muted)] capitalize truncate">{day.allowedMuscles.slice(0, 4).join(', ')}</span>
+            </div>
+          {/each}
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick={() => (autoSplitOpen = false)} class="btn-secondary min-h-[44px] text-xs">Cancel</button>
+        <button type="button" onclick={() => void createAutoSplit()} class="btn-primary min-h-[44px] text-xs">Create Split &amp; Populate</button>
+      </div>
+    </div>
+  </div>
+{/if}

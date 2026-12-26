@@ -49,6 +49,20 @@ export interface SyncResult {
   error: string | null;
 }
 
+function formatSyncError(raw: string): string {
+  const low = raw.toLowerCase();
+  if (low.includes('failed to fetch') || low.includes('network') || low.includes('timeout')) {
+    return 'Network unavailable during cloud sync. Changes remain saved locally and will retry automatically.';
+  }
+  if (low.includes('jwt') || low.includes('expired') || low.includes('unauthorized')) {
+    return 'Your session expired. Sign in again to resume cloud sync.';
+  }
+  if (low.includes('row-level security') || low.includes('permission denied')) {
+    return 'Cloud permission denied for this record. Sign out and sign back in if this persists.';
+  }
+  return raw;
+}
+
 /**
  * Simple LWW sync:
  * 1) Push pending offline outbox entries using upsert (conflict on primary key).
@@ -77,7 +91,8 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
         .from(item.table)
         .upsert(item.payload, { onConflict: conflictCol });
       if (error) {
-        return { pushed, pulled, error: error.message };
+        console.error(`[GainLine Sync] Push failed for ${item.table}:`, error.message);
+        return { pushed, pulled, error: formatSyncError(error.message) };
       }
       await idbDelete('outbox', item.id);
       pushed += 1;
@@ -96,7 +111,8 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
         .gte('updated_at', since);
 
       if (error) {
-        return { pushed, pulled, error: error.message };
+        console.error(`[GainLine Sync] Pull failed for ${table}:`, error.message);
+        return { pushed, pulled, error: formatSyncError(error.message) };
       }
 
       for (const remote of (data ?? []) as Record<string, unknown>[]) {
@@ -114,10 +130,12 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
     await idbPut('meta', { key: 'last_sync_at', value: nextCursor });
     return { pushed, pulled, error: null };
   } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Sync failed';
+    console.error('[GainLine Sync] Exception:', msg);
     return {
       pushed,
       pulled,
-      error: err instanceof Error ? err.message : 'Sync failed',
+      error: formatSyncError(msg),
     };
   }
 }

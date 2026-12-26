@@ -426,3 +426,75 @@ export function generateBeginnerPlan(
     weeklyHardSetsByMuscle,
   };
 }
+
+export interface RecommendedSplitDay {
+  dayOfWeek: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  name: string;
+  allowedMuscles: MuscleSlug[];
+}
+
+export interface RecommendedSplitResult {
+  splitName: string;
+  days: RecommendedSplitDay[];
+}
+
+const UPPER_MUSCLES: MuscleSlug[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps'];
+const LOWER_MUSCLES: MuscleSlug[] = ['quads', 'hamstrings', 'glutes', 'calves', 'abs'];
+const PUSH_MUSCLES: MuscleSlug[] = ['chest', 'shoulders', 'triceps'];
+const PULL_MUSCLES: MuscleSlug[] = ['back', 'biceps', 'forearms'];
+const FULL_BODY_MUSCLES: MuscleSlug[] = ['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'glutes', 'biceps', 'triceps', 'abs'];
+
+/**
+ * Automatic routine split recommender:
+ * Recommends the split structure and per-day muscle group assignments based on
+ * days/week, leaving exercise selection to the user (restricted to `allowedMuscles`).
+ */
+export function recommendSplitStructure(daysPerWeek: number): RecommendedSplitResult {
+  const days = Math.max(2, Math.min(6, Math.round(daysPerWeek)));
+  if (days <= 3) {
+    const slots: Array<1 | 2 | 3 | 4 | 5 | 6 | 7> = days === 2 ? [1, 4] : [1, 3, 5];
+    const labels = days === 2 ? ['Full Body A', 'Full Body B'] : ['Full Body A', 'Full Body B', 'Full Body C'];
+    return {
+      splitName: `Full Body (${days}d/wk)`,
+      days: slots.map((dayOfWeek, i) => ({
+        dayOfWeek,
+        name: labels[i],
+        allowedMuscles: [...FULL_BODY_MUSCLES],
+      })),
+    };
+  }
+  if (days === 4) {
+    return {
+      splitName: 'Upper / Lower (4d/wk)',
+      days: [
+        { dayOfWeek: 1, name: 'Upper A', allowedMuscles: [...UPPER_MUSCLES] },
+        { dayOfWeek: 2, name: 'Lower A', allowedMuscles: [...LOWER_MUSCLES] },
+        { dayOfWeek: 4, name: 'Upper B', allowedMuscles: [...UPPER_MUSCLES] },
+        { dayOfWeek: 5, name: 'Lower B', allowedMuscles: [...LOWER_MUSCLES] },
+      ],
+    };
+  }
+  if (days === 5) {
+    return {
+      splitName: 'Upper / Lower + Push / Pull / Legs (5d/wk)',
+      days: [
+        { dayOfWeek: 1, name: 'Upper', allowedMuscles: [...UPPER_MUSCLES] },
+        { dayOfWeek: 2, name: 'Lower', allowedMuscles: [...LOWER_MUSCLES] },
+        { dayOfWeek: 3, name: 'Push', allowedMuscles: [...PUSH_MUSCLES] },
+        { dayOfWeek: 5, name: 'Pull', allowedMuscles: [...PULL_MUSCLES] },
+        { dayOfWeek: 6, name: 'Legs', allowedMuscles: [...LOWER_MUSCLES] },
+      ],
+    };
+  }
+  return {
+    splitName: 'Push / Pull / Legs (6d/wk)',
+    days: [
+      { dayOfWeek: 1, name: 'Push A', allowedMuscles: [...PUSH_MUSCLES] },
+      { dayOfWeek: 2, name: 'Pull A', allowedMuscles: [...PULL_MUSCLES] },
+      { dayOfWeek: 3, name: 'Legs A', allowedMuscles: [...LOWER_MUSCLES] },
+      { dayOfWeek: 4, name: 'Push B', allowedMuscles: [...PUSH_MUSCLES] },
+      { dayOfWeek: 5, name: 'Pull B', allowedMuscles: [...PULL_MUSCLES] },
+      { dayOfWeek: 6, name: 'Legs B', allowedMuscles: [...LOWER_MUSCLES] },
+    ],
+  };
+}

@@ -34,8 +34,8 @@
       <h1 class="text-xl font-bold tracking-tight">Weekly Plan</h1>
       <p class="text-xs text-[var(--text-muted)]">Schedule (Mon–Sun) &amp; weekly targets.</p>
     </div>
-    <a href={resolve('/training/beginner')} class="h-10 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold inline-flex items-center">
-      Build me a plan
+    <a href={resolve('/workout/routines')} class="h-10 px-3 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold inline-flex items-center">
+      Manage routines
     </a>
   </header>
 

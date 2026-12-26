@@ -750,23 +750,6 @@
       </button>
     </div>
 
-    {#if liftingState.routines.length > 0}
-      <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
-        <h2 class="text-sm font-semibold">Saved routines</h2>
-        <div class="space-y-2">
-          {#each liftingState.routines as r (r.id)}
-            <div class="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
-              <div>
-                <p class="text-sm font-semibold">{r.name}</p>
-                <p class="text-xs text-[var(--text-muted)]">{r.items.length} exercises</p>
-              </div>
-              <button type="button" onclick={() => liftingState.startWorkout(r.name, r.id)} class="h-9 px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer">Start</button>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/if}
-
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-semibold">Weekly hard sets</h2>

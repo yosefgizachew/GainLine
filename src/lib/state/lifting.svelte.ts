@@ -888,6 +888,7 @@ class LiftingState {
     folder?: string;
     items: WorkoutRoutineItem[];
     source_block_id?: string | null;
+    allowed_muscles?: MuscleSlug[];
   }): Promise<WorkoutRoutineRecord> {
     await this.ensureLoaded();
     const uid = assertAuthenticatedUserId(authState.user?.id);
@@ -902,6 +903,7 @@ class LiftingState {
       is_archived: existing?.is_archived ?? false,
       sort_order: existing?.sort_order ?? this.routines.length,
       source_block_id: input.source_block_id ?? existing?.source_block_id ?? null,
+      allowed_muscles: input.allowed_muscles ?? existing?.allowed_muscles,
       items: input.items,
       updated_at: now,
       deleted_at: null,

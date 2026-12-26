@@ -299,4 +299,18 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(multi.weeks[1].weeklySetsByMuscle.biceps).toBeGreaterThan(0);
     expect(multi.weeks[1].weeklySetsByMuscle.back).toBeGreaterThan(0);
   });
+
+  it('recommends automatic split structures with assigned muscle groups for manual exercise population', async () => {
+    const { recommendSplitStructure } = await import('./beginner');
+    const ppl6 = recommendSplitStructure(6);
+    expect(ppl6.days).toHaveLength(6);
+    expect(ppl6.days[0].name).toContain('Push');
+    expect(ppl6.days[0].allowedMuscles).toEqual(['chest', 'shoulders', 'triceps']);
+    expect(ppl6.days[1].allowedMuscles).toEqual(['back', 'biceps', 'forearms']);
+
+    const ul4 = recommendSplitStructure(4);
+    expect(ul4.days).toHaveLength(4);
+    expect(ul4.days[0].name).toContain('Upper');
+    expect(ul4.days[1].name).toContain('Lower');
+  });
 });

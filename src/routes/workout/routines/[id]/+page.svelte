@@ -26,6 +26,7 @@
   let name = $state('');
   let folder = $state('General');
   let notes = $state('');
+  let allowedMuscles = $state<MuscleSlug[]>([]);
   let items = $state<WorkoutRoutineItem[]>([]);
   let dirty = $state(false);
   let leaveGuardOpen = $state(false);
@@ -49,6 +50,7 @@
         name = existing.name;
         folder = existing.folder ?? 'General';
         notes = existing.notes ?? '';
+        allowedMuscles = existing.allowed_muscles ?? [];
         items = structuredClone($state.snapshot(existing.items));
         dirty = false;
         return;
@@ -74,7 +76,13 @@
       favoriteIds: liftingState.favoriteExerciseIds,
       recentIds: liftingState.recentExerciseIds,
       userNames: liftingState.userExerciseNames,
-    }),
+    }).filter((ex) => allowedMuscles.length === 0 || allowedMuscles.includes(ex.primary_muscle)),
+  );
+
+  const pickerMusclesList = $derived(
+    allowedMuscles.length > 0
+      ? MUSCLE_GROUPS.filter((m) => allowedMuscles.includes(m.slug))
+      : MUSCLE_GROUPS,
   );
 
   function togglePick(id: string) {
@@ -131,6 +139,7 @@
       name: name.trim() || 'Untitled Routine',
       folder,
       notes,
+      allowed_muscles: allowedMuscles.length > 0 ? allowedMuscles : undefined,
       items,
     });
     dirty = false;
@@ -185,6 +194,12 @@
       />
     </div>
   </section>
+
+  {#if allowedMuscles.length > 0}
+    <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+      Assigned muscles: <strong class="text-[var(--text)] capitalize">{allowedMuscles.join(', ')}</strong> — exercise selection is scoped to these groups.
+    </div>
+  {/if}
 
   <section class="space-y-3">
     {#each items as item, idx (item.exercise_id + '-' + idx)}
@@ -277,7 +292,7 @@
       </div>
       <div class="flex gap-1.5 overflow-x-auto pb-1 shrink-0">
         <button type="button" onclick={() => (pickerMuscle = 'all')} class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer {pickerMuscle === 'all' ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)]'}">All</button>
-        {#each MUSCLE_GROUPS as m (m.slug)}
+        {#each pickerMusclesList as m (m.slug)}
           <button type="button" onclick={() => (pickerMuscle = m.slug)} class="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer {pickerMuscle === m.slug ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]' : 'border-[var(--border)]'}">{m.name}</button>
         {/each}
       </div>

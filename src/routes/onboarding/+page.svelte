@@ -3,13 +3,13 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import Icon from '../../components/Icon.svelte';
+  import ThemeToggle from '../../components/ThemeToggle.svelte';
   import RangeSlider from '../../components/ui/RangeSlider.svelte';
   import { ACTIVITY_LABELS, type ActivityLevel } from '#lib/adaptive/index';
   import { authState } from '#lib/auth/auth.svelte';
   import { idbGet, idbPut } from '#lib/db/idb';
   import { APP_NAME } from '#lib/brand';
   import { CUISINE_PACKS, type CuisinePackId } from '#lib/foodPresets/packs';
-  import { BUILTIN_EXERCISES } from '#lib/exercises/catalog';
   import { type ExerciseNameStyle, MUSCLE_GROUPS, type MuscleSlug } from '#lib/exercises/types';
   import {
     computeOnboardingNutritionPreview,
@@ -24,12 +24,7 @@
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
   import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
-  import {
-    type BeginnerEquipmentProfile,
-    type BeginnerExperience,
-    type BeginnerGoal,
-    generateBeginnerPlan,
-  } from '#lib/training/index';
+  import type { BeginnerEquipmentProfile, BeginnerExperience } from '#lib/training/index';
   import { cmToFtIn, displayToKg, ftInToCm, kgToDisplay, type UnitSystem } from '#lib/units/convert';
 
   import { attachPendingOnboardingDraft, ONBOARDING_DRAFT_KEY } from '#lib/onboarding/attach';
@@ -45,7 +40,6 @@
   let customProtein = $state<number | null>(null);
   let customCarbs = $state<number | null>(null);
   let customFat = $state<number | null>(null);
-  let applyTrainingPlan = $state(true);
 
   // UI helpers for ft/in & display weight
   let heightFt = $state('5');
@@ -77,6 +71,9 @@
     const saved = await idbGet<OnboardingDraft>('meta', ONBOARDING_DRAFT_KEY);
     if (saved) {
       draft = { ...createDefaultOnboardingDraft(), ...saved };
+      if (saved.theme === 'light' || saved.theme === 'dark') {
+        appState.applyTheme(saved.theme);
+      }
       if (saved.pendingAttach && authState.user && !authState.user.isLocalOnly) {
         const attached = await attachPendingOnboardingDraft();
         if (attached) {
@@ -84,6 +81,8 @@
           return;
         }
       }
+    } else {
+      draft.theme = appState.theme;
     }
     syncInputsFromDraft();
     loaded = true;
@@ -131,26 +130,6 @@
   }
 
   const preview = $derived(computeOnboardingNutritionPreview(draft));
-  const beginnerGoal = $derived<BeginnerGoal>(
-    draft.mainGoal === 'get_stronger'
-      ? 'get_stronger'
-      : draft.mainGoal === 'gain_muscle'
-        ? 'build_muscle'
-        : draft.mainGoal === 'lose_fat'
-          ? 'lose_fat'
-          : 'general_fitness',
-  );
-  const trainingPreview = $derived(
-    generateBeginnerPlan(BUILTIN_EXERCISES, {
-      experience: draft.experience,
-      goal: beginnerGoal,
-      daysPerWeek: draft.daysPerWeek,
-      sessionMinutes: draft.sessionMinutes,
-      equipmentProfile: draft.equipmentProfile,
-      injuries: draft.injuries,
-      focusMuscles: draft.focusMuscles,
-    }),
-  );
 
   const effectiveKcal = $derived(customKcal ?? preview.targetKcal);
   const effectiveMacros = $derived({
@@ -190,7 +169,7 @@
         customProtein,
         customCarbs,
         customFat,
-        applyTrainingPlan,
+        applyTrainingPlan: false,
       });
       await goto(resolve('/auth?mode=signup' as '/auth'));
       return;
@@ -225,32 +204,12 @@
       await liftingState.setNameStyle(draft.nameStyle);
       await appState.setCuisinePacks(draft.enabledCuisinePacks ?? []);
 
-      if (applyTrainingPlan) {
-        await weeklyPlanState.ensureLoaded();
-        for (const d of [1, 2, 3, 4, 5, 6, 7] as const) {
-          await weeklyPlanState.setDayAssignment(d, 'rest', null, 'Rest');
-        }
-        for (const day of trainingPreview.days) {
-          const routine = await liftingState.saveRoutine({
-            name: `${day.name}`,
-            notes: trainingPreview.splitName,
-            folder: 'Starter Plan',
-            items: day.exercises.map((slot) => ({
-              exercise_id: slot.exercise.id,
-              target_sets: slot.sets,
-              target_rep_range: [slot.repMin, slot.repMax],
-              rest_seconds: slot.restSeconds,
-              notes: slot.firstSessionNote,
-            })),
-          });
-          await weeklyPlanState.setDayAssignment(day.dayOfWeek, 'routine', routine.id, routine.name);
-        }
-        await weeklyPlanState.setTargets({
-          workoutsPerWeek: trainingPreview.usedDaysPerWeek,
-          avgKcalTarget: effectiveKcal,
-          weightRateKgPerWeek: preview.safety.effectiveWeeklyRateKg,
-        });
-      }
+      await weeklyPlanState.ensureLoaded();
+      await weeklyPlanState.setTargets({
+        workoutsPerWeek: draft.daysPerWeek,
+        avgKcalTarget: effectiveKcal,
+        weightRateKgPerWeek: preview.safety.effectiveWeeklyRateKg,
+      });
 
       await idbPut('meta', { key: ONBOARDING_DRAFT_KEY, ...createDefaultOnboardingDraft() });
       await goto(resolve('/'), { replaceState: true });
@@ -265,8 +224,11 @@
 <div class="min-h-screen max-w-md mx-auto px-4 pt-4 pb-24 flex flex-col justify-between gap-4">
   {#if draft.step === 0}
     <div class="my-auto rounded-3xl bg-[var(--bg-card)] border border-[var(--border)] p-6 space-y-5">
-      <div class="h-12 w-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
-        <Icon name="flame" size={24} />
+      <div class="flex items-center justify-between">
+        <div class="h-12 w-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center">
+          <Icon name="flame" size={24} />
+        </div>
+        <ThemeToggle />
       </div>
       <div class="space-y-2">
         <h1 class="text-2xl font-bold tracking-tight">Welcome to {APP_NAME}</h1>
@@ -311,6 +273,7 @@
           ></div>
         </div>
         <span class="text-xs text-[var(--text-muted)] tabular-nums">{draft.step}/{TOTAL_STEPS}</span>
+        <ThemeToggle />
       </div>
 
       <div class="space-y-1">
@@ -319,7 +282,7 @@
       </div>
 
       {#if error}
-        <div class="rounded-2xl bg-rose-500/15 border border-rose-500/40 px-3.5 py-2.5 text-xs text-rose-200">
+        <div class="rounded-2xl bg-[var(--danger)]/15 border border-[var(--danger)]/40 px-3.5 py-2.5 text-xs text-[var(--danger)]">
           {error}
         </div>
       {/if}
@@ -369,7 +332,7 @@
             />
           </label>
           {#if preview.safety.minorSafetyNote}
-            <p class="text-xs text-amber-300">{preview.safety.minorSafetyNote}</p>
+            <p class="text-xs text-[var(--warn)]">{preview.safety.minorSafetyNote}</p>
           {/if}
         {:else if draft.step === 4}
           <div class="flex gap-2">
@@ -445,7 +408,7 @@
               <p class="text-xs text-[var(--text-muted)]">Estimated goal date: <strong class="text-[var(--text)]">{preview.goalDate}</strong></p>
             {/if}
             {#if preview.safety.aggressiveLossWarning}
-              <p class="text-xs text-amber-300">{preview.safety.aggressiveLossWarning}</p>
+              <p class="text-xs text-[var(--warn)]">{preview.safety.aggressiveLossWarning}</p>
             {/if}
           {:else}
             <p class="text-xs text-[var(--text-muted)]">Pace is 0 kg/week (maintenance).</p>
@@ -558,7 +521,7 @@
                 type="button"
                 onclick={() => (draft.injuries = toggleArrayItem(draft.injuries, inj.v))}
                 class="h-10 px-3.5 rounded-full text-xs font-semibold border {draft.injuries.includes(inj.v)
-                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                  ? 'bg-[var(--danger)]/15 border-[var(--danger)]/40 text-[var(--danger)]'
                   : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
               >
                 {inj.l}
@@ -620,8 +583,26 @@
           </div>
         {:else if draft.step === 14}
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick={() => (draft.theme = 'dark')} class="h-11 rounded-2xl border text-xs font-semibold {draft.theme === 'dark' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}">Dark theme</button>
-            <button type="button" onclick={() => (draft.theme = 'light')} class="h-11 rounded-2xl border text-xs font-semibold {draft.theme === 'light' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}">Light theme</button>
+            <button
+              type="button"
+              onclick={() => {
+                draft.theme = 'dark';
+                appState.applyTheme('dark');
+              }}
+              class="h-11 rounded-2xl border text-xs font-semibold cursor-pointer {draft.theme === 'dark' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              Dark theme
+            </button>
+            <button
+              type="button"
+              onclick={() => {
+                draft.theme = 'light';
+                appState.applyTheme('light');
+              }}
+              class="h-11 rounded-2xl border text-xs font-semibold cursor-pointer {draft.theme === 'light' ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]' : 'bg-[var(--bg-elevated)] border-[var(--border)]'}"
+            >
+              Light theme
+            </button>
           </div>
           <div class="space-y-1.5">
             <div class="text-xs text-[var(--text-muted)]">Exercise name style</div>
@@ -679,16 +660,10 @@
               </label>
             </div>
 
-            <div class="rounded-2xl bg-[var(--bg-elevated)] p-3 space-y-1">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold">Starter Training Plan: {trainingPreview.splitName}</span>
-                <label class="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" bind:checked={applyTrainingPlan} />
-                  Save
-                </label>
-              </div>
+            <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] p-3 space-y-1">
+              <p class="text-xs font-semibold">Next: Build your training routine</p>
               <p class="text-[11px] text-[var(--text-muted)]">
-                {trainingPreview.days.map((d) => d.name).join(' · ')}
+                Target: {draft.daysPerWeek} workouts/week. After setup, open the <strong>Workout → Routines</strong> tab to create a manual routine or use Automatic Split.
               </p>
             </div>
           </div>

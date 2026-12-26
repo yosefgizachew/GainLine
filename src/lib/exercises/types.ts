@@ -202,6 +202,7 @@ export interface WorkoutRoutineRecord {
   is_archived?: boolean;
   sort_order?: number;
   source_block_id?: string | null;
+  allowed_muscles?: MuscleSlug[];
   items: WorkoutRoutineItem[];
   updated_at: string;
   deleted_at: string | null;

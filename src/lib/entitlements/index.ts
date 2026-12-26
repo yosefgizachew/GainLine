@@ -26,8 +26,8 @@ let activeEntitlements: PlanEntitlements = {
     adaptive_training_engine: true,
     specialization_blocks: true,
     cloud_sync: true,
-    // Deferred future premium features (not active in this release)
-    auto_routine_split: false,
+    auto_routine_split: true,
+    // Deferred future Smart Coach layer (not active in this release)
     smart_coach: false,
   },
 };
@@ -45,7 +45,7 @@ export function getPlanId(): string {
  * All features are unlocked for now; later phases wire this to Supabase `entitlements`.
  */
 export function can(_feature: Feature): boolean {
-  if (_feature === 'auto_routine_split' || _feature === 'smart_coach') {
+  if (_feature === 'smart_coach') {
     return activeEntitlements.features[_feature] ?? false;
   }
   return activeEntitlements.features[_feature] ?? true;

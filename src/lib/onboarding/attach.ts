@@ -1,10 +1,8 @@
 import { authState } from '#lib/auth/auth.svelte';
 import { idbGet, idbPut } from '#lib/db/idb';
-import { BUILTIN_EXERCISES } from '#lib/exercises/catalog';
 import { appState } from '#lib/state/app.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
 import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
-import { type BeginnerGoal, generateBeginnerPlan } from '#lib/training/index';
 import {
   computeOnboardingNutritionPreview,
   createDefaultOnboardingDraft,
@@ -75,51 +73,12 @@ export async function attachPendingOnboardingDraft(): Promise<boolean> {
   await liftingState.setNameStyle(draft.nameStyle);
   await appState.setCuisinePacks(draft.enabledCuisinePacks ?? []);
 
-  if (draft.applyTrainingPlan !== false) {
-    const beginnerGoal: BeginnerGoal =
-      draft.mainGoal === 'get_stronger'
-        ? 'get_stronger'
-        : draft.mainGoal === 'gain_muscle'
-          ? 'build_muscle'
-          : draft.mainGoal === 'lose_fat'
-            ? 'lose_fat'
-            : 'general_fitness';
-
-    const trainingPreview = generateBeginnerPlan(BUILTIN_EXERCISES, {
-      experience: draft.experience,
-      goal: beginnerGoal,
-      daysPerWeek: draft.daysPerWeek,
-      sessionMinutes: draft.sessionMinutes,
-      equipmentProfile: draft.equipmentProfile,
-      injuries: draft.injuries,
-      focusMuscles: draft.focusMuscles,
-    });
-
-    await weeklyPlanState.ensureLoaded();
-    for (const d of [1, 2, 3, 4, 5, 6, 7] as const) {
-      await weeklyPlanState.setDayAssignment(d, 'rest', null, 'Rest');
-    }
-    for (const day of trainingPreview.days) {
-      const routine = await liftingState.saveRoutine({
-        name: day.name,
-        notes: trainingPreview.splitName,
-        folder: 'Starter Plan',
-        items: day.exercises.map((slot) => ({
-          exercise_id: slot.exercise.id,
-          target_sets: slot.sets,
-          target_rep_range: [slot.repMin, slot.repMax],
-          rest_seconds: slot.restSeconds,
-          notes: slot.firstSessionNote,
-        })),
-      });
-      await weeklyPlanState.setDayAssignment(day.dayOfWeek, 'routine', routine.id, routine.name);
-    }
-    await weeklyPlanState.setTargets({
-      workoutsPerWeek: trainingPreview.usedDaysPerWeek,
-      avgKcalTarget: effectiveKcal,
-      weightRateKgPerWeek: preview.safety.effectiveWeeklyRateKg,
-    });
-  }
+  await weeklyPlanState.ensureLoaded();
+  await weeklyPlanState.setTargets({
+    workoutsPerWeek: draft.daysPerWeek,
+    avgKcalTarget: effectiveKcal,
+    weightRateKgPerWeek: preview.safety.effectiveWeeklyRateKg,
+  });
 
   await clearOnboardingDraft();
   return true;
