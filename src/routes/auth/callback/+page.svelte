@@ -7,7 +7,6 @@ import { resolve } from '$app/paths';
 import { authState } from '#lib/auth/auth.svelte';
 import {
   isAllowedRedirectPath,
-  isValidEmail,
   mapAuthErrorDetailed,
   parseOAuthCallbackParams,
 } from '#lib/auth/security';
@@ -22,9 +21,6 @@ let needsNameConfirm = $state(false);
 let displayNameInput = $state('');
 let savingName = $state(false);
 let targetNext = $state('/');
-let resendEmail = $state('');
-let resendStatus = $state<string | null>(null);
-let resending = $state(false);
 
 onMount(async () => {
   const parsed = parseOAuthCallbackParams(page.url.search, page.url.hash);
@@ -65,19 +61,27 @@ onMount(async () => {
 
   // Only exchange the PKCE code manually if detectSessionInUrl did not already establish a session
   if (parsed.code && !authState.user) {
-    const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
-    if (exErr) {
-      const mapped = mapAuthErrorDetailed(exErr.message);
-      error =
-        mapped.code === 'AUTH-G05'
-          ? 'This link was opened in a different browser or after session storage was cleared. If you just confirmed your email, sign in with your email and password to continue.'
-          : mapped.message;
-      errorCode = mapped.code;
-      status = 'Sign-in could not be completed.';
-      console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
-      return;
+    const { data: existingSession } = await supabase.auth.getSession();
+    if (!existingSession.session) {
+      const { error: exErr } = await supabase.auth.exchangeCodeForSession(parsed.code);
+      if (exErr) {
+        const mapped = mapAuthErrorDetailed(exErr.message);
+        error =
+          mapped.code === 'AUTH-G05'
+            ? 'Your Google sign-in session could not be verified (browser storage was cleared or opened in a different context). Please try signing in with Google again.'
+            : mapped.message;
+        errorCode = mapped.code;
+        status = 'Sign-in could not be completed.';
+        console.error(`[GainLine Auth ${mapped.code}] exchangeCodeForSession: ${exErr.message}`);
+        return;
+      }
     }
     await authState.init();
+  }
+
+  // Strip one-time ?code= from URL so a page reload never re-attempts PKCE exchange
+  if (typeof window !== 'undefined' && parsed.code) {
+    window.history.replaceState({}, '', window.location.pathname);
   }
 
   if (parsed.type === 'recovery' && authState.user) {
@@ -109,19 +113,6 @@ onMount(async () => {
   const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
   await goto(resolve(dest as '/'), { replaceState: true });
 });
-
-async function handleResend(e: SubmitEvent) {
-  e.preventDefault();
-  if (resending || !isValidEmail(resendEmail)) return;
-  resending = true;
-  resendStatus = null;
-  try {
-    const res = await authState.resendVerification(resendEmail.trim());
-    resendStatus = res.error ? res.error : 'Confirmation email sent. Check your inbox.';
-  } finally {
-    resending = false;
-  }
-}
 
 async function confirmName(e: SubmitEvent) {
   e.preventDefault();
@@ -193,32 +184,8 @@ async function confirmName(e: SubmitEvent) {
         {#if errorCode}
           <p class="text-[11px] font-mono text-[var(--text-subtle)]">{errorCode}</p>
         {/if}
-        {#if errorCode === 'AUTH-112' || errorCode === 'AUTH-G05'}
-          <form onsubmit={handleResend} class="pt-2 space-y-2 text-left">
-            <label for="cb-resend" class="block text-[11px] text-[var(--text-muted)]">Need a new confirmation link?</label>
-            <div class="flex gap-2">
-              <input
-                id="cb-resend"
-                type="email"
-                bind:value={resendEmail}
-                placeholder="you@example.com"
-                class="input-field flex-1 min-h-[40px] px-3 text-xs"
-              />
-              <button
-                type="submit"
-                disabled={resending || !isValidEmail(resendEmail)}
-                class="btn-secondary px-3 min-h-[40px] text-xs"
-              >
-                {resending ? '...' : 'Resend'}
-              </button>
-            </div>
-            {#if resendStatus}
-              <p class="text-[11px] text-[var(--text)]">{resendStatus}</p>
-            {/if}
-          </form>
-        {/if}
         <a href={resolve('/auth')} class="btn-primary w-full min-h-[44px] text-xs">
-          Go to sign in
+          Back to Google sign in
         </a>
       {/if}
     </div>

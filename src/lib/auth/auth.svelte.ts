@@ -247,8 +247,13 @@ class AuthState {
               return { error: null, signedInDirectly: true };
             }
           }
-        } catch {
-          // Fall back to system-browser OAuth below
+        } catch (nativeErr) {
+          const code = (nativeErr as { code?: string })?.code ?? '';
+          const msg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr ?? '');
+          if (code === 'USER_CANCELLED' || /cancel/i.test(msg)) {
+            return { error: this.recordError('signInWithGoogle:cancelled', 'Sign-in was canceled before completion.') };
+          }
+          // Otherwise fall back to system-browser OAuth below
         }
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
