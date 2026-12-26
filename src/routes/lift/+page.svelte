@@ -10,10 +10,13 @@
     type SetType,
     type WorkoutSetRecord,
   } from '#lib/exercises/index';
+  import { idbGet } from '#lib/db/idb';
   import { estimate1RmEpley, formatPartialHint, formatSetDisplay } from '#lib/lifting/pr';
   import { getPlatform } from '#lib/platform/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
+  import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
+  import { DAY_NAMES, type SpecializationPlan } from '#lib/training/index';
   import { displayToKg, formatShortDate, kgToDisplay } from '#lib/units/convert';
   import ExerciseMediaPlayer from '../../components/ExerciseMediaPlayer.svelte';
   import Icon from '../../components/Icon.svelte';
@@ -67,8 +70,93 @@
       : [...expandedMediaWeIds, weId];
   }
 
+  let activeBlock = $state<{
+    id: string;
+    name: string;
+    startedAt: string;
+    plan: SpecializationPlan;
+    routineIds: string[];
+  } | null>(null);
+
   onMount(() => {
     void liftingState.ensureLoaded();
+    void weeklyPlanState.ensureLoaded();
+    void (async () => {
+      const saved = await idbGet<{
+        key: string;
+        value: {
+          activeBlockEntry?: {
+            id: string;
+            name: string;
+            startedAt: string;
+            plan: SpecializationPlan;
+            routineIds: string[];
+          } | null;
+          activePlan?: SpecializationPlan | null;
+        };
+      }>('meta', 'training_engine_v1');
+      if (saved?.value?.activeBlockEntry) {
+        activeBlock = saved.value.activeBlockEntry;
+      } else if (saved?.value?.activePlan) {
+        activeBlock = {
+          id: saved.value.activePlan.id,
+          name: `${saved.value.activePlan.blockWeeks}-Week ${saved.value.activePlan.targetMuscle} Specialization`,
+          startedAt: saved.value.activePlan.startDate ?? new Date().toISOString(),
+          plan: saved.value.activePlan,
+          routineIds: [],
+        };
+      }
+    })();
+  });
+
+  const todayDow = $derived.by(() => {
+    const d = new Date().getDay();
+    return (d === 0 ? 7 : d) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  });
+
+  const todayPlanDay = $derived(
+    weeklyPlanState.currentPlan.days.find((d) => d.dayOfWeek === todayDow) ?? null,
+  );
+
+  const hasScheduledRoutine = $derived(
+    weeklyPlanState.currentPlan.days.some((d) => d.slotType !== 'rest'),
+  );
+
+  const upcomingPlanDays = $derived.by(() => {
+    const days = weeklyPlanState.currentPlan.days;
+    const ordered = [];
+    for (let offset = 1; offset <= 6; offset += 1) {
+      const dow = (((todayDow - 1 + offset) % 7) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      const found = days.find((d) => d.dayOfWeek === dow);
+      if (found) ordered.push(found);
+    }
+    return ordered.slice(0, 4);
+  });
+
+  const activeBlockToday = $derived.by(() => {
+    if (!activeBlock) return null;
+    const wk1 = activeBlock.plan.weeks[0];
+    if (!wk1) return null;
+    const totalSessions = activeBlock.plan.weeks.reduce((s, w) => s + w.sessions.length, 0);
+    const done = liftingState.completedWorkouts.filter(
+      (w) =>
+        w.started_at.slice(0, 10) >= activeBlock!.startedAt.slice(0, 10) &&
+        (w.name.toLowerCase().includes('spec ·') ||
+          (activeBlock!.routineIds.length > 0 && w.routine_id && activeBlock!.routineIds.includes(w.routine_id))),
+    ).length;
+    const clampedDone = Math.min(totalSessions, done);
+    const allSessions = activeBlock.plan.weeks.flatMap((w) =>
+      w.sessions.map((s) => ({ weekNumber: w.weekNumber, label: s.label, exercises: s.exercises })),
+    );
+    const nextSession = allSessions[clampedDone] ?? null;
+    const todaySlot = todayPlanDay?.slotType === 'block_session' ? todayPlanDay : null;
+    return {
+      block: activeBlock,
+      done: clampedDone,
+      total: totalSessions,
+      todaySlot,
+      nextSession,
+    };
   });
 
   const activeExercisesInWorkout = $derived(
@@ -527,6 +615,123 @@
       </button>
     </section>
   {:else}
+    <!-- Daily Training Entry Point -->
+    <section class="rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-card)] p-4 space-y-3">
+      {#if activeBlockToday}
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <span class="inline-block rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+              Active Specialization
+            </span>
+            <h2 class="text-base font-bold mt-1 truncate">{activeBlockToday.block.name}</h2>
+            <p class="text-xs text-[var(--text-muted)]">
+              {activeBlockToday.done}/{activeBlockToday.total} sessions completed
+            </p>
+          </div>
+          <a href={resolve('/training')} class="btn-secondary px-3 py-1.5 text-xs shrink-0">Block</a>
+        </div>
+
+        {#if activeBlockToday.todaySlot}
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase text-[var(--text-subtle)]">Today · {DAY_NAMES[todayDow - 1]}</p>
+              <p class="text-sm font-bold truncate">{activeBlockToday.todaySlot.label}</p>
+            </div>
+            <button
+              type="button"
+              onclick={() => liftingState.startWorkout(activeBlockToday.todaySlot!.label, activeBlockToday.todaySlot!.routineId)}
+              class="btn-primary h-10 px-4 text-xs shrink-0"
+            >
+              Start Workout
+            </button>
+          </div>
+        {:else if activeBlockToday.nextSession}
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase text-[var(--text-subtle)]">
+                {todayPlanDay?.slotType === 'rest' ? `Today (${DAY_NAMES[todayDow - 1]}) · Rest Day · Next Session` : 'Next Block Session'}
+              </p>
+              <p class="text-sm font-bold truncate">
+                W{activeBlockToday.nextSession.weekNumber} · {activeBlockToday.nextSession.label}
+              </p>
+              <p class="text-[11px] text-[var(--text-muted)]">{activeBlockToday.nextSession.exercises.length} exercises</p>
+            </div>
+            <button
+              type="button"
+              onclick={() => liftingState.startWorkout(`${activeBlockToday.block.plan.targetMuscle.toUpperCase()} Spec · ${activeBlockToday.nextSession!.label}`)}
+              class="btn-primary h-10 px-4 text-xs shrink-0"
+            >
+              Start
+            </button>
+          </div>
+        {/if}
+
+        <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+          {#each upcomingPlanDays as up (up.dayOfWeek)}
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+              <p class="font-bold text-[var(--text-subtle)]">{DAY_NAMES[up.dayOfWeek - 1]}</p>
+              <p class="truncate {up.slotType === 'rest' ? 'text-[var(--text-muted)]' : 'font-semibold'}">
+                {up.slotType === 'rest' ? 'Rest' : up.label}
+              </p>
+            </div>
+          {/each}
+        </div>
+
+      {:else if hasScheduledRoutine}
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">Today · {DAY_NAMES[todayDow - 1]}</h2>
+            <p class="text-xs text-[var(--text-muted)]">From your fixed weekday routine schedule</p>
+          </div>
+          <a href={resolve('/workout/routines')} class="btn-secondary px-3 py-1.5 text-xs shrink-0">Edit Schedule</a>
+        </div>
+
+        {#if todayPlanDay && todayPlanDay.slotType !== 'rest'}
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-bold truncate">{todayPlanDay.label}</p>
+              <p class="text-[11px] text-[var(--text-muted)]">Scheduled for {DAY_NAMES[todayDow - 1]}</p>
+            </div>
+            <button
+              type="button"
+              onclick={() => liftingState.startWorkout(todayPlanDay.label, todayPlanDay.routineId)}
+              class="btn-primary h-10 px-4 text-xs shrink-0"
+            >
+              Start Workout
+            </button>
+          </div>
+        {:else}
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5">
+            <p class="text-sm font-bold">Rest Day</p>
+            <p class="text-xs text-[var(--text-muted)]">Recovery day on your schedule. You can still log an empty or saved routine below.</p>
+          </div>
+        {/if}
+
+        <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+          {#each upcomingPlanDays as up (up.dayOfWeek)}
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-1.5">
+              <p class="font-bold text-[var(--text-subtle)]">{DAY_NAMES[up.dayOfWeek - 1]}</p>
+              <p class="truncate {up.slotType === 'rest' ? 'text-[var(--text-muted)]' : 'font-semibold'}">
+                {up.slotType === 'rest' ? 'Rest' : up.label}
+              </p>
+            </div>
+          {/each}
+        </div>
+
+      {:else}
+        <div class="space-y-2">
+          <h2 class="text-base font-bold">Ready to train</h2>
+          <p class="text-xs text-[var(--text-muted)]">
+            No active routine schedule or specialization block yet. Build a manual routine with fixed weekdays or launch a specialization block.
+          </p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <a href={resolve('/workout/routines')} class="btn-secondary min-h-[42px] text-xs">Create Routine</a>
+            <a href={resolve('/training')} class="btn-outline min-h-[42px] text-xs">Specialization</a>
+          </div>
+        </div>
+      {/if}
+    </section>
+
     <div class="grid grid-cols-2 gap-2.5">
       <button
         type="button"

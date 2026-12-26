@@ -49,7 +49,8 @@
   let landmarks = $state<VolumeLandmarkMap>(getDefaultLandmarks('intermediate'));
 
   // Wizard inputs
-  let targetMuscle = $state<MuscleSlug>('chest');
+  let priorityMuscles = $state<MuscleSlug[]>(['chest']);
+  let targetMuscle = $derived(priorityMuscles[0] ?? 'chest');
   let regionEmphasis = $state('upper_chest');
   let blockWeeks = $state(4);
   let deloadEnabled = $state(true);
@@ -237,10 +238,21 @@
 
   const endSummary = $derived(plan ? buildBlockEndSummary(plan) : null);
 
+  function togglePriorityMuscle(slug: MuscleSlug) {
+    if (priorityMuscles.includes(slug)) {
+      if (priorityMuscles.length <= 1) return;
+      priorityMuscles = priorityMuscles.filter((m) => m !== slug);
+    } else {
+      priorityMuscles = [...priorityMuscles, slug];
+    }
+    dropMuscles = dropMuscles.filter((m) => !priorityMuscles.includes(m));
+  }
+
   function generate(overrideMrv = allowOverMrvOverride) {
     allowOverMrvOverride = overrideMrv;
     plan = generateSpecializationBlock({
       targetMuscle,
+      priorityMuscles: [...priorityMuscles],
       regionEmphasis: regionEmphasis || undefined,
       blockWeeks,
       deloadEnabled,
@@ -290,7 +302,7 @@
   }
 
   function toggleDropMuscle(slug: MuscleSlug) {
-    if (slug === targetMuscle) return;
+    if (priorityMuscles.includes(slug)) return;
     dropMuscles = dropMuscles.includes(slug)
       ? dropMuscles.filter((m) => m !== slug)
       : [...dropMuscles, slug];
@@ -303,6 +315,9 @@
     const uid = assertAuthenticatedUserId(authState.user?.id);
     const now = new Date().toISOString();
     const blockId = uuid();
+    const priorityLabel = (plan.priorityMuscles?.length ? plan.priorityMuscles : [plan.targetMuscle])
+      .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+      .join(' + ');
     const newRoutines: WorkoutRoutineRecord[] = wk.sessions.map((s) => ({
       id: uuid(),
       user_id: uid,
@@ -316,12 +331,13 @@
       updated_at: now,
       deleted_at: null,
     }));
+    // Append block sessions without deleting, freezing, or deactivating ordinary routines
     liftingState.routines = [...newRoutines, ...liftingState.routines];
     await liftingState.saveImportedWorkouts([], [], []);
     activePlan = plan;
     activeBlockEntry = {
       id: blockId,
-      name: `${plan.blockWeeks}-Week ${plan.targetMuscle.charAt(0).toUpperCase() + plan.targetMuscle.slice(1)} Specialization`,
+      name: `${plan.blockWeeks}-Week ${priorityLabel} Specialization`,
       status: 'active',
       startedAt: now,
       plan: $state.snapshot(plan) as SpecializationPlan,
@@ -330,7 +346,7 @@
     showWizard = false;
     await saveEngineState();
     await weeklyPlanState.applySpecializationBlock(plan, newRoutines);
-    appState.toast(`Started ${plan.targetMuscle} block (${newRoutines.length} sessions scheduled)`, 'success');
+    appState.toast(`Started ${priorityLabel} block (${newRoutines.length} sessions scheduled; routines preserved)`, 'success');
   }
 </script>
 
@@ -464,33 +480,47 @@
 
       {#if wizardStep === 1}
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-          <h2 class="text-sm font-bold">1. Target Muscle &amp; Weak Point</h2>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Target muscle</p>
-              <SelectTrigger valueLabel={targetMuscleMeta?.name ?? targetMuscle} onclick={() => (musclePickerOpen = true)} />
+          <div>
+            <h2 class="text-sm font-bold">1. Priority Muscle Groups &amp; Regional Emphasis</h2>
+            <p class="text-[11px] text-[var(--text-muted)]">Select one or more priority muscles to overload near MAV–MRV while maintaining all others.</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1.5">Priority muscles ({priorityMuscles.length} selected)</p>
+            <div class="flex flex-wrap gap-1.5">
+              {#each MUSCLE_GROUPS as mg (mg.slug)}
+                {@const active = priorityMuscles.includes(mg.slug)}
+                <button
+                  type="button"
+                  onclick={() => togglePriorityMuscle(mg.slug)}
+                  class="px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer {active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
+                >
+                  {mg.name}
+                </button>
+              {/each}
             </div>
-            <div>
-              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Weak-point region</p>
-              <SelectTrigger valueLabel={regionEmphasis ? regionEmphasis.replaceAll('_', ' ') : 'Balanced'} onclick={() => (regionPickerOpen = true)} />
-            </div>
+          </div>
+          <div>
+            <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Primary regional emphasis</p>
+            <SelectTrigger valueLabel={regionEmphasis ? regionEmphasis.replaceAll('_', ' ') : 'Balanced'} onclick={() => (regionPickerOpen = true)} />
           </div>
           <input
             bind:value={weakPointNotes}
-            placeholder="Weak-point notes (optional, e.g. upper chest lockout)"
+            placeholder="Biomechanical or weak-point notes (e.g. lengthened-partial emphasis)"
             class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs outline-none focus:border-[var(--accent)]"
           />
           <button type="button" onclick={() => (wizardStep = 2)} class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer">
-            Next: Length &amp; Dates →
+            Next: Mesocycle &amp; Deload →
           </button>
         </section>
 
       {:else if wizardStep === 2}
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-          <h2 class="text-sm font-bold">2. Block Length, Deload &amp; Start Date</h2>
+          <h2 class="text-sm font-bold">2. Mesocycle Length, Deload Microcycle &amp; Start Date</h2>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Weeks (4–8)</p>
+              <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Mesocycle weeks (4–8)</p>
               <NumberStepper min={4} max={8} step={1} value={blockWeeks} onchange={(v) => (blockWeeks = v)} ariaLabel="Block weeks" />
             </div>
             <div>
@@ -498,7 +528,7 @@
               <SelectTrigger valueLabel={startDate} onclick={() => (datePickerOpen = true)} />
             </div>
           </div>
-          <Switch checked={deloadEnabled} label="Include final deload week (~50% volume)" onchange={(v) => (deloadEnabled = v)} />
+          <Switch checked={deloadEnabled} label="Include terminal deload microcycle (~50% volume, RIR 4)" onchange={(v) => (deloadEnabled = v)} />
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick={() => (wizardStep = 1)} class="min-h-[44px] rounded-2xl border border-[var(--border)] text-xs font-semibold cursor-pointer">← Back</button>
             <button type="button" onclick={() => (wizardStep = 3)} class="min-h-[44px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs cursor-pointer">Next: Volume →</button>
@@ -507,7 +537,7 @@
 
       {:else if wizardStep === 3}
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
-          <h2 class="text-sm font-bold">3. Target Frequency &amp; Sets</h2>
+          <h2 class="text-sm font-bold">3. Priority Frequency &amp; Set Progression</h2>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <p class="text-[11px] font-medium text-[var(--text-muted)] mb-1">Target days/wk (3–6)</p>
@@ -814,11 +844,14 @@
 
 <PickerSheet
   open={musclePickerOpen}
-  title="Target muscle"
+  title="Primary priority muscle"
   value={targetMuscle}
   options={MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))}
   onSelect={(v) => {
-    targetMuscle = v as MuscleSlug;
+    const slug = v as MuscleSlug;
+    if (!priorityMuscles.includes(slug)) {
+      priorityMuscles = [slug, ...priorityMuscles];
+    }
     regionEmphasis = '';
   }}
   onClose={() => (musclePickerOpen = false)}

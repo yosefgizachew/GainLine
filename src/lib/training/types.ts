@@ -74,8 +74,22 @@ export interface LoadSuggestion {
   rationale: string;
 }
 
+export type RoutineCreationMode = 'manual' | 'auto_split_premium';
+
+/**
+ * Architecture contract for deferred future premium Automatic Routine Mode:
+ * GainLine recommends the split from a questionnaire, while users manually
+ * populate each workout day with exercises restricted to `allowedMuscles`.
+ */
+export interface AutoSplitDayConstraint {
+  dayLabel: string;
+  allowedMuscles: MuscleSlug[];
+  targetSetsPerMuscle?: Partial<Record<MuscleSlug, number>>;
+}
+
 export interface SpecializationInput {
   targetMuscle: MuscleSlug;
+  priorityMuscles?: MuscleSlug[];
   regionEmphasis?: string;
   blockWeeks: number; // 4-8
   deloadEnabled?: boolean;
@@ -127,6 +141,7 @@ export interface PlannedWeek {
 export interface SpecializationPlan {
   id: string;
   targetMuscle: MuscleSlug;
+  priorityMuscles?: MuscleSlug[];
   regionEmphasis?: string;
   startDate?: string;
   blockWeeks: number;

@@ -271,4 +271,32 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(overridden.overMrvOverrideActive).toBe(true);
     expect(overridden.weeks[1].weeklySetsByMuscle.chest).toBe(30);
   });
+
+  it('supports multiple priority muscles in one specialization block while maintaining other muscles', () => {
+    const landmarks = getDefaultLandmarks('intermediate');
+    const multi = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      priorityMuscles: ['chest', 'biceps'],
+      blockWeeks: 4,
+      deloadEnabled: true,
+      targetDaysPerWeek: 4,
+      exercisesPerSession: 2,
+      sessionsPerDay: 1,
+      startingSetsPerExercise: 2,
+      progressionSetsPerExercise: 3,
+      availableEquipment: ['barbell', 'dumbbell', 'cable', 'bench'],
+      currentWeeklyVolume: { chest: 10, biceps: 8 },
+      otherMuscleFrequency: 2,
+      dropMuscles: [],
+      daysAvailable: 5,
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+
+    expect(multi.priorityMuscles).toEqual(['chest', 'biceps']);
+    expect(multi.weeks).toHaveLength(4);
+    expect(multi.weeks[1].weeklySetsByMuscle.chest).toBeGreaterThan(0);
+    expect(multi.weeks[1].weeklySetsByMuscle.biceps).toBeGreaterThan(0);
+    expect(multi.weeks[1].weeklySetsByMuscle.back).toBeGreaterThan(0);
+  });
 });

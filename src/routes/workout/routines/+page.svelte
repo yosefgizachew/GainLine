@@ -3,9 +3,13 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { WorkoutRoutineRecord } from '#lib/exercises/types';
+  import { can } from '#lib/entitlements/index';
   import { appState } from '#lib/state/app.svelte';
   import { liftingState } from '#lib/state/lifting.svelte';
+  import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
+  import { DAY_NAMES } from '#lib/training/index';
   import Icon from '../../../components/Icon.svelte';
+  import PickerSheet from '../../../components/ui/PickerSheet.svelte';
   import WorkoutSubNav from '../../../components/WorkoutSubNav.svelte';
 
   let search = $state('');
@@ -18,9 +22,12 @@
   let moveValue = $state('');
   let confirmDeleteTarget = $state<WorkoutRoutineRecord | null>(null);
   let lastDeletedId = $state<string | null>(null);
+  let assignDay = $state<(1 | 2 | 3 | 4 | 5 | 6 | 7) | null>(null);
+  const autoSplitUnlocked = can('auto_routine_split');
 
   onMount(() => {
     void liftingState.ensureLoaded();
+    void weeklyPlanState.ensureLoaded();
   });
 
   const folders = $derived.by(() => {
@@ -146,6 +153,37 @@
       {/if}
     </div>
   </div>
+
+  <!-- Fixed Weekday Schedule (Mon-Sun) -->
+  <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-bold">Fixed Weekday Schedule</h2>
+        <p class="text-[11px] text-[var(--text-muted)]">Assign workout days or rest days across Mon–Sun.</p>
+      </div>
+      {#if !autoSplitUnlocked}
+        <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)]">
+          Auto-Split · Premium Soon
+        </span>
+      {/if}
+    </div>
+    <div class="grid grid-cols-7 gap-1">
+      {#each weeklyPlanState.currentPlan.days as day (day.dayOfWeek)}
+        <button
+          type="button"
+          onclick={() => (assignDay = day.dayOfWeek)}
+          class="rounded-xl border p-2 text-center transition cursor-pointer {day.slotType === 'rest'
+            ? 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+            : 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text)]'}"
+        >
+          <span class="block text-[10px] font-bold uppercase text-[var(--text-subtle)]">{DAY_NAMES[day.dayOfWeek - 1]}</span>
+          <span class="mt-0.5 block text-[10px] font-semibold truncate">
+            {day.slotType === 'rest' ? 'Rest' : day.label}
+          </span>
+        </button>
+      {/each}
+    </div>
+  </section>
 
   {#if blockRoutines.length > 0}
     <a
@@ -275,3 +313,32 @@
     </div>
   </div>
 {/if}
+
+<PickerSheet
+  open={assignDay !== null}
+  title="Assign {assignDay ? DAY_NAMES[assignDay - 1] : ''}"
+  searchable={true}
+  value=""
+  options={[
+    { value: '__rest__', label: 'Rest day', description: 'Scheduled recovery day' },
+    ...regularRoutines.map((r) => ({
+      value: r.id,
+      label: r.name,
+      subtitle: `${r.items.length} exercises`,
+    })),
+  ]}
+  onSelect={(v) => {
+    if (!assignDay) return;
+    if (v === '__rest__') {
+      void weeklyPlanState.setDayAssignment(assignDay, 'rest', null, 'Rest');
+      appState.toast(`${DAY_NAMES[assignDay - 1]} set to Rest`, 'info');
+    } else {
+      const r = regularRoutines.find((x) => x.id === v);
+      if (r) {
+        void weeklyPlanState.setDayAssignment(assignDay, 'routine', r.id, r.name);
+        appState.toast(`Assigned ${r.name} to ${DAY_NAMES[assignDay - 1]}`, 'success');
+      }
+    }
+  }}
+  onClose={() => (assignDay = null)}
+/>

@@ -147,3 +147,11 @@
   - `src/routes/auth/callback/+page.svelte:55`: `errorCode` was hidden behind `isDev`; now always displays visible short error code on OAuth error screens and routes attached drafts to `/`.
   - Added public `/auth/diagnostics` (`src/routes/auth/diagnostics/+page.svelte`), `/auth/reset` alias (`src/routes/auth/reset/+page.svelte`), and `/docs/AUTH_SETUP_NOW.md` with exact live dashboard values.
 - **SQL migrations:** Reviewed `0001`–`0013` (`0009` has no `auth.users` trigger; profile creation is client-side idempotent upsert with `onConflict: 'user_id'`). No new SQL migration required.
+
+## Training System Update (Workout Entry, Routines, Multi-Priority Specialization)
+- **Workout Tab (`src/routes/lift/+page.svelte`):** Turned the idle Workout tab into the daily training entry point without any "Suggest Workout" button. Displays Today's Workout and Upcoming Days from the active Specialization Block first, falling back to the active Routine's fixed Mon–Sun weekday schedule (including Rest Days), or guiding the user to create/schedule a routine or specialization block if neither exists.
+- **Routines Tab (`src/routes/workout/routines/+page.svelte`):** Added the Fixed Weekday Schedule (Mon–Sun) grid directly inside Routines so users can assign workout days, reschedule, or set Rest days alongside manual routine creation/editing/deletion.
+- **Specialization (`src/lib/training/types.ts`, `src/lib/training/specialization.ts`, `src/routes/training/+page.svelte`):** Added multi-priority muscle support (`priorityMuscles?: MuscleSlug[]`) while maintaining non-dropped muscle groups at MV–MEV, upgraded questionnaire copy to exercise-science terminology (Mesocycle, Microcycle, Priority Muscle Groups, MEV/MAV/MRV, RIR Progression), and preserved all ordinary routines when activating a specialization block.
+- **Deferred Features (Architecture Ready, Not Implemented):**
+  - `auto_routine_split` (`src/lib/entitlements/index.ts`, `AutoSplitDayConstraint` in `src/lib/training/types.ts`): Future premium automatic split recommendation with muscle-group-restricted manual exercise population.
+  - `smart_coach` (`src/lib/entitlements/index.ts`): Future premium coaching layer kept separate from routine management and specialization programming.
