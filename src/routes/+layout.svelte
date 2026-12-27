@@ -164,6 +164,7 @@ $effect(() => {
 });
 
 const isDashboardRoute = $derived(page.url.pathname === '/' || page.url.pathname === '/dashboard');
+const isAnalyticsRoute = $derived(page.url.pathname.startsWith('/analytics'));
 const isCallbackRoute = $derived(page.url.pathname.startsWith('/auth/callback'));
 const isPrivateRoute = $derived(
   page.url.pathname !== '/' &&
@@ -247,7 +248,7 @@ const showNav = $derived(
           Offline mode — changes are saved locally and will sync when back online.
         </div>
       {/if}
-      <main class="mx-auto max-w-lg px-4 pt-4 {showNav ? 'pb-28' : 'pb-10'}">
+      <main class="mx-auto {isAnalyticsRoute ? 'max-w-7xl px-4 sm:px-6 lg:px-8' : 'max-w-lg px-4'} pt-4 {showNav ? 'pb-28' : 'pb-10'}">
         {@render children()}
       </main>
       {#if showNav}

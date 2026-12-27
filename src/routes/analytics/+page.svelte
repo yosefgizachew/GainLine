@@ -1,7 +1,9 @@
 <script lang="ts">
 import { onMount } from 'svelte';
-import { slide } from 'svelte/transition';
+import { fade, fly } from 'svelte/transition';
+import { resolve } from '$app/paths';
 import {
+  type AnalyticsCardId,
   type AnalyticsFilter,
   type AnalyticsTab,
   buildAnalyticsCsv,
@@ -11,6 +13,7 @@ import {
   type GlobalPeriod,
   getMondayIso,
   getSundayIso,
+  type MuscleVolumeMetric,
   resolveGlobalPeriodRange,
 } from '#lib/analytics/index';
 import { authState } from '#lib/auth/auth.svelte';
@@ -21,7 +24,6 @@ import { appState } from '#lib/state/app.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
 import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
 import { formatWeight, todayIso } from '#lib/units/convert';
-import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
 import PickerSheet from '../../components/ui/PickerSheet.svelte';
 
@@ -30,7 +32,8 @@ let globalPeriod = $state<GlobalPeriod>('month');
 let selectedWeekStart = $state<string>(getMondayIso());
 let radarMode = $state<'direct' | 'effective'>('effective');
 let trendMetric = $state<'volumeKg' | 'effectiveSets' | 'directSets' | 'workouts'>('volumeKg');
-let expandedMuscles = $state<Record<string, boolean>>({});
+let activeRegionMuscle = $state<MuscleVolumeMetric | null>(null);
+let hoverPreview = $state<{ muscle: MuscleVolumeMetric; x: number; y: number } | null>(null);
 let filterOpen = $state(false);
 let customizeOpen = $state(false);
 let notifOpen = $state(false);
@@ -141,8 +144,41 @@ const snapshot = $derived.by(() => {
   );
 });
 
-function toggleMuscleExpand(slug: string) {
-  expandedMuscles = { ...expandedMuscles, [slug]: !expandedMuscles[slug] };
+function openRegionBreakdown(m: MuscleVolumeMetric) {
+  hoverPreview = null;
+  activeRegionMuscle = activeRegionMuscle?.muscle === m.muscle ? null : m;
+}
+
+function showRegionHover(m: MuscleVolumeMetric, e: MouseEvent) {
+  if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  hoverPreview = {
+    muscle: m,
+    x: Math.min(window.innerWidth - 270, Math.max(12, rect.left)),
+    y: rect.bottom + 8,
+  };
+}
+
+function cardSpanClass(id: AnalyticsCardId): string {
+  switch (id) {
+    case 'output_kpis':
+    case 'period_comparison':
+      return 'md:col-span-1 xl:col-span-6';
+    case 'radar_profile':
+    case 'direct_vs_effective_stacked':
+    case 'muscle_distribution':
+    case 'volume_trend':
+      return 'md:col-span-1 xl:col-span-6';
+    case 'intensity_analysis':
+    case 'intensity_scatter':
+    case 'rep_range_distribution':
+    case 'consistency_heatmap':
+    case 'performance_summary':
+    case 'specialization_progress':
+      return 'md:col-span-1 xl:col-span-4';
+    default:
+      return 'md:col-span-1 xl:col-span-6';
+  }
 }
 
 function resetFilters() {
@@ -468,10 +504,11 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
       Sign in to view your training analytics.
     </div>
   {:else}
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 items-start">
     {#each analyticsState.cards as card (card.id)}
       {#if card.visible}
         {#if card.id === 'output_kpis'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between">
               <div>
                 <h2 class="text-sm font-bold tracking-tight">Training Output</h2>
@@ -520,7 +557,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/if}
           </section>
         {:else if card.id === 'period_comparison'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-2.5 {cardSpanClass(card.id)}">
             <h2 class="text-sm font-bold">
               {snapshot.comparison.periodLabel} vs {snapshot.comparison.previousLabel}
             </h2>
@@ -550,7 +587,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/if}
           </section>
         {:else if card.id === 'radar_profile'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h2 class="text-sm font-bold">Muscle Balance Radar</h2>
@@ -584,7 +621,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'direct_vs_effective_stacked'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div>
               <h2 class="text-sm font-bold">Direct vs Indirect Sets</h2>
               <p class="text-[11px] text-[var(--text-muted)]">
@@ -598,63 +635,61 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'muscle_distribution'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
-            <div class="flex items-center justify-between">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
+            <div class="flex items-center justify-between gap-2">
               <div>
-                <h2 class="text-sm font-bold">Muscle Distribution &amp; Regions</h2>
-                <p class="text-[11px] text-[var(--text-muted)]">Tap a muscle to expand supported regional splits</p>
+                <h2 class="text-sm font-bold tracking-tight">Muscle Distribution</h2>
+                <p class="text-[11px] text-[var(--text-muted)]">Tap or hover any set count for regional attribution</p>
               </div>
-              <a href={resolve('/training')} class="text-[11px] text-[var(--accent)] font-semibold">
+              <a href={resolve('/training')} class="text-[11px] text-sky-400 hover:underline font-semibold shrink-0">
                 Targets →
               </a>
             </div>
-            <div class="space-y-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {#each snapshot.muscles.filter((m) => m.effectiveSets > 0 || (m.targetDirectSets ?? 0) > 0) as m (m.muscle)}
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-                  <button
-                    type="button"
-                    onclick={() => toggleMuscleExpand(m.muscle)}
-                    class="w-full flex items-center justify-between text-left cursor-pointer"
-                  >
-                    <div>
-                      <p class="text-xs font-bold">{m.label}</p>
-                      <p class="text-[11px] text-[var(--text-muted)]">
-                        {m.directSets} direct · {m.effectiveSets} effective · {m.frequency}× freq
-                      </p>
+                {@const targetPct = m.targetDirectSets ? Math.min(100, Math.round((m.directSets / Math.max(1, m.targetDirectSets)) * 100)) : null}
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 space-y-2 hover:border-[var(--border-strong)] transition">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold truncate">{m.label}</p>
+                      <p class="text-[10px] text-[var(--text-subtle)]">{m.frequency}×/wk freq</p>
                     </div>
-                    <div class="text-right">
-                      {#if m.targetDirectSets !== null}
-                        <p class="text-xs font-semibold tabular-nums">
-                          {Math.round((m.directSets / Math.max(1, m.targetDirectSets)) * 100)}% of {m.targetDirectSets}
-                        </p>
+                    <button
+                      type="button"
+                      onclick={() => openRegionBreakdown(m)}
+                      onmouseenter={(e) => showRegionHover(m, e)}
+                      onmouseleave={() => (hoverPreview = null)}
+                      aria-haspopup="dialog"
+                      aria-expanded={activeRegionMuscle?.muscle === m.muscle}
+                      class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] hover:border-sky-400/60 transition text-right cursor-pointer shrink-0"
+                    >
+                      <span class="text-xs font-bold tabular-nums text-sky-400">{m.directSets}d</span>
+                      <span class="text-[10px] text-[var(--text-subtle)] mx-0.5">/</span>
+                      <span class="text-xs font-bold tabular-nums text-emerald-400">{m.effectiveSets}e</span>
+                      {#if m.regions.length > 0}
+                        <span class="ml-1 text-[9px] text-[var(--text-subtle)]">▾</span>
                       {/if}
-                      <p class="text-[10px] text-[var(--text-subtle)]">
-                        {m.regions.length > 0 ? (expandedMuscles[m.muscle] ? 'Hide regions ▲' : 'Regions ▼') : 'No sub-regions'}
-                      </p>
-                    </div>
-                  </button>
-                  {#if expandedMuscles[m.muscle] && m.regions.length > 0}
-                    <div transition:slide={{ duration: 160 }} class="mt-2.5 pt-2.5 border-t border-[var(--border)]/60 space-y-1.5">
-                      {#each m.regions as reg (reg.region)}
-                        <div class="flex items-center justify-between text-[11px] rounded-lg bg-[var(--bg-card)]/70 px-2.5 py-1.5">
-                          <span class="font-medium text-[var(--text-muted)]">{reg.label}</span>
-                          <span class="tabular-nums font-semibold">
-                            <span class="text-sky-400">{reg.directSets}d</span>
-                            <span class="text-[var(--text-subtle)] mx-1">·</span>
-                            <span class="text-emerald-400">{reg.effectiveSets}e</span>
-                          </span>
-                        </div>
-                      {/each}
+                    </button>
+                  </div>
+                  {#if m.targetDirectSets !== null && targetPct !== null}
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                        <span>Target {m.targetDirectSets} direct</span>
+                        <span class="tabular-nums font-semibold">{targetPct}%</span>
+                      </div>
+                      <div class="h-1.5 w-full rounded-full bg-[var(--bg-card)] overflow-hidden">
+                        <div class="h-full rounded-full bg-emerald-500 transition-[width] duration-300" style:width="{targetPct}%"></div>
+                      </div>
                     </div>
                   {/if}
                 </div>
               {:else}
-                <p class="text-xs text-[var(--text-muted)]">No muscle sets recorded for this filter.</p>
+                <p class="text-xs text-[var(--text-muted)] col-span-full">No muscle sets recorded for this filter.</p>
               {/each}
             </div>
           </section>
         {:else if card.id === 'volume_trend'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h2 class="text-sm font-bold">Progression Trend</h2>
               <div class="inline-flex rounded-xl border border-[var(--border)] p-0.5 text-[10px]">
@@ -685,7 +720,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'intensity_analysis'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold">Intensity &amp; Effort</h2>
               <span class="text-[11px] text-[var(--text-muted)]">
@@ -712,7 +747,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             </div>
           </section>
         {:else if card.id === 'intensity_scatter'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-2.5 {cardSpanClass(card.id)}">
             <h2 class="text-sm font-bold">Relative Load (% e1RM) vs Reps</h2>
             {#await scatterMod}
               <div class="h-44 rounded-xl bg-[var(--bg-elevated)] animate-pulse"></div>
@@ -721,7 +756,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'rep_range_distribution'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-2.5 {cardSpanClass(card.id)}">
             <h2 class="text-sm font-bold">Rep Range Distribution</h2>
             {#await distMod}
               <div class="h-32 rounded-xl bg-[var(--bg-elevated)] animate-pulse"></div>
@@ -730,7 +765,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'consistency_heatmap'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-3 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold">Consistency &amp; Adherence</h2>
               {#if snapshot.consistency.adherencePct !== null}
@@ -751,7 +786,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/await}
           </section>
         {:else if card.id === 'performance_summary'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-2.5 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold">Performance &amp; Progression</h2>
               <a href={resolve('/workout/history')} class="text-[11px] text-[var(--accent)] font-semibold">
@@ -779,7 +814,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
             {/if}
           </section>
         {:else if card.id === 'specialization_progress'}
-          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
+          <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-2 {cardSpanClass(card.id)}">
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold">Specialization Progress</h2>
               <a href={resolve('/training')} class="text-[11px] text-[var(--accent)] font-semibold">
@@ -807,8 +842,120 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
         {/if}
       {/if}
     {/each}
+    </div>
   {/if}
 </div>
+
+<!-- Desktop Hover Quick Preview (unclipped fixed portal) -->
+{#if hoverPreview && !activeRegionMuscle}
+  {@const m = hoverPreview.muscle}
+  <div
+    transition:fade={{ duration: 100 }}
+    style:left="{hoverPreview.x}px"
+    style:top="{hoverPreview.y}px"
+    class="fixed z-50 w-64 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 shadow-2xl pointer-events-none space-y-1.5"
+  >
+    <div class="flex items-center justify-between text-xs">
+      <span class="font-bold">{m.label}</span>
+      <span class="tabular-nums text-[11px] text-[var(--text-muted)]">{m.directSets}d · {m.effectiveSets}e</span>
+    </div>
+    {#if m.regions.length > 0}
+      {#each m.regions as reg (reg.region)}
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-[var(--text-muted)]">{reg.label}</span>
+          <span class="tabular-nums font-semibold">{reg.directSets}d ({Math.round((reg.directSets / Math.max(1, m.directSets)) * 100)}%)</span>
+        </div>
+      {/each}
+    {:else}
+      <p class="text-[11px] text-[var(--text-subtle)]">No regional targeting attributed.</p>
+    {/if}
+  </div>
+{/if}
+
+<!-- Interactive Regional Breakdown Sheet/Popover -->
+{#if activeRegionMuscle}
+  {@const m = activeRegionMuscle}
+  {@const attributedDirect = m.regions.reduce((s, r) => s + r.directSets, 0)}
+  {@const unassignedDirect = Math.max(0, m.directSets - attributedDirect)}
+  <div
+    class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    aria-label="{m.label} regional breakdown"
+    onkeydown={(e) => {
+      if (e.key === 'Escape') activeRegionMuscle = null;
+    }}
+  >
+    <button type="button" class="fixed inset-0 bg-black/60" onclick={() => (activeRegionMuscle = null)} aria-label="Close"></button>
+    <div
+      transition:fly={{ y: 120, duration: 180 }}
+      class="relative z-10 w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 pb-6 pb-safe shadow-2xl space-y-4"
+    >
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-subtle)]">Regional Attribution</p>
+          <h2 class="text-base font-bold">{m.label}</h2>
+        </div>
+        <button
+          type="button"
+          onclick={() => (activeRegionMuscle = null)}
+          class="h-8 w-8 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+          aria-label="Close"
+        >
+          <Icon name="x" size={16} />
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5">
+          <p class="text-[10px] text-[var(--text-subtle)]">Direct</p>
+          <p class="text-base font-bold tabular-nums text-sky-400">{m.directSets}</p>
+        </div>
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5">
+          <p class="text-[10px] text-[var(--text-subtle)]">Indirect (0.5×)</p>
+          <p class="text-base font-bold tabular-nums text-[var(--text-muted)]">{m.indirectSets}</p>
+        </div>
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5">
+          <p class="text-[10px] text-[var(--text-subtle)]">Effective</p>
+          <p class="text-base font-bold tabular-nums text-emerald-400">{m.effectiveSets}</p>
+        </div>
+      </div>
+
+      {#if m.regions.length === 0}
+        <p class="text-xs text-[var(--text-muted)] py-2">
+          Logged exercises for {m.label} do not specify supported regional targeting. Sets remain unassigned rather than fabricated.
+        </p>
+      {:else}
+        <div class="space-y-2.5">
+          {#each m.regions as reg (reg.region)}
+            {@const sharePct = m.directSets > 0 ? Math.round((reg.directSets / m.directSets) * 100) : 0}
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold">{reg.label}</span>
+                <span class="tabular-nums text-[var(--text-muted)]">
+                  <strong class="text-sky-400">{reg.directSets}d</strong> ·
+                  <strong class="text-emerald-400">{reg.effectiveSets}e</strong>
+                  <span class="text-[11px] text-[var(--text-subtle)] ml-1">({sharePct}%)</span>
+                </span>
+              </div>
+              <div class="h-2 w-full rounded-full bg-[var(--bg-card)] overflow-hidden">
+                <div class="h-full rounded-full bg-sky-400" style:width="{sharePct}%"></div>
+              </div>
+            </div>
+          {/each}
+          {#if unassignedDirect > 0}
+            {@const unPct = Math.round((unassignedDirect / Math.max(1, m.directSets)) * 100)}
+            <div class="flex items-center justify-between text-[11px] pt-1 border-t border-[var(--border)]/60 text-[var(--text-subtle)]">
+              <span>Unassigned / general</span>
+              <span class="tabular-nums">{unassignedDirect}d ({unPct}%)</span>
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
 
 <!-- Filter Drawer -->
 {#if filterOpen}
