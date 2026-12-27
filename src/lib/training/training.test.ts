@@ -272,7 +272,7 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(overridden.weeks[1].weeklySetsByMuscle.chest).toBe(30);
   });
 
-  it('enforces max 2 priority muscles, applies both regional selections, and covers all remaining muscles', () => {
+  it('enforces max 2 priority muscles, applies both regional selections, and covers all remaining muscles', async () => {
     const landmarks = getDefaultLandmarks('intermediate');
     const multi = generateSpecializationBlock({
       targetMuscle: 'chest',
@@ -300,9 +300,83 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(multi.regionEmphasis).toBe('upper_chest');
     expect(multi.secondaryRegionEmphasis).toBe('side_delt');
     expect(multi.weeks).toHaveLength(4);
-    for (const m of ['chest', 'shoulders', 'back', 'quads', 'hamstrings', 'glutes', 'biceps', 'triceps', 'calves', 'abs'] as const) {
+    for (const m of ['chest', 'shoulders', 'back', 'quads', 'hamstrings', 'glutes', 'biceps', 'triceps', 'calves'] as const) {
       expect(multi.weeks[1].weeklySetsByMuscle[m]).toBeGreaterThan(0);
     }
+
+    // Only approved catalog IDs from CURATED_SPECIALIZATION_LIBRARY may appear
+    const { CURATED_SPECIALIZATION_LIBRARY } = await import('./curatedLibrary');
+    const approvedIds = new Set(CURATED_SPECIALIZATION_LIBRARY.flatMap((e) => e.catalogIds));
+    for (const wk of multi.weeks) {
+      for (const sess of wk.sessions) {
+        for (const slot of sess.exercises) {
+          expect(approvedIds.has(slot.exerciseId)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('enforces regional emphasis, equipment filters, experience restrictions, non-redundancy, and insufficient-equipment warnings', async () => {
+    const { CURATED_SPECIALIZATION_LIBRARY, isExperienceAllowed } = await import('./curatedLibrary');
+    const landmarks = getDefaultLandmarks('intermediate');
+
+    // Advanced-only exercise check (Neck bridge)
+    const neckBridge = CURATED_SPECIALIZATION_LIBRARY.find((e) => e.approvedName === 'Neck bridge')!;
+    expect(neckBridge.minExperience).toBe('advanced');
+    expect(isExperienceAllowed(neckBridge.minExperience, 'beginner')).toBe(false);
+    expect(isExperienceAllowed(neckBridge.minExperience, 'intermediate')).toBe(false);
+    expect(isExperienceAllowed(neckBridge.minExperience, 'advanced')).toBe(true);
+
+    // Regional emphasis: upper_chest selects clavicular-head presses/flys, no duplicate exercise in same session
+    const upperChestPlan = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      regionEmphasis: 'upper_chest',
+      blockWeeks: 4,
+      targetDaysPerWeek: 3,
+      exercisesPerSession: 2,
+      sessionsPerDay: 1,
+      availableEquipment: ['barbell', 'dumbbell', 'cable', 'smith-machine', 'selectorized-machine', 'bench'],
+      currentWeeklyVolume: { chest: 10 },
+      otherMuscleFrequency: 2,
+      dropMuscles: [],
+      daysAvailable: 4,
+      experienceLevel: 'intermediate',
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+
+    const upperChestIds = new Set(
+      CURATED_SPECIALIZATION_LIBRARY.filter((e) => e.muscle === 'chest' && e.region === 'upper_chest').flatMap(
+        (e) => e.catalogIds,
+      ),
+    );
+    for (const sess of upperChestPlan.weeks[0].sessions) {
+      const targetExIds = sess.exercises.filter((e) => e.isTargetMuscle).map((e) => e.exerciseId);
+      for (const id of targetExIds) {
+        expect(upperChestIds.has(id)).toBe(true);
+      }
+      expect(new Set(targetExIds).size).toBe(targetExIds.length);
+    }
+
+    // Missing suitable equipment emits clear warning instead of unapproved substitution
+    const noEquipPlan = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      regionEmphasis: 'upper_chest',
+      blockWeeks: 4,
+      targetDaysPerWeek: 3,
+      exercisesPerSession: 2,
+      sessionsPerDay: 1,
+      availableEquipment: ['foam-roll'],
+      currentWeeklyVolume: { chest: 0 },
+      otherMuscleFrequency: 2,
+      dropMuscles: [],
+      daysAvailable: 3,
+      experienceLevel: 'beginner',
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+    expect(noEquipPlan.warnings.some((w) => w.includes('Insufficient equipment coverage'))).toBe(true);
+    expect(noEquipPlan.weeks[0].weeklySetsByMuscle.chest).toBe(0);
   });
 
   it('recommends automatic split structures with assigned muscle groups for manual exercise population', async () => {

@@ -320,6 +320,7 @@
       minutesPerSession,
       preferredExerciseIds,
       weakPointNotes,
+      experienceLevel: expLevel,
       landmarks,
       catalog: liftingState.allExercises,
     });

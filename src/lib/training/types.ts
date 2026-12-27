@@ -111,6 +111,7 @@ export interface SpecializationInput {
   minutesPerSession?: number;
   preferredExerciseIds?: string[];
   weakPointNotes?: string;
+  experienceLevel?: ExperienceLevel;
   landmarks: VolumeLandmarkMap;
   catalog: ExerciseRecord[];
   recentFeedback?: MuscleFeedbackInput[];

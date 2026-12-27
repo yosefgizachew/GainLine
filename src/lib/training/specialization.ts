@@ -1,6 +1,13 @@
 import type { ExerciseRecord, MuscleSlug } from '#lib/exercises/types';
+import {
+  CURATED_SPECIALIZATION_LIBRARY,
+  type CuratedExerciseEntry,
+  isEquipmentCompatible,
+  isExperienceAllowed,
+} from './curatedLibrary';
 import type {
   BlockEndSummary,
+  ExperienceLevel,
   PlannedExerciseSlot,
   PlannedSession,
   PlannedWeek,
@@ -12,41 +19,105 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function pickExercisesForMuscle(
+export interface CuratedCandidate {
+  entry: CuratedExerciseEntry;
+  exercise: ExerciseRecord;
+}
+
+function normalizeRegionForCurated(muscle: MuscleSlug, region?: string): string | undefined {
+  if (!region) return undefined;
+  if (muscle === 'chest' && region === 'lower_chest') return 'mid_chest';
+  if (muscle === 'back' && region === 'traps') return 'upper_traps';
+  return region;
+}
+
+function isCatalogExerciseEquipmentCompatible(
+  exercise: ExerciseRecord,
+  availableEquipment: Set<string>,
+): boolean {
+  if (availableEquipment.size === 0) return true;
+  if (isEquipmentCompatible(exercise.equipment, availableEquipment)) return true;
+  if (
+    availableEquipment.has('smith-machine') &&
+    exercise.name.toLowerCase().includes('smith')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Retrieves ONLY approved exercises from CURATED_SPECIALIZATION_LIBRARY,
+ * filtered by region (when selected), available equipment, and experience level,
+ * preserving the supplied preference order.
+ */
+export function getApprovedExercisesForMuscle(
   catalog: ExerciseRecord[],
   muscle: MuscleSlug,
   availableEquipment: Set<string>,
-  count: number,
+  experienceLevel: ExperienceLevel,
   regionEmphasis?: string,
-  preferredIds?: Set<string>,
-): ExerciseRecord[] {
-  const usable = catalog.filter(
-    (ex) =>
-      ex.primary_muscle === muscle &&
-      (availableEquipment.size === 0 || ex.equipment.some((eq) => availableEquipment.has(eq))),
-  );
+): CuratedCandidate[] {
+  const byId = new Map(catalog.map((e) => [e.id, e]));
+  const normRegion = normalizeRegionForCurated(muscle, regionEmphasis);
 
-  // Priority: region match -> compound before fatiguing isolation -> user's preferred/logged lifts -> popularity
-  const sorted = [...usable].sort((a, b) => {
-    if (regionEmphasis) {
-      const aMatch = a.region_emphasis === regionEmphasis ? 0 : 1;
-      const bMatch = b.region_emphasis === regionEmphasis ? 0 : 1;
-      if (aMatch !== bMatch) return aMatch - bMatch;
-    }
-    if (a.mechanic !== b.mechanic) return a.mechanic === 'compound' ? -1 : 1;
-    if (preferredIds && preferredIds.size > 0) {
-      const aPref = preferredIds.has(a.id) ? 0 : 1;
-      const bPref = preferredIds.has(b.id) ? 0 : 1;
-      if (aPref !== bPref) return aPref - bPref;
-    }
-    return a.popularity_rank - b.popularity_rank;
-  });
+  const entries = CURATED_SPECIALIZATION_LIBRARY.filter((entry) => {
+    if (entry.muscle !== muscle) return false;
+    if (normRegion && entry.region !== normRegion) return false;
+    if (!isExperienceAllowed(entry.minExperience, experienceLevel)) return false;
+    return entry.catalogIds.length > 0;
+  }).sort((a, b) => a.rank - b.rank);
 
-  if (sorted.length === 0) return [];
-  const picked: ExerciseRecord[] = [];
-  for (let i = 0; i < count; i += 1) {
-    picked.push(sorted[i % sorted.length]);
+  const out: CuratedCandidate[] = [];
+  const seenExIds = new Set<string>();
+
+  for (const entry of entries) {
+    for (const cid of entry.catalogIds) {
+      if (seenExIds.has(cid)) continue;
+      const ex = byId.get(cid);
+      if (!ex) continue;
+      if (!isCatalogExerciseEquipmentCompatible(ex, availableEquipment)) continue;
+      seenExIds.add(cid);
+      out.push({ entry, exercise: ex });
+      break; // take best matching catalog variant for this curated slot
+    }
   }
+
+  return out;
+}
+
+/**
+ * Selects a balanced non-redundant combination of curated exercises for a session,
+ * avoiding duplicate overlapGroups in the same workout.
+ */
+function pickNonOverlappingForSession(
+  candidates: CuratedCandidate[],
+  count: number,
+  dayOffset: number,
+): CuratedCandidate[] {
+  if (candidates.length === 0) return [];
+  const picked: CuratedCandidate[] = [];
+  const usedOverlap = new Set<string>();
+  const usedIds = new Set<string>();
+
+  // First pass: prefer distinct overlapGroups starting from rotated offset
+  for (let i = 0; i < candidates.length && picked.length < count; i += 1) {
+    const c = candidates[(dayOffset + i) % candidates.length];
+    if (usedIds.has(c.exercise.id)) continue;
+    if (usedOverlap.has(c.entry.overlapGroup)) continue;
+    usedOverlap.add(c.entry.overlapGroup);
+    usedIds.add(c.exercise.id);
+    picked.push(c);
+  }
+
+  // Second pass: if fewer distinct overlapGroups exist than requested count, fill without duplicating exercise ID
+  for (let i = 0; i < candidates.length && picked.length < count; i += 1) {
+    const c = candidates[(dayOffset + i) % candidates.length];
+    if (usedIds.has(c.exercise.id)) continue;
+    usedIds.add(c.exercise.id);
+    picked.push(c);
+  }
+
   return picked;
 }
 
@@ -58,13 +129,26 @@ const SYNERGIST_MAP: Partial<Record<MuscleSlug, MuscleSlug[]>> = {
   hamstrings: ['glutes', 'back'],
 };
 
+const ALL_MAINTENANCE_MUSCLES: MuscleSlug[] = [
+  'chest',
+  'back',
+  'shoulders',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'biceps',
+  'triceps',
+  'calves',
+  'adductors',
+  'abductors',
+];
+
 /**
- * Generates a 4–8 week specialization block with:
- * - Target muscle trained first in its sessions, highest-priority compound first.
- * - Week 1 lower set count (default 2 sets/exercise) ramping to 3+ sets, capped at MRV unless overridden.
- * - Non-target muscles maintained at MV–MEV volume (excluding dropped muscles) and scheduled to avoid recovery overlap.
- * - AM / PM 2-sessions-a-day scheduling when sessionsPerDay === 2.
- * - Optional final deload week (~50% volume, higher RIR).
+ * Generates a 4–8 week specialization block strictly from CURATED_SPECIALIZATION_LIBRARY:
+ * - Max 2 priority muscles (1 primary + optional 1 secondary), each with independent region emphasis.
+ * - Filters by available equipment and experience level; never silently substitutes unapproved exercises.
+ * - Avoids redundant overlapGroup exercises in the same workout.
+ * - Maintains all remaining non-dropped muscles across the weekly schedule.
  */
 export function generateSpecializationBlock(input: SpecializationInput): SpecializationPlan {
   const blockWeeks = clamp(Math.round(input.blockWeeks), 4, 8);
@@ -75,8 +159,8 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
   const startSets = clamp(Math.round(input.startingSetsPerExercise ?? 2), 1, 5);
   const progSets = clamp(Math.round(input.progressionSetsPerExercise ?? 3), 1, 6);
   const allowOverMrv = input.allowOverMrvOverride ?? false;
+  const experienceLevel: ExperienceLevel = input.experienceLevel ?? 'intermediate';
   const eqSet = new Set(input.availableEquipment);
-  const prefSet = new Set(input.preferredExerciseIds ?? []);
   const dropSet = new Set(input.dropMuscles ?? []);
 
   const rawPriority: MuscleSlug[] =
@@ -85,7 +169,6 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
       : input.secondaryMuscle && input.secondaryMuscle !== input.targetMuscle
         ? [input.targetMuscle, input.secondaryMuscle]
         : [input.targetMuscle];
-  // Enforce max 2 priority muscles per mesocycle (1 primary + optional 1 secondary)
   const priorityMuscles: MuscleSlug[] = [...new Set(rawPriority)].slice(0, 2);
   const primaryTarget = priorityMuscles[0];
   const secondaryTarget = priorityMuscles[1] ?? null;
@@ -124,7 +207,7 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
     alternatives.push('Run a 1-week deload or switch to lower-joint-stress machine/cable variations.');
   }
 
-  const priorityPools = new Map<MuscleSlug, ExerciseRecord[]>();
+  const priorityPools = new Map<MuscleSlug, CuratedCandidate[]>();
   for (const pm of priorityMuscles) {
     const region =
       pm === primaryTarget
@@ -132,41 +215,32 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         : pm === secondaryTarget
           ? input.secondaryRegionEmphasis
           : undefined;
-    priorityPools.set(
+    const pool = getApprovedExercisesForMuscle(
+      input.catalog,
       pm,
-      pickExercisesForMuscle(
-        input.catalog,
-        pm,
-        eqSet,
-        Math.max(targetDaysPerWeek * exercisesPerSession, 6),
-        region,
-        prefSet,
-      ),
+      eqSet,
+      experienceLevel,
+      region,
     );
+    if (pool.length === 0) {
+      warnings.push(
+        `Insufficient equipment coverage for ${pm}${region ? ` (${region.replaceAll('_', ' ')})` : ''} in the approved specialization library.`,
+      );
+      alternatives.push(
+        `Enable additional equipment or choose a different regional emphasis for ${pm}.`,
+      );
+    }
+    priorityPools.set(pm, pool);
   }
 
   const prioritySet = new Set<MuscleSlug>(priorityMuscles);
-  const synergists = new Set<MuscleSlug>();
-  for (const pm of priorityMuscles) {
-    for (const syn of SYNERGIST_MAP[pm] ?? []) {
-      if (!prioritySet.has(syn)) synergists.add(syn);
-    }
-  }
-  const ALL_MAINTENANCE_MUSCLES: MuscleSlug[] = [
-    'chest',
-    'back',
-    'shoulders',
-    'quads',
-    'hamstrings',
-    'glutes',
-    'biceps',
-    'triceps',
-    'calves',
-    'abs',
-  ];
   const maintenanceMuscles: MuscleSlug[] = ALL_MAINTENANCE_MUSCLES.filter(
     (m) => !prioritySet.has(m) && !dropSet.has(m),
   );
+  const maintPools = new Map<MuscleSlug, CuratedCandidate[]>();
+  for (const mm of maintenanceMuscles) {
+    maintPools.set(mm, getApprovedExercisesForMuscle(input.catalog, mm, eqSet, experienceLevel));
+  }
 
   const targetDaySet = new Set<number>();
   for (let i = 0; i < targetDaysPerWeek; i += 1) {
@@ -206,18 +280,31 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
 
     for (let day = 1; day <= daysAvailable; day += 1) {
       const isTargetDay = targetDaySet.has(day);
-      const nextDayIsTarget = targetDaySet.has(day + 1);
       const targetSlots: PlannedExerciseSlot[] = [];
       const maintSlots: PlannedExerciseSlot[] = [];
 
       if (isTargetDay) {
         targetDayCounter += 1;
         const slotsLeftOnRemainingDays = (targetDaysPerWeek - targetDayCounter + 1) * exercisesPerSession;
+        const usedOverlapToday = new Set<string>();
+        const usedExToday = new Set<string>();
+
         for (let eIdx = 0; eIdx < exercisesPerSession; eIdx += 1) {
           const pm = priorityMuscles[(targetDayCounter + eIdx - 1) % priorityMuscles.length];
           const pool = priorityPools.get(pm) ?? [];
           if (pool.length === 0) continue;
-          const ex = pool[(targetDayCounter * exercisesPerSession + eIdx) % pool.length];
+
+          const nonOverlapping = pool.filter(
+            (c) => !usedOverlapToday.has(c.entry.overlapGroup) && !usedExToday.has(c.exercise.id),
+          );
+          const nonDup = pool.filter((c) => !usedExToday.has(c.exercise.id));
+          const pickFrom = nonOverlapping.length > 0 ? nonOverlapping : nonDup.length > 0 ? nonDup : pool;
+          const chosen = pickFrom[(targetDayCounter - 1 + eIdx) % pickFrom.length];
+          if (!chosen) continue;
+
+          usedOverlapToday.add(chosen.entry.overlapGroup);
+          usedExToday.add(chosen.exercise.id);
+
           const avgRemaining = Math.max(
             1,
             Math.round(remainingTargetSets / Math.max(1, slotsLeftOnRemainingDays - eIdx)),
@@ -227,17 +314,18 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
             remainingTargetSets -= sets;
             weeklySetsByMuscle[pm] = (weeklySetsByMuscle[pm] ?? 0) + sets;
             targetSlots.push({
-              exerciseId: ex.id,
-              exerciseName: ex.name,
+              exerciseId: chosen.exercise.id,
+              exerciseName: chosen.exercise.name,
               muscle: pm,
               sets,
-              repRange: ex.mechanic === 'compound' ? [6, 10] : [10, 15],
+              repRange: chosen.exercise.mechanic === 'compound' ? [6, 10] : [10, 15],
               targetRir,
               isTargetMuscle: true,
             });
           }
         }
-        // Guarantee highest-priority compound first in session
+
+        // Compounds before isolations
         targetSlots.sort((a, b) => {
           const exA = input.catalog.find((c) => c.id === a.exerciseId);
           const exB = input.catalog.find((c) => c.id === b.exerciseId);
@@ -248,23 +336,22 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         });
       }
 
-      // Distribute ALL non-priority maintenance muscles across the week so none are omitted
+      // Distribute all non-priority maintenance muscles across the week from approved library
       const maintPerDay = Math.max(1, Math.ceil(maintenanceMuscles.length / daysAvailable));
       const dayMaintStart = (day - 1) * maintPerDay;
       for (let mOffset = 0; mOffset < maintPerDay; mOffset += 1) {
         const idx = dayMaintStart + mOffset;
         if (idx >= maintenanceMuscles.length) break;
         const maintPick = maintenanceMuscles[idx];
-        const maintEx = pickExercisesForMuscle(input.catalog, maintPick, eqSet, 1, undefined, prefSet)[0];
-        if (maintEx) {
+        const pool = maintPools.get(maintPick) ?? [];
+        const picked = pickNonOverlappingForSession(pool, 1, day - 1)[0];
+        if (picked) {
           const lm = input.landmarks[maintPick];
-          const maintSets = isDeload
-            ? 1
-            : clamp(Math.round(lm.mv), 2, 4);
+          const maintSets = isDeload ? 1 : clamp(Math.round(lm.mv), 2, 4);
           weeklySetsByMuscle[maintPick] = (weeklySetsByMuscle[maintPick] ?? 0) + maintSets;
           maintSlots.push({
-            exerciseId: maintEx.id,
-            exerciseName: maintEx.name,
+            exerciseId: picked.exercise.id,
+            exerciseName: picked.exercise.name,
             muscle: maintPick,
             sets: maintSets,
             repRange: [8, 12],
@@ -278,7 +365,7 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         sessions.push({
           dayIndex: day,
           sessionIndex: 1,
-          label: isDeload ? `Day ${day} AM (Deload)` : `Day ${day} AM (${input.targetMuscle})`,
+          label: isDeload ? `Day ${day} AM (Deload)` : `Day ${day} AM (${primaryTarget})`,
           exercises: targetSlots,
         });
         sessions.push({
@@ -296,7 +383,7 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
             label: isDeload
               ? `Day ${day} (Deload)`
               : isTargetDay
-                ? `Day ${day} (${input.targetMuscle} focus)`
+                ? `Day ${day} (${primaryTarget} focus)`
                 : `Day ${day} (Maintenance)`,
             exercises: combined,
           });
