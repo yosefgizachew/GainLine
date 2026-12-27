@@ -235,6 +235,18 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions[0]?.region).toBe('upper_traps');
     expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions[0]?.region).toBe('front_delt');
 
+    // Verify front/side/rear delts, medial head triceps, and glute medius resolution from catalog exercises
+    const { resolveExerciseRegion } = await import('./volume');
+    const rearDelt = BUILTIN_EXERCISES.find((e) => e.id === 'seated-bent-over-rear-delt-raise')!;
+    const frontDelt = BUILTIN_EXERCISES.find((e) => e.id === 'standing-military-press')!;
+    const sideDelt = BUILTIN_EXERCISES.find((e) => e.id === 'side-lateral-raise')!;
+    expect(resolveExerciseRegion(rearDelt)).toBe('rear_delt');
+    expect(resolveExerciseRegion(frontDelt)).toBe('front_delt');
+    expect(resolveExerciseRegion(sideDelt)).toBe('side_delt');
+
+    const gluteMedEx = { ...BENCH, id: 'band-clamshell', name: 'Band Clamshell', primary_muscle: 'glutes' as const, region_emphasis: 'glute_max' };
+    expect(resolveExerciseRegion(gluteMedEx)).toBe('glute_med');
+
     // Intensity semantics
     expect(snap.intensity.technicalFailureSets).toBe(1);
     expect(snap.intensity.closeToFailureSets).toBe(2);

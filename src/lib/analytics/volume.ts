@@ -119,6 +119,82 @@ export function resolveExerciseRegion(exercise: ExerciseRecord): string | null {
     return curatedRegion;
   }
 
+  const name = exercise.name.toLowerCase();
+  if (exercise.primary_muscle === 'shoulders') {
+    if (name.includes('rear') || name.includes('face pull') || name.includes('reverse')) {
+      return 'rear_delt';
+    }
+    if (
+      name.includes('front') ||
+      name.includes('shoulder press') ||
+      name.includes('military press') ||
+      name.includes('overhead press') ||
+      name.includes('arnold') ||
+      name.includes('push press') ||
+      name.includes('landmine')
+    ) {
+      return 'front_delt';
+    }
+    if (name.includes('lateral') || name.includes('side raise') || name.includes('upright')) {
+      return 'side_delt';
+    }
+  } else if (exercise.primary_muscle === 'biceps') {
+    if (name.includes('hammer') || name.includes('reverse') || name.includes('zottman')) {
+      return 'brachialis';
+    }
+    if (name.includes('incline') || name.includes('drag') || name.includes('bayesian')) {
+      return 'long_head';
+    }
+    if (name.includes('preacher') || name.includes('concentration') || name.includes('spider')) {
+      return 'short_head';
+    }
+  } else if (exercise.primary_muscle === 'triceps') {
+    if (
+      name.includes('overhead') ||
+      name.includes('katana') ||
+      name.includes('skull') ||
+      name.includes('lying triceps') ||
+      name.includes('french press') ||
+      name.includes('one-arm') ||
+      name.includes('single-arm')
+    ) {
+      return 'long_head_triceps';
+    }
+    if (name.includes('reverse-grip') || name.includes('underhand') || name.includes('medial')) {
+      return 'medial_head';
+    }
+    if (
+      name.includes('pushdown') ||
+      name.includes('jm press') ||
+      name.includes('close-grip') ||
+      name.includes('dip') ||
+      name.includes('kickback')
+    ) {
+      return 'lateral_head';
+    }
+  } else if (exercise.primary_muscle === 'glutes') {
+    if (name.includes('minimus')) return 'glute_min';
+    if (
+      name.includes('abduct') ||
+      name.includes('clamshell') ||
+      name.includes('monster walk') ||
+      name.includes('band walk') ||
+      name.includes('fire hydrant') ||
+      name.includes('side-lying')
+    ) {
+      return 'glute_med';
+    }
+    if (
+      name.includes('hip thrust') ||
+      name.includes('glute bridge') ||
+      name.includes('kickback') ||
+      name.includes('pull-through') ||
+      name.includes('deadlift')
+    ) {
+      return 'glute_max';
+    }
+  }
+
   const raw = exercise.region_emphasis?.trim();
   if (raw && raw !== 'general' && validRegions.has(raw)) {
     return raw;

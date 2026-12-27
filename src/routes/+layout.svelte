@@ -248,7 +248,7 @@ const showNav = $derived(
           Offline mode — changes are saved locally and will sync when back online.
         </div>
       {/if}
-      <main class="mx-auto {isAnalyticsRoute ? 'max-w-7xl px-4 sm:px-6 lg:px-8' : 'max-w-lg px-4'} pt-4 {showNav ? 'pb-28' : 'pb-10'}">
+      <main class="mx-auto {isAnalyticsRoute ? 'max-w-[1520px] px-4 sm:px-6 lg:px-8 2xl:px-10' : 'max-w-lg px-4'} pt-4 {showNav ? 'pb-28' : 'pb-10'}">
         {@render children()}
       </main>
       {#if showNav}

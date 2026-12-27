@@ -10,6 +10,7 @@ import {
   buildAnalyticsPrintHtml,
   computeCachedAnalyticsSnapshot,
   createEmptyFilter,
+  formatRegionLabel,
   type GlobalPeriod,
   getMondayIso,
   getSundayIso,
@@ -143,6 +144,29 @@ const snapshot = $derived.by(() => {
     },
   );
 });
+
+function getSupportedRegionsForMuscle(m: MuscleVolumeMetric) {
+  const meta = MUSCLE_GROUPS.find((g) => g.slug === m.muscle);
+  const bySlug = new Map(m.regions.map((r) => [r.region, r]));
+  const ordered = (meta?.regions ?? []).map((slug) => {
+    const hit = bySlug.get(slug);
+    return (
+      hit ?? {
+        region: slug,
+        label: formatRegionLabel(slug),
+        directSets: 0,
+        effectiveSets: 0,
+        volumeKg: 0,
+      }
+    );
+  });
+  for (const r of m.regions) {
+    if (!ordered.some((o) => o.region === r.region)) {
+      ordered.push(r);
+    }
+  }
+  return ordered.sort((a, b) => b.directSets - a.directSets);
+}
 
 function openRegionBreakdown(m: MuscleVolumeMetric) {
   hoverPreview = null;
@@ -877,6 +901,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
   {@const m = activeRegionMuscle}
   {@const attributedDirect = m.regions.reduce((s, r) => s + r.directSets, 0)}
   {@const unassignedDirect = Math.max(0, m.directSets - attributedDirect)}
+  {@const supportedRegions = getSupportedRegionsForMuscle(m)}
   <div
     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     role="dialog"
@@ -922,17 +947,17 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
         </div>
       </div>
 
-      {#if m.regions.length === 0}
+      {#if supportedRegions.length === 0}
         <p class="text-xs text-[var(--text-muted)] py-2">
           Logged exercises for {m.label} do not specify supported regional targeting. Sets remain unassigned rather than fabricated.
         </p>
       {:else}
-        <div class="space-y-2.5">
-          {#each m.regions as reg (reg.region)}
+        <div class="space-y-2.5 max-h-[45vh] overflow-y-auto pr-0.5">
+          {#each supportedRegions as reg (reg.region)}
             {@const sharePct = m.directSets > 0 ? Math.round((reg.directSets / m.directSets) * 100) : 0}
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold">{reg.label}</span>
+                <span class="font-semibold {reg.directSets === 0 ? 'text-[var(--text-subtle)]' : ''}">{reg.label}</span>
                 <span class="tabular-nums text-[var(--text-muted)]">
                   <strong class="text-sky-400">{reg.directSets}d</strong> ·
                   <strong class="text-emerald-400">{reg.effectiveSets}e</strong>
@@ -940,7 +965,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
                 </span>
               </div>
               <div class="h-2 w-full rounded-full bg-[var(--bg-card)] overflow-hidden">
-                <div class="h-full rounded-full bg-sky-400" style:width="{sharePct}%"></div>
+                <div class="h-full rounded-full bg-sky-400 transition-[width] duration-300" style:width="{sharePct}%"></div>
               </div>
             </div>
           {/each}
