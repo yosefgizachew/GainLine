@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_EXERCISES, type WorkoutRecord, type WorkoutSetRecord } from '#lib/exercises/index';
 import {
+  buildExerciseSessionComparison,
   buildHistoryCards,
   computeHistoryHeaderStats,
   filterHistoryCards,
@@ -84,5 +85,31 @@ describe('Workout history grouping, pagination, filtering & stats', () => {
     const filtered = filterHistoryCards(cards, { search: 'nov' });
     expect(filtered).toHaveLength(1);
     expect(filtered[0].workout.id).toBe('w1');
+  });
+
+  it('filters by routine, exact exerciseId, date range, tracks partial reps, and computes previous-session comparisons', () => {
+    const rWorkouts: WorkoutRecord[] = [
+      { ...mkWorkout('w1', '2026-12-01', 'Push A'), routine_id: 'routine-push' },
+      { ...mkWorkout('w2', '2026-12-10', 'Pull A'), routine_id: 'routine-pull' },
+      { ...mkWorkout('w3', '2026-12-20', 'Push A'), routine_id: 'routine-push' },
+    ];
+    const rSets: WorkoutSetRecord[] = [
+      { ...mkSet('s1', 'w1', 90, 8), completed_at: '2026-12-01T10:30:00Z', partial_reps: 2, partial_type: 'lengthened' },
+      { ...mkSet('s2', 'w2', 60, 10), completed_at: '2026-12-10T10:30:00Z', exercise_id: 'barbell-curl' },
+      { ...mkSet('s3', 'w3', 100, 8), completed_at: '2026-12-20T10:30:00Z', partial_reps: 3, partial_type: 'lengthened' },
+    ];
+
+    const cards = buildHistoryCards(rWorkouts, [], rSets, map);
+    expect(cards.find((c) => c.workout.id === 'w3')?.partialRepsCount).toBe(3);
+
+    expect(filterHistoryCards(cards, { routineId: 'routine-push' }).map((c) => c.workout.id)).toEqual(['w3', 'w1']);
+    expect(filterHistoryCards(cards, { exerciseId: 'barbell-curl' }).map((c) => c.workout.id)).toEqual(['w2']);
+    expect(filterHistoryCards(cards, { fromDate: '2026-12-05', toDate: '2026-12-15' }).map((c) => c.workout.id)).toEqual(['w2']);
+
+    const cmp = buildExerciseSessionComparison(rSets, 'barbell-bench-press-medium-grip', 'w3', 'kg');
+    expect(cmp).not.toBeNull();
+    expect(cmp?.previousBestSetLabel).toContain('+ 2p (lengthened)');
+    expect(cmp?.e1rmDeltaKg).toBeGreaterThan(0);
+    expect(cmp?.volumeDeltaKg).toBe(80);
   });
 });

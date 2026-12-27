@@ -6,8 +6,8 @@ import type {
   WorkoutRecord,
   WorkoutSetRecord,
 } from '#lib/exercises/types';
-import { addDaysIso, todayIso } from '#lib/units/convert';
-import { summarizeExerciseSessions } from './pr';
+import { addDaysIso, todayIso, type UnitSystem } from '#lib/units/convert';
+import { formatSetDisplay, summarizeExerciseSessions } from './pr';
 
 export interface HistoryCardData {
   workout: WorkoutRecord;
@@ -16,9 +16,11 @@ export interface HistoryCardData {
   durationMin: number | null;
   exerciseCount: number;
   setCount: number;
+  partialRepsCount: number;
   volumeKg: number;
   prCount: number;
   muscles: MuscleSlug[];
+  exerciseIds: string[];
   exerciseNames: string[];
 }
 
@@ -28,8 +30,21 @@ export interface HistoryFilterOptions {
   toDate?: string;
   muscle?: MuscleSlug | 'all';
   exerciseId?: string | 'all';
+  routineId?: string | 'all';
   dayIso?: string | null;
   userNames?: Record<string, string>;
+}
+
+export interface ExerciseSessionComparison {
+  workoutId: string;
+  dateIso: string;
+  currentBestE1rmKg: number;
+  previousBestE1rmKg: number | null;
+  e1rmDeltaKg: number | null;
+  currentVolumeKg: number;
+  previousVolumeKg: number | null;
+  volumeDeltaKg: number | null;
+  previousBestSetLabel: string | null;
 }
 
 export interface HistoryHeaderStats {
@@ -125,6 +140,9 @@ export function buildHistoryCards(
           .filter((s) => s.set_type !== 'warm-up' && s.weight_kg > 0 && s.reps > 0)
           .reduce((sum, s) => sum + s.weight_kg * s.reps, 0),
       );
+      const partialRepsCount = wSets
+        .filter((s) => !s.deleted_at && s.set_type !== 'warm-up')
+        .reduce((sum, s) => sum + (s.partial_reps && s.partial_reps > 0 ? s.partial_reps : 0), 0);
       const dateIso = w.started_at.slice(0, 10);
       return {
         workout: w,
@@ -133,9 +151,11 @@ export function buildHistoryCards(
         durationMin: getWorkoutDurationMinutes(w),
         exerciseCount: exIds.size,
         setCount: wSets.length,
+        partialRepsCount,
         volumeKg,
         prCount: prCountByWorkout.get(w.id) ?? 0,
         muscles: [...muscles],
+        exerciseIds: [...exIds],
         exerciseNames,
       };
     })
@@ -153,9 +173,15 @@ export function filterHistoryCards(
     if (opts.dayIso && c.dateIso !== opts.dayIso) return false;
     if (opts.fromDate && c.dateIso < opts.fromDate) return false;
     if (opts.toDate && c.dateIso > opts.toDate) return false;
+    if (opts.routineId && opts.routineId !== 'all' && c.workout.routine_id !== opts.routineId) {
+      return false;
+    }
     if (opts.muscle && opts.muscle !== 'all' && !c.muscles.includes(opts.muscle)) return false;
     if (opts.exerciseId && opts.exerciseId !== 'all') {
-      const hasEx = c.exerciseNames.some((n) => normalizeName(n).includes(normalizeName(opts.exerciseId!)));
+      const exactId = c.exerciseIds.includes(opts.exerciseId);
+      const hasEx =
+        exactId ||
+        c.exerciseNames.some((n) => normalizeName(n).includes(normalizeName(opts.exerciseId!)));
       if (!hasEx) return false;
     }
     if (tokens.length > 0) {
@@ -229,5 +255,50 @@ export function computeHistoryHeaderStats(
     workoutsThisMonth,
     totalVolumeKg,
     currentStreakWeeks: streak,
+  };
+}
+
+/**
+ * Compares an exercise's performance in `workoutId` against the immediately preceding
+ * completed session for that exercise (estimated 1RM & session volume, including partial-rep display).
+ */
+export function buildExerciseSessionComparison(
+  allSets: WorkoutSetRecord[],
+  exerciseId: string,
+  workoutId: string,
+  units: UnitSystem,
+): ExerciseSessionComparison | null {
+  const exSets = allSets.filter((s) => s.exercise_id === exerciseId && !s.deleted_at);
+  const sessions = summarizeExerciseSessions(exSets); // oldest first
+  const idx = sessions.findIndex((s) => s.workoutId === workoutId);
+  if (idx < 0) return null;
+
+  const cur = sessions[idx];
+  const prev = idx > 0 ? sessions[idx - 1] : null;
+  let previousBestSetLabel: string | null = null;
+  if (prev && prev.sets.length > 0) {
+    const working = prev.sets.filter((s) => s.set_type !== 'warm-up' && (s.reps > 0 || s.weight_kg > 0));
+    const best = (working.length > 0 ? working : prev.sets).reduce((a, b) =>
+      b.weight_kg * Math.max(1, b.reps) > a.weight_kg * Math.max(1, a.reps) ? b : a,
+    );
+    previousBestSetLabel = formatSetDisplay(
+      best.weight_kg,
+      best.reps,
+      units,
+      best.partial_reps,
+      best.partial_type,
+    );
+  }
+
+  return {
+    workoutId: cur.workoutId,
+    dateIso: cur.dateIso,
+    currentBestE1rmKg: Number(cur.bestE1rmKg.toFixed(1)),
+    previousBestE1rmKg: prev ? Number(prev.bestE1rmKg.toFixed(1)) : null,
+    e1rmDeltaKg: prev ? Number((cur.bestE1rmKg - prev.bestE1rmKg).toFixed(1)) : null,
+    currentVolumeKg: Math.round(cur.sessionVolumeKg),
+    previousVolumeKg: prev ? Math.round(prev.sessionVolumeKg) : null,
+    volumeDeltaKg: prev ? Math.round(cur.sessionVolumeKg - prev.sessionVolumeKg) : null,
+    previousBestSetLabel,
   };
 }

@@ -1,27 +1,39 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { resolve } from '$app/paths';
-  import { MUSCLE_GROUPS, type MuscleSlug } from '#lib/exercises/index';
-  import {
-    buildHistoryCards,
-    computeHistoryHeaderStats,
-    filterHistoryCards,
-    groupHistoryByMonth,
-    paginateHistory,
-  } from '#lib/lifting/history';
-  import { appState } from '#lib/state/app.svelte';
-  import { liftingState } from '#lib/state/lifting.svelte';
-  import { formatShortDate, kgToDisplay, todayIso } from '#lib/units/convert';
-  import Icon from '../../../components/Icon.svelte';
-  import SectionCsvSheet from '../../../components/SectionCsvSheet.svelte';
-  import WorkoutSubNav from '../../../components/WorkoutSubNav.svelte';
-  import PickerSheet from '../../../components/ui/PickerSheet.svelte';
-  import SelectTrigger from '../../../components/ui/SelectTrigger.svelte';
+import { MUSCLE_GROUPS, type MuscleSlug } from '#lib/exercises/index';
+import {
+  buildHistoryCards,
+  computeHistoryHeaderStats,
+  filterHistoryCards,
+  groupHistoryByMonth,
+  paginateHistory,
+} from '#lib/lifting/history';
+import { formatSetDisplay, summarizeExerciseSessions } from '#lib/lifting/pr';
+import { appState } from '#lib/state/app.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
+import { formatShortDate, kgToDisplay, todayIso } from '#lib/units/convert';
+import { onMount } from 'svelte';
+import { resolve } from '$app/paths';
+import Icon from '../../../components/Icon.svelte';
+import SectionCsvSheet from '../../../components/SectionCsvSheet.svelte';
+import PickerSheet from '../../../components/ui/PickerSheet.svelte';
+import SelectTrigger from '../../../components/ui/SelectTrigger.svelte';
+import WorkoutSubNav from '../../../components/WorkoutSubNav.svelte';
 
-  let search = $state('');
-  let muscleFilter = $state<MuscleSlug | 'all'>('all');
-  let musclePickerOpen = $state(false);
-  let showCalendar = $state(false);
+let viewMode = $state<'sessions' | 'exercises'>('sessions');
+let search = $state('');
+let muscleFilter = $state<MuscleSlug | 'all'>('all');
+let routineFilter = $state<string | 'all'>('all');
+let exerciseFilter = $state<string | 'all'>('all');
+let fromDate = $state('');
+let toDate = $state('');
+let showFilters = $state(false);
+let musclePickerOpen = $state(false);
+let routinePickerOpen = $state(false);
+let exercisePickerOpen = $state(false);
+let selectedExerciseId = $state<string>('');
+let exerciseChartMetric = $state<'e1rm' | 'volume'>('e1rm');
+let exerciseMetricPickerOpen = $state(false);
+let showCalendar = $state(false);
   let selectedDay = $state<string | null>(null);
   let calMonth = $state(todayIso().slice(0, 7)); // YYYY-MM
   let pageCount = $state(1);
@@ -32,8 +44,54 @@
   let csvOpen = $state(false);
 
   onMount(() => {
-    void liftingState.ensureLoaded();
+    void liftingState.ensureLoaded().then(() => {
+      if (!selectedExerciseId && trainedExercises.length > 0) {
+        selectedExerciseId = trainedExercises[0].id;
+      }
+    });
   });
+
+  const progressChartMod = import('../../../components/charts/ExerciseProgressChart.svelte');
+
+  const trainedExercises = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const s of liftingState.sets) {
+      if (s.deleted_at || s.set_type === 'warm-up') continue;
+      counts.set(s.exercise_id, (counts.get(s.exercise_id) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, count]) => ({
+        id,
+        name: liftingState.displayName(id),
+        count,
+      }));
+  });
+
+  const activeExerciseId = $derived(selectedExerciseId || trainedExercises[0]?.id || '');
+
+  const exerciseSessions = $derived.by(() => {
+    if (!activeExerciseId) return [];
+    const exSets = liftingState.sets.filter((s) => s.exercise_id === activeExerciseId && !s.deleted_at);
+    return [...summarizeExerciseSessions(exSets)].reverse();
+  });
+
+  const exerciseChartPoints = $derived(
+    [...exerciseSessions]
+      .reverse()
+      .map((s) => {
+        const [y, m, d] = s.dateIso.split('-').map(Number);
+        return {
+          date: new Date(Date.UTC(y, m - 1, d)),
+          value:
+            exerciseChartMetric === 'e1rm'
+              ? Number(kgToDisplay(s.bestE1rmKg, appState.units).toFixed(1))
+              : Math.round(kgToDisplay(s.sessionVolumeKg, appState.units)),
+        };
+      }),
+  );
+
+  const workoutById = $derived(new Map(liftingState.workouts.map((w) => [w.id, w])));
 
   const allCards = $derived(
     buildHistoryCards(
@@ -49,11 +107,34 @@
   const filteredCards = $derived(
     filterHistoryCards(allCards, {
       search,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
       muscle: muscleFilter,
+      exerciseId: exerciseFilter,
+      routineId: routineFilter,
       dayIso: selectedDay,
       userNames: liftingState.userExerciseNames,
     }),
   );
+
+  const activeFilterCount = $derived(
+    (muscleFilter !== 'all' ? 1 : 0) +
+      (routineFilter !== 'all' ? 1 : 0) +
+      (exerciseFilter !== 'all' ? 1 : 0) +
+      (fromDate ? 1 : 0) +
+      (toDate ? 1 : 0) +
+      (selectedDay ? 1 : 0),
+  );
+
+  function resetHistoryFilters() {
+    search = '';
+    muscleFilter = 'all';
+    routineFilter = 'all';
+    exerciseFilter = 'all';
+    fromDate = '';
+    toDate = '';
+    selectedDay = null;
+  }
   const paged = $derived(paginateHistory(filteredCards, 20, pageCount));
   const monthGroups = $derived(groupHistoryByMonth(paged.visible));
   const workoutDatesSet = $derived(new Set(allCards.map((c) => c.dateIso)));
@@ -188,19 +269,177 @@
       </section>
     {/if}
 
-    <!-- Search & Filter -->
-    <div class="flex items-center gap-2">
-      <input
-        bind:value={search}
-        placeholder="Search title or exercise..."
-        class="flex-1 min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-      />
-      <div class="w-32 shrink-0">
-        <SelectTrigger
-          valueLabel={muscleFilter === 'all' ? 'All muscles' : (MUSCLE_GROUPS.find((m) => m.slug === muscleFilter)?.name ?? muscleFilter)}
-          onclick={() => (musclePickerOpen = true)}
+    <!-- View mode switch: Sessions vs Exercise History -->
+    <div class="grid grid-cols-2 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 gap-1">
+      <button
+        type="button"
+        onclick={() => (viewMode = 'sessions')}
+        class="min-h-[36px] rounded-xl text-xs font-semibold transition cursor-pointer {viewMode === 'sessions'
+          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+          : 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
+      >
+        Sessions ({filteredCards.length})
+      </button>
+      <button
+        type="button"
+        onclick={() => (viewMode = 'exercises')}
+        class="min-h-[36px] rounded-xl text-xs font-semibold transition cursor-pointer {viewMode === 'exercises'
+          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+          : 'text-[var(--text-muted)] hover:text-[var(--text)]'}"
+      >
+        Exercise History ({trainedExercises.length})
+      </button>
+    </div>
+
+    {#if viewMode === 'exercises'}
+      <section class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <SelectTrigger
+            valueLabel={activeExerciseId ? liftingState.displayName(activeExerciseId) : 'Select exercise'}
+            onclick={() => (exercisePickerOpen = true)}
+          />
+          <SelectTrigger
+            valueLabel={exerciseChartMetric === 'e1rm' ? 'Estimated 1RM (Strength)' : 'Session Volume'}
+            onclick={() => (exerciseMetricPickerOpen = true)}
+          />
+        </div>
+
+        {#if !activeExerciseId || exerciseSessions.length === 0}
+          <div class="rounded-3xl border border-dashed border-[var(--border)] p-8 text-center text-xs text-[var(--text-muted)]">
+            No logged sets for this exercise yet.
+          </div>
+        {:else}
+          <div class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs font-bold">{liftingState.displayName(activeExerciseId)}</p>
+                <p class="text-[11px] text-[var(--text-muted)]">
+                  {exerciseChartMetric === 'e1rm'
+                    ? 'Estimated 1RM (strength progression, not hypertrophy)'
+                    : 'Total working-set volume per session'}
+                </p>
+              </div>
+              <a
+                href={resolve('/exercises/[slug]', { slug: activeExerciseId })}
+                class="text-[11px] font-semibold text-[var(--accent)] hover:underline shrink-0"
+              >
+                Exercise page →
+              </a>
+            </div>
+            {#await progressChartMod}
+              <div class="h-48 rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>
+            {:then mod}
+              <mod.default
+                data={exerciseChartPoints}
+                unit={exerciseChartMetric === 'e1rm' ? `Est. 1RM (${appState.units})` : `Volume (${appState.units})`}
+              />
+            {/await}
+          </div>
+
+          <div class="space-y-2.5">
+            {#each exerciseSessions as sess, idx (sess.workoutId)}
+              {@const prev = idx + 1 < exerciseSessions.length ? exerciseSessions[idx + 1] : null}
+              {@const e1rmDeltaKg = prev ? Number((sess.bestE1rmKg - prev.bestE1rmKg).toFixed(1)) : null}
+              {@const wMeta = workoutById.get(sess.workoutId)}
+              <a
+                href={resolve('/workout/history/[id]', { id: sess.workoutId })}
+                class="block rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3.5 space-y-2 hover:border-[var(--border-strong)] transition"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold truncate">{wMeta?.name ?? 'Workout'}</p>
+                    <p class="text-[11px] text-[var(--text-muted)]">{formatShortDate(sess.dateIso)}</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-xs font-bold tabular-nums">
+                      e1RM {kgToDisplay(sess.bestE1rmKg, appState.units).toFixed(1)} {appState.units}
+                      {#if e1rmDeltaKg !== null && e1rmDeltaKg !== 0}
+                        <span class="ml-1 {e1rmDeltaKg > 0 ? 'text-emerald-400' : 'text-[var(--warn)]'}">
+                          ({e1rmDeltaKg > 0 ? '+' : ''}{kgToDisplay(e1rmDeltaKg, appState.units).toFixed(1)})
+                        </span>
+                      {/if}
+                    </p>
+                    <p class="text-[10px] text-[var(--text-subtle)] tabular-nums">
+                      Vol {Math.round(kgToDisplay(sess.sessionVolumeKg, appState.units)).toLocaleString()} {appState.units}
+                      {#if sess.prSetIds.size > 0} · <span class="text-[var(--accent)] font-bold">PR</span>{/if}
+                    </p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each sess.sets as s (s.id)}
+                    <span class="rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] tabular-nums text-[var(--text-muted)]">
+                      {#if s.set_type === 'warm-up'}<strong class="text-amber-400 mr-1">W</strong>
+                      {:else if s.set_type === 'drop'}<strong class="text-purple-400 mr-1">D</strong>
+                      {:else if s.set_type === 'failure'}<strong class="text-rose-400 mr-1">F</strong>
+                      {/if}
+                      {formatSetDisplay(s.weight_kg, s.reps, appState.units, s.partial_reps, s.partial_type)}
+                      {s.rir !== null ? ` · RIR ${s.rir}` : ''}
+                    </span>
+                  {/each}
+                </div>
+              </a>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {:else}
+    <!-- Search & Filters -->
+    <div class="space-y-2">
+      <div class="flex items-center gap-2">
+        <input
+          bind:value={search}
+          placeholder="Search title or exercise..."
+          class="flex-1 min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-sm outline-none focus:border-[var(--accent)]"
         />
+        <button
+          type="button"
+          onclick={() => (showFilters = !showFilters)}
+          class="h-[42px] px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer {showFilters || activeFilterCount > 0
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]'}"
+        >
+          <Icon name="filter" size={14} />
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+        </button>
       </div>
+
+      {#if showFilters}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <SelectTrigger
+              valueLabel={muscleFilter === 'all' ? 'All muscles' : (MUSCLE_GROUPS.find((m) => m.slug === muscleFilter)?.name ?? muscleFilter)}
+              onclick={() => (musclePickerOpen = true)}
+            />
+            <SelectTrigger
+              valueLabel={routineFilter === 'all' ? 'All routines' : (liftingState.routines.find((r) => r.id === routineFilter)?.name ?? 'Routine')}
+              onclick={() => (routinePickerOpen = true)}
+            />
+            <SelectTrigger
+              valueLabel={exerciseFilter === 'all' ? 'All exercises' : liftingState.displayName(exerciseFilter)}
+              onclick={() => (exercisePickerOpen = true)}
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              bind:value={fromDate}
+              aria-label="From date"
+              class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+            />
+            <input
+              type="date"
+              bind:value={toDate}
+              aria-label="To date"
+              class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs"
+            />
+          </div>
+          {#if activeFilterCount > 0 || search}
+            <button type="button" onclick={resetHistoryFilters} class="text-[11px] font-semibold text-[var(--accent)] underline cursor-pointer">
+              Reset all filters
+            </button>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     <div class="flex items-center justify-between text-xs px-1">
@@ -280,7 +519,9 @@
                   <p class="text-xs text-[var(--text-muted)] tabular-nums">
                     {formatShortDate(c.dateIso)}
                     {#if c.durationMin} · {c.durationMin}m{/if}
-                    · {c.exerciseCount} ex · {c.setCount} sets · {Math.round(kgToDisplay(c.volumeKg, appState.units)).toLocaleString()} {appState.units}
+                    · {c.exerciseCount} ex · {c.setCount} sets
+                    {#if c.partialRepsCount > 0} (+{c.partialRepsCount}p){/if}
+                    · {Math.round(kgToDisplay(c.volumeKg, appState.units)).toLocaleString()} {appState.units}
                   </p>
                   {#if c.muscles.length > 0}
                     <div class="flex flex-wrap gap-1 pt-0.5">
@@ -306,6 +547,7 @@
         </button>
       {/if}
     {/if}
+    {/if}
   {/if}
 </div>
 
@@ -316,6 +558,44 @@
   options={[{ value: 'all', label: 'All muscles' }, ...MUSCLE_GROUPS.map((m) => ({ value: m.slug, label: m.name }))]}
   onSelect={(v) => (muscleFilter = v as MuscleSlug | 'all')}
   onClose={() => (musclePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={routinePickerOpen}
+  title="Filter by routine"
+  value={routineFilter}
+  options={[{ value: 'all', label: 'All routines' }, ...liftingState.routines.filter((r) => !r.deleted_at).map((r) => ({ value: r.id, label: r.name }))]}
+  onSelect={(v) => (routineFilter = v)}
+  onClose={() => (routinePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={exercisePickerOpen}
+  title={viewMode === 'exercises' ? 'Select exercise history' : 'Filter by exercise'}
+  searchable
+  value={viewMode === 'exercises' ? activeExerciseId : exerciseFilter}
+  options={
+    viewMode === 'exercises'
+      ? trainedExercises.map((e) => ({ value: e.id, label: e.name, subtitle: `${e.count} sets` }))
+      : [{ value: 'all', label: 'All exercises' }, ...trainedExercises.map((e) => ({ value: e.id, label: e.name }))]
+  }
+  onSelect={(v) => {
+    if (viewMode === 'exercises') selectedExerciseId = v;
+    else exerciseFilter = v;
+  }}
+  onClose={() => (exercisePickerOpen = false)}
+/>
+
+<PickerSheet
+  open={exerciseMetricPickerOpen}
+  title="Progression metric"
+  value={exerciseChartMetric}
+  options={[
+    { value: 'e1rm', label: 'Estimated 1RM (Strength)', description: 'Estimated max strength over time (not hypertrophy)' },
+    { value: 'volume', label: 'Session Volume', description: 'Total weight × full reps per session' },
+  ]}
+  onSelect={(v) => (exerciseChartMetric = v as 'e1rm' | 'volume')}
+  onClose={() => (exerciseMetricPickerOpen = false)}
 />
 
 <SectionCsvSheet open={csvOpen} section="workouts" onClose={() => (csvOpen = false)} />

@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
-  import { getWorkoutDurationMinutes } from '#lib/lifting/history';
+  import { buildExerciseSessionComparison, getWorkoutDurationMinutes } from '#lib/lifting/history';
   import { summarizeExerciseSessions } from '#lib/lifting/pr';
   import { getPlatform } from '#lib/platform/index';
   import { appState } from '#lib/state/app.svelte';
@@ -38,6 +38,29 @@
   );
 
   const durationMin = $derived(workout ? getWorkoutDurationMinutes(workout) : null);
+
+  const routineName = $derived(
+    workout?.routine_id
+      ? liftingState.routines.find((r) => r.id === workout.routine_id)?.name ?? null
+      : null,
+  );
+
+  const sessionStats = $derived.by(() => {
+    if (!workout) return { workingSets: 0, totalReps: 0, partialReps: 0, volumeKg: 0 };
+    const wSets = liftingState.sets.filter((s) => s.workout_id === workout.id && !s.deleted_at);
+    let workingSets = 0;
+    let totalReps = 0;
+    let partialReps = 0;
+    let volumeKg = 0;
+    for (const s of wSets) {
+      if (s.set_type === 'warm-up') continue;
+      workingSets += 1;
+      if (s.reps > 0) totalReps += s.reps;
+      if (s.partial_reps && s.partial_reps > 0) partialReps += s.partial_reps;
+      if (s.weight_kg > 0 && s.reps > 0) volumeKg += s.weight_kg * s.reps;
+    }
+    return { workingSets, totalReps, partialReps, volumeKg: Math.round(volumeKg) };
+  });
 
   function getPrSetIdsForExercise(exerciseId: string): Set<string> {
     if (!workout) return new Set();
@@ -123,10 +146,37 @@
       <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-2.5 text-xs text-[var(--text-muted)]">{workout.notes}</p>
     {/if}
 
+    <!-- Session Summary Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <p class="text-[10px] uppercase text-[var(--text-subtle)]">Working Sets</p>
+        <p class="text-base font-bold tabular-nums">{sessionStats.workingSets}</p>
+        {#if routineName}<p class="text-[10px] text-[var(--text-muted)] truncate">{routineName}</p>{/if}
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <p class="text-[10px] uppercase text-[var(--text-subtle)]">Volume</p>
+        <p class="text-base font-bold tabular-nums">{Math.round(kgToDisplay(sessionStats.volumeKg, appState.units)).toLocaleString()} {appState.units}</p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <p class="text-[10px] uppercase text-[var(--text-subtle)]">Reps</p>
+        <p class="text-base font-bold tabular-nums">
+          {sessionStats.totalReps}
+          {#if sessionStats.partialReps > 0}
+            <span class="text-xs font-semibold text-amber-400">+{sessionStats.partialReps}p</span>
+          {/if}
+        </p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-3">
+        <p class="text-[10px] uppercase text-[var(--text-subtle)]">Exercises</p>
+        <p class="text-base font-bold tabular-nums">{workoutExercises.length}</p>
+      </div>
+    </section>
+
     <div class="space-y-3">
       {#each workoutExercises as we (we.id)}
         {@const exSets = liftingState.sets.filter((s) => s.workout_exercise_id === we.id && !s.deleted_at).sort((a, b) => a.set_number - b.set_number)}
         {@const prIds = getPrSetIdsForExercise(we.exercise_id)}
+        {@const cmp = buildExerciseSessionComparison(liftingState.sets, we.exercise_id, workout.id, appState.units)}
         <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <a href={resolve('/exercises/[slug]', { slug: we.exercise_id })} class="text-sm font-bold text-[var(--accent)] hover:underline truncate">
@@ -136,36 +186,67 @@
               <span class="rounded-full bg-[var(--accent-soft)] text-[var(--accent)] px-2 py-0.5 text-[10px] font-bold">PR</span>
             {/if}
           </div>
+
+          {#if cmp}
+            <div class="rounded-xl border border-[var(--border)]/70 bg-[var(--bg-elevated)] px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-1.5 text-[var(--text-muted)]">
+              <span>
+                Est. 1RM: <strong class="text-[var(--text)]">{kgToDisplay(cmp.currentBestE1rmKg, appState.units).toFixed(1)} {appState.units}</strong>
+                {#if cmp.e1rmDeltaKg !== null && cmp.e1rmDeltaKg !== 0}
+                  <span class="ml-1 font-semibold {cmp.e1rmDeltaKg > 0 ? 'text-emerald-400' : 'text-[var(--warn)]'}">
+                    ({cmp.e1rmDeltaKg > 0 ? '+' : ''}{kgToDisplay(cmp.e1rmDeltaKg, appState.units).toFixed(1)})
+                  </span>
+                {/if}
+              </span>
+              {#if cmp.previousBestSetLabel}
+                <span>Prev best: <strong class="text-[var(--text)]">{cmp.previousBestSetLabel}</strong></span>
+              {/if}
+            </div>
+          {/if}
+
           <div class="space-y-2">
             {#each exSets as s (s.id)}
-              <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
-                <span class="col-span-2 font-bold text-[var(--text-muted)]">
-                  {s.set_type === 'warm-up' ? 'W' : s.set_type === 'drop' ? 'D' : s.set_type === 'failure' ? 'F' : s.set_number}
-                  {#if prIds.has(s.id)}<span class="text-[var(--accent)]">★</span>{/if}
-                </span>
-                <div class="col-span-4">
-                  <NumberStepper
-                    decimal={true}
-                    step={2.5}
-                    value={Number(kgToDisplay(s.weight_kg, appState.units).toFixed(1))}
-                    onchange={(v) => liftingState.updateSet(s.id, { weight_kg: displayToKg(v, appState.units) })}
-                    ariaLabel="Weight"
-                  />
+              <div class="rounded-xl border border-[var(--border)]/60 bg-[var(--bg-elevated)]/60 p-2 space-y-1.5">
+                <div class="grid grid-cols-12 gap-1.5 items-center text-xs">
+                  <span class="col-span-2 font-bold text-center">
+                    {#if s.set_type === 'warm-up'}<span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-amber-500/20 text-amber-400">W</span>
+                    {:else if s.set_type === 'drop'}<span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-purple-500/20 text-purple-400">D</span>
+                    {:else if s.set_type === 'failure'}<span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-rose-500/20 text-rose-400">F</span>
+                    {:else}<span class="text-[var(--text-muted)]">{s.set_number}</span>
+                    {/if}
+                    {#if prIds.has(s.id)}<span class="text-[var(--accent)] ml-0.5">★</span>{/if}
+                  </span>
+                  <div class="col-span-5">
+                    <NumberStepper
+                      decimal={true}
+                      step={2.5}
+                      value={Number(kgToDisplay(s.weight_kg, appState.units).toFixed(1))}
+                      onchange={(v) => liftingState.updateSet(s.id, { weight_kg: displayToKg(v, appState.units) })}
+                      ariaLabel="Weight"
+                    />
+                  </div>
+                  <div class="col-span-4">
+                    <NumberStepper
+                      step={1}
+                      value={s.reps}
+                      onchange={(v) => liftingState.updateSet(s.id, { reps: v })}
+                      ariaLabel="Reps"
+                    />
+                  </div>
+                  <button type="button" onclick={() => liftingState.deleteSet(s.id)} class="col-span-1 text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer flex justify-center" aria-label="Delete set">
+                    <Icon name="trash" size={13} />
+                  </button>
                 </div>
-                <div class="col-span-3">
-                  <NumberStepper
-                    step={1}
-                    value={s.reps}
-                    onchange={(v) => liftingState.updateSet(s.id, { reps: v })}
-                    ariaLabel="Reps"
-                  />
+                <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[var(--text-muted)]">
+                  <span>
+                    {s.set_type === 'warm-up' ? 'Warm-up' : s.set_type === 'drop' ? 'Drop set' : s.set_type === 'failure' ? 'Technical failure' : 'Working set'}
+                    {#if s.rir !== null} · RIR {s.rir}{:else if s.rpe !== null} · RPE {s.rpe}{/if}
+                  </span>
+                  {#if s.partial_reps && s.partial_reps > 0}
+                    <span class="rounded-md bg-amber-500/15 text-amber-400 px-2 py-0.5 font-semibold tabular-nums">
+                      +{s.partial_reps}p{s.partial_type ? ` (${s.partial_type.replace(/_/g, ' ')})` : ''}
+                    </span>
+                  {/if}
                 </div>
-                <span class="col-span-2 text-center text-[11px] text-[var(--text-muted)] tabular-nums">
-                  {s.partial_reps && s.partial_reps > 0 ? `+${s.partial_reps}p${s.partial_type ? ` (${s.partial_type.replace(/_/g, ' ')})` : ''} · ` : ''}{s.rir !== null ? `RIR ${s.rir}` : s.rpe !== null ? `RPE ${s.rpe}` : '—'}
-                </span>
-                <button type="button" onclick={() => liftingState.deleteSet(s.id)} class="col-span-1 text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer" aria-label="Delete set">
-                  <Icon name="trash" size={13} />
-                </button>
               </div>
             {/each}
           </div>

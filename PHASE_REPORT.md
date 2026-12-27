@@ -282,3 +282,12 @@
   - Replaced winner-take-all single-head assignment with `resolveExerciseRegionalWeights()` (weights summing to `1.0` across co-active heads based on joint position, grip, muscle length, `mechanic`, `variant`, `cues`/`instructions`, and `CURATED_SPECIALIZATION_LIBRARY`).
   - Co-active subdivisions receive non-zero weighted contributions (e.g., incline press: `0.65` upper / `0.30` mid / `0.05` lower; behind-the-back cable curl: `0.60` long head / `0.30` short head / `0.10` brachialis; overhead triceps extension: `0.65` long head / `0.35` lateral+medial), while uncertain exercises distribute across active heads without inventing precision.
   - Direct and effective muscle set totals remain strictly separate from regional emphasis weights.
+
+## Workout History System Upgrade
+- **Filtering & Browsing (`src/lib/lifting/history.ts`, `src/routes/workout/history/+page.svelte`):**
+  - Added `routineId` filtering, exact `exerciseId` filtering, `fromDate`/`toDate` range filtering, and `partialRepsCount` tracking on `HistoryCardData`.
+  - Added a **Sessions | Exercise History** switcher on `/workout/history`, reusing `summarizeExerciseSessions` and `ExerciseProgressChart.svelte` to show exercise-level strength (`Est. 1RM`, explicitly distinguished from hypertrophy) and volume progression with previous-session deltas and partial-rep display.
+- **Session Details & Previous-Session Comparisons (`src/routes/workout/history/[id]/+page.svelte`):**
+  - Added `buildExerciseSessionComparison()` to show previous best set (with partial reps), e1RM delta, and session summary stats (working sets, volume, full reps + `+Np` partials, routine badge).
+  - Upgraded set rows to show color-coded set-type badges (`W`, `D`, `F`, `#`), RIR/RPE, and dedicated partial-rep badges (`+Np (type)`).
+- **Tests (`src/lib/lifting/history.test.ts`):** Added assertions for routine, exact exerciseId, date-range filtering, `partialRepsCount`, and `buildExerciseSessionComparison()`.
