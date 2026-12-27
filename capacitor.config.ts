@@ -3,7 +3,7 @@ import { KeyboardResize } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'com.yosef.gainline',
-  appName: 'GainLine',
+  appName: 'TrackFuel',
   webDir: 'build',
   server: {
     androidScheme: 'https',

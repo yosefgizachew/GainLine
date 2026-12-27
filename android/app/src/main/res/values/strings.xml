@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GainLine</string>
-    <string name="title_activity_main">GainLine</string>
+    <string name="app_name">TrackFuel</string>
+    <string name="title_activity_main">TrackFuel</string>
     <string name="package_name">com.yosef.gainline</string>
     <string name="custom_url_scheme">com.yosef.gainline</string>
     <string name="health_connect_privacy_policy_url">https://gain-line.vercel.app/legal</string>

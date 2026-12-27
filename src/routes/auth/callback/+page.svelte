@@ -150,7 +150,7 @@ async function confirmName(e: SubmitEvent) {
       <div class="space-y-1">
         <h1 class="text-lg font-bold tracking-tight">Confirm your name</h1>
         <p class="text-xs text-[var(--text-muted)]">
-          This is how GainLine will greet you on your dashboard.
+          This is how TrackFuel will greet you on your dashboard.
         </p>
       </div>
       <div>

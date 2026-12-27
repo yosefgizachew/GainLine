@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "GainLine",
+    "name": "TrackFuel",
     "tagline": "Adaptive nutrition, lifting, cardio, and training engine."
   },
   "nav": {
@@ -17,7 +17,7 @@
     "delete": "Delete",
     "back": "Back",
     "continue": "Continue",
-    "loading": "Loading GainLine...",
+    "loading": "Loading TrackFuel...",
     "offlineBanner": "Offline mode — changes are saved locally and will sync when back online."
   },
   "foods": {
@@ -43,7 +43,7 @@
     "timeFormat": "Time format"
   },
   "download": {
-    "title": "Get GainLine",
+    "title": "Get TrackFuel",
     "androidButton": "Download for Android",
     "iosTitle": "iPhone & iPad (Safari)"
   }

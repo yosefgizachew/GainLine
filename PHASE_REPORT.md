@@ -174,3 +174,17 @@
 - **Branded SEO (`src/app.html`, `src/routes/+page.svelte`, `src/routes/+layout.svelte`, `static/robots.txt`, `static/sitemap.xml`, `vercel.json`):**
   - Set homepage `<title>GainLine | Fitness & Training</title>`, meta description, canonical `https://gain-line.vercel.app/`, `index, follow`, Open Graph, and Twitter tags in both `src/app.html` (static prerendered HTML) and `src/routes/+page.svelte`.
   - Added `static/robots.txt`, `static/sitemap.xml`, excluded them from the `404.html` rewrite in `vercel.json`, and added `noindex, nofollow` (`<meta name="robots">` + `X-Robots-Tag`) for all private/authenticated routes.
+
+## Complete App Rebrand — TrackFuel
+- **Files changed & branding locations updated:**
+  - `src/lib/brand.ts`: `APP_NAME` updated from `GainLine` to `TrackFuel`.
+  - `src/app.html` & `src/routes/+page.svelte`: Updated `<title>`, `apple-mobile-web-app-title`, meta description, `og:site_name`, `og:title`, `og:description`, `twitter:title`, and `twitter:description` to `TrackFuel`.
+  - `src/routes/+layout.svelte`, `src/routes/+error.svelte`, `src/routes/auth/+page.svelte`, `src/routes/auth/callback/+page.svelte`, `src/routes/workout/routines/+page.svelte`, `src/lib/i18n/messages/en.json`: Updated update banners, loading text, error/chunk reload copy, terms notice, name-confirm subtitle, and automatic split description to `TrackFuel`.
+  - `vite.config.ts`: Updated PWA manifest `name` and `short_name` to `TrackFuel`.
+  - `capacitor.config.ts` & `android/app/src/main/res/values/strings.xml`: Updated `appName` / `app_name` / `title_activity_main` to `TrackFuel`.
+  - `static/version.json` & `README.md`: Updated release notes and documentation headings/descriptions to `TrackFuel`.
+- **Remaining intentional GainLine references (compatibility preserved):**
+  - Bundle/package ID & custom URL scheme: `com.yosef.gainline` (`src/lib/brand.ts`, `capacitor.config.ts`, `android/app/src/main/res/values/strings.xml`, `src/lib/auth/auth.svelte.ts`, `src/routes/+layout.svelte`).
+  - Deployment & release URLs: `https://gain-line.vercel.app/` (`PRODUCTION_WEB_ORIGIN`, canonical, `og:url`, `sitemap.xml`, `robots.txt`), `https://github.com/yosef/gainline/releases/latest/download/gainline.apk` (`GITHUB_RELEASES_BASE`, `static/version.json`, `src/routes/download/+page.svelte`), `package.json` `"name": "gainline"`.
+  - Internal storage/log prefixes & comments: `gainline_auth_next` (`sessionStorage` key), `[GainLine ...]` console log prefixes, `https://gainline.app` User-Agent header, `src/lib/training/types.ts` JSDoc comment, historical `PHASE_REPORT.md` / `docs/` notes.
+- **Unresolved branding assets:** None (existing vector/PNG icons are brand-neutral and do not contain the old brand name).

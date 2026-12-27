@@ -239,27 +239,27 @@ const todaySteps = $derived(
 </script>
 
 <svelte:head>
-  <title>GainLine | Fitness &amp; Training</title>
+  <title>TrackFuel | Fitness &amp; Training</title>
   <meta
     name="description"
-    content="GainLine is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
+    content="TrackFuel is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
   />
   <link rel="canonical" href="https://gain-line.vercel.app/" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="GainLine" />
-  <meta property="og:title" content="GainLine | Fitness & Training" />
+  <meta property="og:site_name" content="TrackFuel" />
+  <meta property="og:title" content="TrackFuel | Fitness &amp; Training" />
   <meta
     property="og:description"
-    content="GainLine is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
+    content="TrackFuel is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
   />
   <meta property="og:url" content="https://gain-line.vercel.app/" />
   <meta property="og:image" content="https://gain-line.vercel.app/icon-512.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="GainLine | Fitness & Training" />
+  <meta name="twitter:title" content="TrackFuel | Fitness &amp; Training" />
   <meta
     name="twitter:description"
-    content="GainLine is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
+    content="TrackFuel is a modern fitness and training app for adaptive calorie tracking, strength logging, and personalized specialization training blocks."
   />
   <meta name="twitter:image" content="https://gain-line.vercel.app/icon-512.png" />
 </svelte:head>

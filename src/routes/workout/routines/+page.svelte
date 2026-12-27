@@ -378,7 +378,7 @@
       <div>
         <h2 class="text-base font-bold">Automatic Split Recommendation</h2>
         <p class="text-xs text-[var(--text-muted)]">
-          GainLine recommends the weekly split and muscle groups; you manually populate each day with matching exercises.
+          TrackFuel recommends the weekly split and muscle groups; you manually populate each day with matching exercises.
         </p>
       </div>
       <div>

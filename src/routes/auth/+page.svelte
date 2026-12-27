@@ -92,7 +92,7 @@ async function handleGoogle() {
 
   <div class="text-center space-y-1.5">
     <p class="text-[11px] text-[var(--text-subtle)]">
-      By continuing, you agree to GainLine's
+      By continuing, you agree to TrackFuel's
       <a href={resolve('/legal')} class="underline text-[var(--text-muted)]">Terms &amp; Privacy</a>.
     </p>
     <p class="text-[10px] font-mono text-[var(--text-subtle)]">

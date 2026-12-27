@@ -30,7 +30,7 @@
   </h1>
   <p class="text-xs text-[var(--text-muted)] max-w-sm">
     {isChunkError
-      ? 'A newer version of GainLine was deployed. Reload to load the latest files (your saved data and login stay intact).'
+      ? 'A newer version of TrackFuel was deployed. Reload to load the latest files (your saved data and login stay intact).'
       : errMsg}
   </p>
   <div class="flex gap-2">

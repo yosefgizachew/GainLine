@@ -201,7 +201,7 @@ const showNav = $derived(
         <div class="max-w-sm w-full rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-6 space-y-4 text-center">
           <h1 class="text-xl font-bold">Update Required</h1>
           <p class="text-sm text-[var(--text-muted)]">
-            GainLine v{appUpdate.latestVersion} is required to continue. Please install the latest version.
+            TrackFuel v{appUpdate.latestVersion} is required to continue. Please install the latest version.
           </p>
           <a
             href={resolve('/download')}
@@ -214,7 +214,7 @@ const showNav = $derived(
     {:else}
       {#if appUpdate?.updateAvailable}
         <div class="bg-[var(--accent-soft)] border-b border-[var(--accent)]/40 px-4 py-2 flex items-center justify-between gap-2 text-xs">
-          <span class="font-medium text-[var(--accent)]">GainLine v{appUpdate.latestVersion} available</span>
+          <span class="font-medium text-[var(--accent)]">TrackFuel v{appUpdate.latestVersion} available</span>
           <a href={resolve('/download')} class="px-3 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold">Update</a>
         </div>
       {/if}
