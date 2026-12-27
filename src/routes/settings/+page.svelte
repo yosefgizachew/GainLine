@@ -90,6 +90,7 @@ async function handleDeleteAccount() {
     appState.customFoods = [];
     appState.savedMeals = [];
     appState.checkins = [];
+    appState.measurements = [];
     await goto(resolve('/auth'), { replaceState: true });
   } finally {
     deleteBusy = false;
@@ -136,7 +137,11 @@ async function handleChangePassword(e: SubmitEvent) {
     <ThemeToggle />
   </header>
 
-  <section class="grid grid-cols-2 gap-2.5">
+  <section class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+    <a href={resolve('/settings/measurements')} class="col-span-2 sm:col-span-1 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent)] hover:opacity-90 transition">
+      Body Measurements →
+      <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">Monthly progress &amp; deltas</span>
+    </a>
     <a href={resolve('/exercises')} class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold hover:bg-[var(--bg-hover)] transition">
       My Equipment →
       <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">Filter usable exercises</span>

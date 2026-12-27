@@ -33,6 +33,18 @@ export function ftInToCm(feet: number, inches: number): number {
   return (feet * 12 + inches) / CM_TO_IN;
 }
 
+export function circumferenceUnit(units: UnitSystem): 'cm' | 'in' {
+  return units === 'lb' ? 'in' : 'cm';
+}
+
+export function cmToDisplay(cm: number, units: UnitSystem): number {
+  return units === 'lb' ? cm * CM_TO_IN : cm;
+}
+
+export function displayToCm(value: number, units: UnitSystem): number {
+  return units === 'lb' ? value / CM_TO_IN : value;
+}
+
 export function todayIso(): string {
   const now = new Date();
   const y = now.getFullYear();

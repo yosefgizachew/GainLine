@@ -15,6 +15,7 @@ import { idbGet, idbGetAll, idbPut } from '#lib/db/idb';
 import { getSupabase } from '#lib/db/supabase';
 import { fetchRemoteProfile, getOutboxCount, queueLocalWrite, syncWithSupabase } from '#lib/db/sync';
 import type {
+  BodyMeasurementRecord,
   CheckinRecord,
   CustomFoodRecord,
   FoodLogRecord,
@@ -25,6 +26,7 @@ import type {
   ThemeMode,
   WeightLogRecord,
 } from '#lib/db/types';
+import { buildMeasurementRecord, type MeasurementValues } from '#lib/measurements/measurements';
 import { APP_NAME } from '#lib/brand';
 import {
   type CuisinePackId,
@@ -57,6 +59,7 @@ class AppState {
   customFoods = $state<CustomFoodRecord[]>([]);
   savedMeals = $state<SavedMealRecord[]>([]);
   checkins = $state<CheckinRecord[]>([]);
+  measurements = $state<BodyMeasurementRecord[]>([]);
   presetOverrides = $state<PresetOverrideMap>({});
   enabledCuisinePacks = $state<CuisinePackId[]>([]);
   region = $state<RegionSettings>(detectDefaultRegionSettings());
@@ -186,7 +189,7 @@ class AppState {
     }
     try {
       const userId = authState.user?.id;
-      const [profiles, weights, foods, customFoods, savedMeals, checkins, outboxCount, presetMeta, packsMeta, regionMeta] =
+      const [profiles, weights, foods, customFoods, savedMeals, checkins, measurements, outboxCount, presetMeta, packsMeta, regionMeta] =
         await Promise.all([
           idbGetAll<ProfileRecord>('profiles'),
           idbGetAll<WeightLogRecord>('weight_logs'),
@@ -194,6 +197,7 @@ class AppState {
           idbGetAll<CustomFoodRecord>('custom_foods'),
           idbGetAll<SavedMealRecord>('saved_meals'),
           idbGetAll<CheckinRecord>('weekly_checkins'),
+          idbGetAll<BodyMeasurementRecord>('body_measurements'),
           getOutboxCount(),
           idbGet<{ key: string; value: PresetOverrideMap }>('meta', 'ethiopian_preset_overrides'),
           idbGet<{ key: string; value: CuisinePackId[] }>('meta', 'enabled_cuisine_packs_v1'),
@@ -209,6 +213,7 @@ class AppState {
       this.customFoods = own(customFoods);
       this.savedMeals = own(savedMeals);
       this.checkins = own(checkins).sort((a, b) => b.date.localeCompare(a.date));
+      this.measurements = own(measurements);
       this.pendingOutbox = outboxCount;
       this.presetOverrides = presetMeta?.value ?? {};
       this.enabledCuisinePacks = packsMeta?.value ?? [];
@@ -444,6 +449,34 @@ class AppState {
     );
     this.pendingOutbox = await getOutboxCount();
     await this.syncNow();
+  }
+
+  async saveBodyMeasurement(
+    recordedDate: string,
+    values: MeasurementValues,
+  ): Promise<BodyMeasurementRecord> {
+    const userId = authState.user?.id;
+    if (!userId) {
+      throw new Error('Sign in to save body measurements.');
+    }
+    const record = buildMeasurementRecord({
+      entries: this.measurements,
+      userId,
+      recordedDate,
+      values,
+      id: uuid(),
+      nowIso: nowIso(),
+    });
+    this.measurements = [...this.measurements.filter((m) => m.id !== record.id), record];
+    await queueLocalWrite(
+      'body_measurements',
+      record as unknown as Record<string, unknown>,
+      this.isCloudUser,
+    );
+    this.pendingOutbox = await getOutboxCount();
+    void getPlatform().haptics.impact('light');
+    await this.syncNow();
+    return record;
   }
 
   async addFoodLog(input: {

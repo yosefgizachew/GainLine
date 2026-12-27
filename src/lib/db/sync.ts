@@ -10,6 +10,7 @@ const SYNC_TABLES: SyncTable[] = [
   'custom_foods',
   'saved_meals',
   'weekly_checkins',
+  'body_measurements',
 ];
 
 function recordKey(table: SyncTable, record: Record<string, unknown>): string {

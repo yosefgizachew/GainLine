@@ -116,6 +116,24 @@ export interface CheckinRecord {
   updated_at: string;
 }
 
+export interface BodyMeasurementRecord {
+  id: string;
+  user_id: string;
+  month_key: string; // YYYY-MM
+  recorded_date: string; // YYYY-MM-DD
+  chest_cm: number | null;
+  waist_cm: number | null;
+  shoulders_cm: number | null;
+  left_arm_cm: number | null;
+  right_arm_cm: number | null;
+  left_thigh_cm: number | null;
+  right_thigh_cm: number | null;
+  left_calf_cm: number | null;
+  right_calf_cm: number | null;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 export type SyncTable =
   | 'profiles'
   | 'weight_logs'
@@ -123,6 +141,7 @@ export type SyncTable =
   | 'custom_foods'
   | 'saved_meals'
   | 'weekly_checkins'
+  | 'body_measurements'
   | 'workouts'
   | 'workout_exercises'
   | 'sets';

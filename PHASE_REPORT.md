@@ -291,3 +291,14 @@
   - Added `buildExerciseSessionComparison()` to show previous best set (with partial reps), e1RM delta, and session summary stats (working sets, volume, full reps + `+Np` partials, routine badge).
   - Upgraded set rows to show color-coded set-type badges (`W`, `D`, `F`, `#`), RIR/RPE, and dedicated partial-rep badges (`+Np (type)`).
 - **Tests (`src/lib/lifting/history.test.ts`):** Added assertions for routine, exact exerciseId, date-range filtering, `partialRepsCount`, and `buildExerciseSessionComparison()`.
+
+## Monthly Body Measurements
+- **Database & Sync (`supabase/migrations/0016_body_measurements.sql`, `src/lib/db/types.ts`, `src/lib/db/idb.ts`, `src/lib/db/sync.ts`, `src/lib/state/app.svelte.ts`):**
+  - Added `public.body_measurements` with `unique (user_id, month_key)`, `recorded_date`, nullable metric columns (`chest_cm`, `waist_cm`, `shoulders_cm`, `left_arm_cm`, `right_arm_cm`, `left_thigh_cm`, `right_thigh_cm`, `left_calf_cm`, `right_calf_cm`), `authenticated` table grants, and `auth.uid() = user_id` RLS policies.
+  - Bumped IndexedDB `DB_VERSION` to `3` with `body_measurements` store and added `body_measurements` to LWW outbox sync + `appState.saveBodyMeasurement()`.
+- **Pure Logic & Unit Conversions (`src/lib/measurements/measurements.ts`, `src/lib/units/convert.ts`):**
+  - Implemented `buildMeasurementRecord()` (enforces one entry per `(user_id, month_key)` by reusing existing `id` on edit, allows partial entries, requires at least one positive measurement), `getUserMeasurements()` (per-user isolation), `findPreviousMonthEntry()` (immediately preceding recorded month), and `computeMeasurementComparison()` (previous value, current value, absolute difference, percentage change, and increase/decrease direction without inventing comparisons when no previous entry exists).
+- **UI (`src/routes/settings/+page.svelte`, `src/routes/settings/measurements/+page.svelte`):**
+  - Added a **Body Measurements →** button on Profile (`/settings`) linking to `/settings/measurements` (no new navigation tab).
+  - Built month navigation, recording date input, grouped 9-site form (`cm`/`in` based on `appState.units`), month-to-month comparison list, and recorded months history.
+- **Verification:** `pnpm check` (0 errors, 1 pre-existing warning in `PickerSheet.svelte`), `pnpm test` (24 test files, 118 tests passed, including 6 in `src/lib/measurements/measurements.test.ts`), `pnpm build` (PASS, `@sveltejs/adapter-static`).
