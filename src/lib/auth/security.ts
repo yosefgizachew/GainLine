@@ -247,6 +247,7 @@ const ALLOWED_INTERNAL_PREFIXES = [
   '/',
   '/foods',
   '/lift',
+  '/analytics',
   '/workout',
   '/weight',
   '/checkin',

@@ -504,8 +504,10 @@ class AuthState {
       try {
         const { appState } = await import('#lib/state/app.svelte');
         appState.resetSessionState();
+        const { analyticsState } = await import('#lib/state/analytics.svelte');
+        analyticsState.reset();
       } catch {
-        // Ignore if appState not loaded
+        // Ignore if appState/analyticsState not loaded
       }
     }
   }

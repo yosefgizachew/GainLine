@@ -243,3 +243,20 @@
   - `src/lib/auth/security.ts`: Allowed `/` for unauthenticated visitors (`redirectTo: null`), while keeping `/dashboard` and all private routes protected (`/auth?next=...`) and preserving authenticated onboarding/dashboard routing.
   - `src/routes/+page.svelte`: Added a public TrackFuel landing page for signed-out visitors (with CTAs to `/auth`, `/onboarding`, `/download`, `/legal`, and no private data loading), while preserving the full dashboard for authenticated users.
   - `src/lib/auth/auth.test.ts`: Updated route-guard tests to verify `/` is public when signed out and `/dashboard` + all private routes remain protected.
+
+## TrackFuel — Advanced Analytics
+- **Implemented Features:**
+  - **Dedicated Analytics Tab (`src/routes/analytics/+page.svelte`, `src/components/BottomNav.svelte`, `src/lib/auth/security.ts`):** Added a top-level Analytics tab with **Weekly Analytics** (live in-progress week, early living reports upon completing the final scheduled workout, finalized weekly reports after week end, and historical week browsing) and **Global Analytics** (Month / 30d, Year / 1y, 3 Years, All Time, Custom date range, and equivalent-period comparisons).
+  - **Shared Calculation Engine (`src/lib/analytics/`):**
+    - `volume.ts`: Explicit Direct (`+1.0` primary) vs Effective (`+1.0` primary + `0.5` fractional indirect per secondary muscle) set calculation, warm-up exclusion, partial-rep isolation (tracked separately, never inflated into full reps or full sets), and regional attribution only when `exercise.region_emphasis` is valid for `primary_muscle`.
+    - `intensity.ts`: Combined RIR (primary), relative load (`% e1RM`), and rep-range analysis (`1–5`, `6–10`, `11–15`, `16+`), classifying technical failure (`set_type === 'failure'` or `RIR 0`), close to technical failure (`RIR 1–2`), hard sets (`RIR <= 3`, drop/failure, or `>= 70% e1RM`), and lower effort (`RIR 4+`).
+    - `engine.ts`: Memoized `computeCachedAnalyticsSnapshot()` consuming existing `WeeklyTargets` and `SpecializationPlan` targets, equivalent-period deltas (absolute and `%`, `null` when baseline unavailable), normalized 8-axis muscle radar data (`%` of target), consistency/adherence/missed-session tracking, and Workout History deep links (`/workout/history`, `/training`).
+    - `reports.ts` & `src/lib/state/analytics.svelte.ts`: One report lifecycle per `(user_id, week_start)` (`early` living updates as new workouts are logged without duplicate notifications; `finalized` on week end with a single finalized notification), in-app notification center, and optional local/push notification toggle via `getPlatform().notifications`.
+    - `export.ts`: CSV export (separating `direct_sets`, `indirect_sets`, and `effective_sets`, omitting unavailable baselines) and printable PDF HTML report with embedded SVG bar chart.
+  - **Chart Suite (`src/components/charts/`):** Added lazy-loaded `RadarChart.svelte` (mandatory normalized spider chart), `StackedBarChart.svelte`, `AnalyticsLineAreaChart.svelte`, `IntensityScatterChart.svelte`, `TrainingHeatmap.svelte`, and `DistributionChart.svelte`.
+  - **Shared Filters & Customization:** Filter drawer for Muscle Group, Exercise, Date Range, Routine, and Specialization Block with active filter chips and Reset; per-user card visibility/ordering customization with Restore Default.
+- **Database Migration (`supabase/migrations/0015_analytics_reports.sql`):**
+  - Added `weekly_analytics_reports` and `analytics_preferences` tables with strict RLS (`auth.uid() = user_id` `TO authenticated`), `REVOKE ALL FROM anon, public`, and `GRANT SELECT, INSERT, UPDATE, DELETE TO authenticated`.
+- **Known Limitations / Notes:**
+  - `supabase/migrations/0015_analytics_reports.sql` must be applied to the hosted Supabase project (`npx supabase db push --remote` or SQL Editor) for cloud report/preference sync; until applied, `analyticsState` falls back gracefully to per-user IndexedDB (`meta`).
+  - `pnpm lint` (`biome check .`) reports pre-existing formatting/style diagnostics in untouched repository files; all newly created Analytics files pass `biome check` cleanly.

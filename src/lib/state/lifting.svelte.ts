@@ -854,6 +854,9 @@ class LiftingState {
     void getPlatform().haptics.impact('success');
     await this.persist();
     appState.toast('Workout saved!', 'success');
+    void import('#lib/state/analytics.svelte').then(({ analyticsState }) =>
+      analyticsState.refreshWeeklyReports(),
+    );
   }
 
   async saveRoutineFromWorkout(workoutId: string, name: string): Promise<void> {
