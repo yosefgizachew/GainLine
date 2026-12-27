@@ -213,3 +213,14 @@
   - `src/routes/auth/callback/+page.svelte`: Shows a retryable error instead of prompting for name/onboarding when `!appState.profile && appState.lastSyncError`.
   - `src/lib/auth/auth.svelte.ts`: `signOut()` performs a best-effort outbox flush before `idbClearAll()` and calls `appState.resetSessionState()`.
 - **Regression tests:** Added `src/lib/auth/onboardingFlow.test.ts` verifying cloud profile persistence, logout/IDB-wipe/re-login restoration, integer rounding, upsert failure throwing, fetch error handling (no false onboarding reset), and multi-account isolation.
+
+## Supabase `profiles` Permission Denied Fix (`0014_profiles_and_table_grants.sql`)
+- **Live Reproduction & Root Cause:**
+  - Tested directly against hosted Supabase (`https://vuioujqxmwdhragprimr.supabase.co`) with an authenticated `supabase.auth.signUp()` session (`d847e337-d9e4-4981-912a-96a14b3fa59c`, then cleaned up via `delete_my_account`).
+  - Both `SELECT` and `UPSERT` on `public.profiles` failed with PostgreSQL error `42501`: `permission denied for table profiles` (hint: `Grant the required privileges to the current role with: GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;`).
+  - Migrations `0001`–`0013` enabled RLS and defined `auth.uid() = user_id` policies, but never issued explicit `GRANT` statements to the `authenticated` role.
+- **Migration Fix (`supabase/migrations/0014_profiles_and_table_grants.sql`):**
+  - Revokes all privileges on `public.profiles` from `anon, public` and grants `SELECT, INSERT, UPDATE` to `authenticated`.
+  - Scopes `profiles` RLS policies (`select`, `insert`, `update`) explicitly `TO authenticated` with `auth.uid() = user_id`.
+  - Grants `SELECT` on reference tables and `SELECT, INSERT, UPDATE, DELETE` on all user-owned tables to `authenticated` (with RLS remaining enabled on all tables).
+- **Action Required (Blocked on DB credentials):** Run `npx supabase db push --remote` (or execute `supabase/migrations/0014_profiles_and_table_grants.sql` in the Supabase SQL Editor for project `vuioujqxmwdhragprimr`), then re-verify live `profiles` read/write and User A vs User B isolation.
