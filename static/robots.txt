@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Allow: /download
+Allow: /legal
+Disallow: /auth
+Disallow: /dashboard
+Disallow: /foods
+Disallow: /lift
+Disallow: /cardio
+Disallow: /weight
+Disallow: /checkin
+Disallow: /settings
+Disallow: /training
+Disallow: /workout
+Disallow: /exercises
+Disallow: /photo
+Disallow: /dev
+
+Sitemap: https://gain-line.vercel.app/sitemap.xml

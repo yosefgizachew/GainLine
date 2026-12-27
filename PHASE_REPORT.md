@@ -164,3 +164,13 @@
   3. `src/lib/db/sync.ts`: `syncWithSupabase()` surfaced raw/opaque errors; added `formatSyncError()` with console diagnostics for network, session expiry, and RLS failures.
 - **Deferred Features:** `smart_coach` (`src/lib/entitlements/index.ts`) remains deferred for a future coaching layer.
 - **Unresolved / Live Flows:** Live Supabase/Google OAuth round-trips and Android Health Connect device sync require live deployment & device testing.
+
+## Full-Body Specialization Coverage + Branded SEO
+- **Full-Body Maintenance Fix (`src/lib/training/specialization.ts`, `src/lib/training/curatedLibrary.ts`):**
+  - Expanded `ALL_MAINTENANCE_MUSCLES` to all 13 curated-library muscles (`chest`, `back`, `shoulders`, `biceps`, `triceps`, `forearms`, `neck`, `quads`, `hamstrings`, `glutes`, `adductors`, `abductors`, `calves`) — previously `forearms` and `neck` were missing.
+  - Added `MAINTENANCE_TARGETS` so multi-region muscles (`back`: lats/upper back, traps, lower back; `shoulders`: front/side/rear delts) are interleaved across available training days, ensuring every non-excluded, non-priority muscle and sub-region receives actual scheduled workouts and working sets in every week (including later weeks and deload week).
+  - Updated `isEquipmentCompatible()` so `bodyweight` exercises (e.g., neck & bodyweight lower-back options) remain available alongside gym equipment filters.
+  - Verified in `src/lib/training/training.test.ts` across Chest, Biceps, Back, Two-muscle (Chest + Biceps), 3–6 training-day schedules, and explicit `dropMuscles` exclusions (`21` test files, `103` tests passing).
+- **Branded SEO (`src/app.html`, `src/routes/+page.svelte`, `src/routes/+layout.svelte`, `static/robots.txt`, `static/sitemap.xml`, `vercel.json`):**
+  - Set homepage `<title>GainLine | Fitness & Training</title>`, meta description, canonical `https://gain-line.vercel.app/`, `index, follow`, Open Graph, and Twitter tags in both `src/app.html` (static prerendered HTML) and `src/routes/+page.svelte`.
+  - Added `static/robots.txt`, `static/sitemap.xml`, excluded them from the `404.html` rewrite in `vercel.json`, and added `noindex, nofollow` (`<meta name="robots">` + `X-Robots-Tag`) for all private/authenticated routes.

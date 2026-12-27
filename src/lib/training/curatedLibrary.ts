@@ -178,5 +178,6 @@ export function isEquipmentCompatible(
   available: Set<string>,
 ): boolean {
   if (available.size === 0) return true;
+  if (exerciseEquipment.includes('bodyweight')) return true;
   return exerciseEquipment.some((eq) => available.has(eq));
 }

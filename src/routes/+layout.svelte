@@ -150,6 +150,11 @@ $effect(() => {
 
 const isDashboardRoute = $derived(page.url.pathname === '/' || page.url.pathname === '/dashboard');
 const isCallbackRoute = $derived(page.url.pathname.startsWith('/auth/callback'));
+const isPrivateRoute = $derived(
+  page.url.pathname !== '/' &&
+    !page.url.pathname.startsWith('/download') &&
+    !page.url.pathname.startsWith('/legal'),
+);
 
 const showNav = $derived(
   authState.initialized &&
@@ -165,6 +170,9 @@ const showNav = $derived(
 
 <svelte:head>
   {@html webManifestLink}
+  {#if isPrivateRoute}
+    <meta name="robots" content="noindex, nofollow" />
+  {/if}
 </svelte:head>
 
 <div

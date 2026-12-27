@@ -379,6 +379,131 @@ describe('Hard-set counting, rounding, and specialization over-MRV safety', () =
     expect(noEquipPlan.weeks[0].weeklySetsByMuscle.chest).toBe(0);
   });
 
+  it('guarantees full-body scheduled maintenance workouts across all weeks for chest, biceps, back, two-muscle, and 3-6 day plans', async () => {
+    const { CURATED_SPECIALIZATION_LIBRARY } = await import('./curatedLibrary');
+    const landmarks = getDefaultLandmarks('intermediate');
+    const fullGymEquip = ['barbell', 'dumbbell', 'cable', 'smith-machine', 'selectorized-machine', 'bench'] as const;
+    const allWholeBodyMuscles = [
+      'chest',
+      'back',
+      'shoulders',
+      'biceps',
+      'triceps',
+      'forearms',
+      'neck',
+      'quads',
+      'hamstrings',
+      'glutes',
+      'adductors',
+      'abductors',
+      'calves',
+    ] as const;
+
+    const cases = [
+      { name: 'Chest specialization (4d)', targetMuscle: 'chest' as const, regionEmphasis: 'upper_chest', daysAvailable: 4, targetDaysPerWeek: 4 },
+      { name: 'Biceps specialization (3d)', targetMuscle: 'biceps' as const, regionEmphasis: 'short_head', daysAvailable: 3, targetDaysPerWeek: 3 },
+      { name: 'Back specialization (5d)', targetMuscle: 'back' as const, regionEmphasis: 'lats', daysAvailable: 5, targetDaysPerWeek: 4 },
+      { name: 'Two-muscle specialization (6d)', targetMuscle: 'chest' as const, secondaryMuscle: 'biceps' as const, regionEmphasis: 'mid_chest', secondaryRegionEmphasis: 'long_head', daysAvailable: 6, targetDaysPerWeek: 4 },
+    ];
+
+    const catalogRegionById = new Map<string, Set<string>>();
+    for (const entry of CURATED_SPECIALIZATION_LIBRARY) {
+      for (const id of entry.catalogIds) {
+        if (!catalogRegionById.has(id)) catalogRegionById.set(id, new Set());
+        catalogRegionById.get(id)!.add(entry.region);
+      }
+    }
+
+    for (const tc of cases) {
+      const plan = generateSpecializationBlock({
+        targetMuscle: tc.targetMuscle,
+        secondaryMuscle: tc.secondaryMuscle,
+        regionEmphasis: tc.regionEmphasis,
+        secondaryRegionEmphasis: tc.secondaryRegionEmphasis,
+        blockWeeks: 4,
+        deloadEnabled: true,
+        targetDaysPerWeek: tc.targetDaysPerWeek,
+        exercisesPerSession: 2,
+        sessionsPerDay: 1,
+        availableEquipment: [...fullGymEquip],
+        currentWeeklyVolume: { [tc.targetMuscle]: 10 },
+        otherMuscleFrequency: 2,
+        dropMuscles: [],
+        daysAvailable: tc.daysAvailable,
+        experienceLevel: 'intermediate',
+        landmarks,
+        catalog: BUILTIN_EXERCISES,
+      });
+
+      // Every week (including later weeks & deload) must schedule actual workouts & working sets for all 13 muscles
+      for (const wk of plan.weeks) {
+        const scheduledSetsByMuscle = new Map<string, number>();
+        const scheduledExerciseCountByMuscle = new Map<string, number>();
+        const scheduledRegions = new Set<string>();
+
+        for (const sess of wk.sessions) {
+          for (const slot of sess.exercises) {
+            expect(slot.sets).toBeGreaterThan(0);
+            scheduledSetsByMuscle.set(slot.muscle, (scheduledSetsByMuscle.get(slot.muscle) ?? 0) + slot.sets);
+            scheduledExerciseCountByMuscle.set(
+              slot.muscle,
+              (scheduledExerciseCountByMuscle.get(slot.muscle) ?? 0) + 1,
+            );
+            for (const r of catalogRegionById.get(slot.exerciseId) ?? []) {
+              scheduledRegions.add(r);
+            }
+          }
+        }
+
+        for (const m of allWholeBodyMuscles) {
+          expect(
+            scheduledExerciseCountByMuscle.get(m) ?? 0,
+            `${tc.name} week ${wk.weekNumber} missing scheduled exercise for ${m}`,
+          ).toBeGreaterThan(0);
+          expect(
+            scheduledSetsByMuscle.get(m) ?? 0,
+            `${tc.name} week ${wk.weekNumber} missing scheduled sets for ${m}`,
+          ).toBeGreaterThan(0);
+        }
+
+        // When shoulders/back are in maintenance (chest or biceps specialization), verify all delt heads, traps, lats/upper back, and lower back are hit
+        if (tc.targetMuscle === 'chest' && !tc.secondaryMuscle) {
+          expect(scheduledRegions.has('front_delt')).toBe(true);
+          expect(scheduledRegions.has('side_delt')).toBe(true);
+          expect(scheduledRegions.has('rear_delt')).toBe(true);
+          expect(scheduledRegions.has('lower_back')).toBe(true);
+          expect(
+            scheduledRegions.has('upper_traps') || scheduledRegions.has('mid_traps') || scheduledRegions.has('lower_traps'),
+          ).toBe(true);
+          expect(scheduledRegions.has('lats') || scheduledRegions.has('upper_back')).toBe(true);
+        }
+      }
+    }
+
+    // Explicit exclusion: only dropped muscles are omitted
+    const excludedPlan = generateSpecializationBlock({
+      targetMuscle: 'chest',
+      regionEmphasis: 'upper_chest',
+      blockWeeks: 4,
+      targetDaysPerWeek: 3,
+      exercisesPerSession: 2,
+      sessionsPerDay: 1,
+      availableEquipment: [...fullGymEquip],
+      currentWeeklyVolume: { chest: 10 },
+      otherMuscleFrequency: 2,
+      dropMuscles: ['neck', 'adductors'],
+      daysAvailable: 3,
+      experienceLevel: 'intermediate',
+      landmarks,
+      catalog: BUILTIN_EXERCISES,
+    });
+    const wk1Muscles = new Set(excludedPlan.weeks[0].sessions.flatMap((s) => s.exercises.map((e) => e.muscle)));
+    expect(wk1Muscles.has('neck')).toBe(false);
+    expect(wk1Muscles.has('adductors')).toBe(false);
+    expect(wk1Muscles.has('forearms')).toBe(true);
+    expect(wk1Muscles.has('abductors')).toBe(true);
+  });
+
   it('recommends automatic split structures with assigned muscle groups for manual exercise population', async () => {
     const { recommendSplitStructure } = await import('./beginner');
     const ppl6 = recommendSplitStructure(6);

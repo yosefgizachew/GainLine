@@ -133,14 +133,46 @@ const ALL_MAINTENANCE_MUSCLES: MuscleSlug[] = [
   'chest',
   'back',
   'shoulders',
+  'biceps',
+  'triceps',
+  'forearms',
+  'neck',
   'quads',
   'hamstrings',
   'glutes',
-  'biceps',
-  'triceps',
-  'calves',
   'adductors',
   'abductors',
+  'calves',
+];
+
+interface MaintenanceTarget {
+  muscle: MuscleSlug;
+  regions?: string[];
+  label: string;
+}
+
+/**
+ * Full-body maintenance targets interleaved so multi-region muscles (back, shoulders)
+ * spread across different training days rather than clustering on the same day.
+ */
+const MAINTENANCE_TARGETS: MaintenanceTarget[] = [
+  { muscle: 'back', regions: ['lats', 'upper_back'], label: 'Back (Lats / Upper Back)' },
+  { muscle: 'shoulders', regions: ['front_delt'], label: 'Front Delts' },
+  { muscle: 'quads', label: 'Quads' },
+  { muscle: 'biceps', label: 'Biceps' },
+  { muscle: 'chest', label: 'Chest' },
+  { muscle: 'back', regions: ['upper_traps', 'mid_traps', 'lower_traps'], label: 'Traps' },
+  { muscle: 'shoulders', regions: ['side_delt'], label: 'Side Delts' },
+  { muscle: 'hamstrings', label: 'Hamstrings' },
+  { muscle: 'triceps', label: 'Triceps' },
+  { muscle: 'glutes', label: 'Glutes' },
+  { muscle: 'back', regions: ['lower_back'], label: 'Lower Back' },
+  { muscle: 'shoulders', regions: ['rear_delt'], label: 'Rear Delts' },
+  { muscle: 'forearms', label: 'Forearms' },
+  { muscle: 'calves', label: 'Calves' },
+  { muscle: 'adductors', label: 'Adductors' },
+  { muscle: 'abductors', label: 'Abductors' },
+  { muscle: 'neck', label: 'Neck' },
 ];
 
 /**
@@ -237,9 +269,42 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
   const maintenanceMuscles: MuscleSlug[] = ALL_MAINTENANCE_MUSCLES.filter(
     (m) => !prioritySet.has(m) && !dropSet.has(m),
   );
-  const maintPools = new Map<MuscleSlug, CuratedCandidate[]>();
+  const activeMaintenanceTargets = MAINTENANCE_TARGETS.filter(
+    (t) => !prioritySet.has(t.muscle) && !dropSet.has(t.muscle),
+  );
+  const maintTargetPools = new Map<MaintenanceTarget, CuratedCandidate[]>();
+  const coveredMaintMuscles = new Set<MuscleSlug>();
+  for (const target of activeMaintenanceTargets) {
+    let pool: CuratedCandidate[] = [];
+    if (target.regions && target.regions.length > 0) {
+      const seen = new Set<string>();
+      for (const region of target.regions) {
+        for (const cand of getApprovedExercisesForMuscle(
+          input.catalog,
+          target.muscle,
+          eqSet,
+          experienceLevel,
+          region,
+        )) {
+          if (!seen.has(cand.exercise.id)) {
+            seen.add(cand.exercise.id);
+            pool.push(cand);
+          }
+        }
+      }
+    }
+    if (pool.length === 0) {
+      pool = getApprovedExercisesForMuscle(input.catalog, target.muscle, eqSet, experienceLevel);
+    }
+    maintTargetPools.set(target, pool);
+    if (pool.length > 0) coveredMaintMuscles.add(target.muscle);
+  }
   for (const mm of maintenanceMuscles) {
-    maintPools.set(mm, getApprovedExercisesForMuscle(input.catalog, mm, eqSet, experienceLevel));
+    if (!coveredMaintMuscles.has(mm)) {
+      warnings.push(
+        `Insufficient equipment coverage for ${mm} maintenance in the approved specialization library.`,
+      );
+    }
   }
 
   const targetDaySet = new Set<number>();
@@ -336,23 +401,33 @@ export function generateSpecializationBlock(input: SpecializationInput): Special
         });
       }
 
-      // Distribute all non-priority maintenance muscles across the week from approved library
-      const maintPerDay = Math.max(1, Math.ceil(maintenanceMuscles.length / daysAvailable));
-      const dayMaintStart = (day - 1) * maintPerDay;
-      for (let mOffset = 0; mOffset < maintPerDay; mOffset += 1) {
-        const idx = dayMaintStart + mOffset;
-        if (idx >= maintenanceMuscles.length) break;
-        const maintPick = maintenanceMuscles[idx];
-        const pool = maintPools.get(maintPick) ?? [];
-        const picked = pickNonOverlappingForSession(pool, 1, day - 1)[0];
+      // Distribute all non-priority, non-excluded maintenance targets across the week from approved library
+      const usedMaintExToday = new Set<string>(targetSlots.map((s) => s.exerciseId));
+      for (let tIdx = 0; tIdx < activeMaintenanceTargets.length; tIdx += 1) {
+        if (tIdx % daysAvailable !== day - 1) continue;
+        const target = activeMaintenanceTargets[tIdx];
+        const pool = maintTargetPools.get(target) ?? [];
+        const filteredPool = pool.filter((c) => !usedMaintExToday.has(c.exercise.id));
+        const picked = pickNonOverlappingForSession(
+          filteredPool.length > 0 ? filteredPool : pool,
+          1,
+          w - 1,
+        )[0];
         if (picked) {
-          const lm = input.landmarks[maintPick];
-          const maintSets = isDeload ? 1 : clamp(Math.round(lm.mv), 2, 4);
-          weeklySetsByMuscle[maintPick] = (weeklySetsByMuscle[maintPick] ?? 0) + maintSets;
+          usedMaintExToday.add(picked.exercise.id);
+          const lm = input.landmarks[target.muscle];
+          const isMultiRegionMaint = Boolean(target.regions && target.regions.length > 0);
+          const baseMaintSets = clamp(Math.round(lm.mv), 2, 4);
+          const maintSets = isDeload
+            ? 1
+            : isMultiRegionMaint
+              ? Math.max(1, Math.ceil(baseMaintSets / 2))
+              : baseMaintSets;
+          weeklySetsByMuscle[target.muscle] = (weeklySetsByMuscle[target.muscle] ?? 0) + maintSets;
           maintSlots.push({
             exerciseId: picked.exercise.id,
             exerciseName: picked.exercise.name,
-            muscle: maintPick,
+            muscle: target.muscle,
             sets: maintSets,
             repRange: [8, 12],
             targetRir: isDeload ? 4 : 3,
