@@ -115,7 +115,7 @@ function makeSet(
 }
 
 describe('TrackFuel Advanced Analytics Engine', () => {
-  it('computes direct sets, 0.5x indirect effective sets, excludes warm-ups, and keeps partial reps separate', () => {
+  it('computes direct sets, 0.5x indirect effective sets, excludes warm-ups, and keeps partial reps separate', async () => {
     const userId = 'u1';
     const w1 = makeWorkout('w1', userId, '2026-12-22');
     const sets: WorkoutSetRecord[] = [
@@ -186,10 +186,54 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     expect(snap.output.totalReps).toBe(8 + 8 + 10 + 12);
     expect(snap.output.totalPartialReps).toBe(3);
 
-    // Regional attribution only where supported
+    // Regional attribution across multiple muscle groups & unassigned handling
     expect(chest.regions.find((r) => r.region === 'mid_chest')?.directSets).toBe(2);
     expect(chest.regions.find((r) => r.region === 'upper_chest')?.directSets).toBe(1);
     expect(biceps.regions).toHaveLength(0);
+
+    // Curated anatomical attribution across biceps, triceps, forearms, calves, shoulders, back
+    const { BUILTIN_EXERCISES } = await import('#lib/exercises/index');
+    const exIds = [
+      'incline-dumbbell-curl', // biceps -> long_head
+      'hammer-curls', // biceps -> brachialis
+      'cable-rope-overhead-triceps-extension', // triceps -> long_head_triceps
+      'seated-calf-raise', // calves -> soleus
+      'dumbbell-lying-pronation', // forearms -> pronators
+      'barbell-shrug', // back -> upper_traps
+      'dumbbell-shoulder-press', // shoulders -> front_delt
+    ];
+    const pickedExs = BUILTIN_EXERCISES.filter((e) => exIds.includes(e.id));
+    const w2 = makeWorkout('w2', userId, '2026-12-23');
+    const multiRegionSets = exIds.map((id, i) =>
+      makeSet(`mr-${i}`, userId, 'w2', id, '2026-12-23', { weight_kg: 30, reps: 10 }),
+    );
+    const snapRegions = computeAnalyticsSnapshot(
+      {
+        userId,
+        workouts: [w2],
+        sets: multiRegionSets,
+        exercises: pickedExs,
+        routines: [],
+        weeklyPlan: null,
+        weeklyTargets: getDefaultWeeklyTargets('intermediate'),
+        activeBlock: null,
+      },
+      {
+        dateFrom: '2026-12-21',
+        dateTo: '2026-12-27',
+        periodLabel: 'This week',
+        previousLabel: 'Previous week',
+        filter: createEmptyFilter(),
+        isSingleWeek: true,
+      },
+    );
+    const bic2 = snapRegions.muscles.find((m) => m.muscle === 'biceps');
+    expect(bic2?.regions.map((r) => r.region).sort()).toEqual(['brachialis', 'long_head']);
+    expect(snapRegions.muscles.find((m) => m.muscle === 'triceps')?.regions[0]?.region).toBe('long_head_triceps');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'calves')?.regions[0]?.region).toBe('soleus');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'forearms')?.regions[0]?.region).toBe('pronators');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions[0]?.region).toBe('upper_traps');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions[0]?.region).toBe('front_delt');
 
     // Intensity semantics
     expect(snap.intensity.technicalFailureSets).toBe(1);

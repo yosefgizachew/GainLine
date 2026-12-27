@@ -5,6 +5,7 @@ import {
   type WorkoutRecord,
   type WorkoutSetRecord,
 } from '#lib/exercises/types';
+import { CURATED_SPECIALIZATION_LIBRARY } from '#lib/training/curatedLibrary';
 import type { SpecializationPlan, WeeklyTargets } from '#lib/training/index';
 import type { MuscleVolumeMetric, RegionVolumeMetric } from './types';
 
@@ -15,8 +16,8 @@ import type { MuscleVolumeMetric, RegionVolumeMetric } from './types';
  *   - Primary muscle (`exercise.primary_muscle`): +1.0 direct set, +1.0 effective set.
  *   - Secondary muscles (`exercise.secondary_muscles`): +0.0 direct sets, +0.5 effective sets each.
  * - Partial reps (`partial_reps > 0`) never count as full reps or full sets.
- * - Regional attribution is only computed when `exercise.region_emphasis` is non-empty and valid
- *   for `exercise.primary_muscle`.
+ * - Regional attribution is only computed when exercise-targeting metadata (catalog `region_emphasis`
+ *   or unambiguous curated regional mapping) supports a valid anatomical subdivision for `primary_muscle`.
  */
 export const INDIRECT_SET_COEFFICIENT = 0.5;
 
@@ -28,11 +29,101 @@ const MUSCLE_LABEL_BY_SLUG = new Map<MuscleSlug, string>(
   MUSCLE_GROUPS.map((m) => [m.slug, m.name]),
 );
 
+const REGION_DISPLAY_LABELS: Record<string, string> = {
+  upper_chest: 'Upper / Clavicular',
+  mid_chest: 'Middle / Sternal',
+  lower_chest: 'Lower / Costal',
+  lats: 'Latissimus Dorsi',
+  upper_back: 'Upper Back',
+  mid_back: 'Middle Back',
+  traps: 'Trapezius (General)',
+  upper_traps: 'Upper Traps',
+  mid_traps: 'Middle Traps',
+  lower_traps: 'Lower Traps',
+  lower_back: 'Lower Back',
+  teres_major: 'Teres Major',
+  front_delt: 'Anterior Delt',
+  side_delt: 'Lateral Delt',
+  rear_delt: 'Posterior Delt',
+  long_head: 'Long Head',
+  short_head: 'Short Head',
+  brachialis: 'Brachialis',
+  long_head_triceps: 'Long Head',
+  lateral_head: 'Lateral Head',
+  medial_head: 'Medial Head',
+  flexors: 'Wrist Flexors',
+  extensors: 'Wrist Extensors',
+  brachioradialis: 'Brachioradialis',
+  pronators: 'Pronators',
+  supinators: 'Supinators',
+  overall_quads: 'General Quads',
+  rectus_femoris: 'Rectus Femoris',
+  vastus_lateralis: 'Vastus Lateralis',
+  vastus_medialis: 'Vastus Medialis',
+  vastus_intermedius: 'Vastus Intermedius',
+  hip_hinge: 'Hip Hinge (Proximal)',
+  knee_flexion: 'Knee Flexion (Distal)',
+  biceps_femoris: 'Biceps Femoris',
+  semitendinosus: 'Semitendinosus',
+  semimembranosus: 'Semimembranosus',
+  glute_max: 'Gluteus Maximus',
+  glute_med: 'Gluteus Medius',
+  glute_min: 'Gluteus Minimus',
+  gastrocnemius: 'Gastrocnemius',
+  soleus: 'Soleus',
+  abs: 'Rectus Abdominis',
+  obliques: 'Obliques',
+  transverse_abdominis: 'Transverse Abdominis',
+  spinal_erectors: 'Spinal Erectors',
+  inner_thigh: 'Hip Adductors',
+  outer_hip: 'Hip Abductors',
+  flexion: 'Neck Flexion',
+  extension: 'Neck Extension',
+};
+
+const CURATED_REGION_BY_EX_ID = (() => {
+  const byMuscleAndEx = new Map<string, Set<string>>();
+  for (const entry of CURATED_SPECIALIZATION_LIBRARY) {
+    for (const cid of entry.catalogIds) {
+      let region = entry.region;
+      if (cid === 'dumbbell-lying-pronation') region = 'pronators';
+      else if (cid === 'dumbbell-lying-supination') region = 'supinators';
+      const key = `${entry.muscle}:${cid}`;
+      if (!byMuscleAndEx.has(key)) byMuscleAndEx.set(key, new Set());
+      byMuscleAndEx.get(key)!.add(region);
+    }
+  }
+  const unique = new Map<string, string>();
+  for (const [key, regions] of byMuscleAndEx.entries()) {
+    if (regions.size === 1) {
+      unique.set(key, [...regions][0]);
+    }
+  }
+  return unique;
+})();
+
 export function formatRegionLabel(region: string): string {
+  if (REGION_DISPLAY_LABELS[region]) return REGION_DISPLAY_LABELS[region];
   return region
     .split('_')
     .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(' ');
+}
+
+export function resolveExerciseRegion(exercise: ExerciseRecord): string | null {
+  const validRegions = VALID_REGIONS_BY_MUSCLE.get(exercise.primary_muscle);
+  if (!validRegions) return null;
+
+  const curatedRegion = CURATED_REGION_BY_EX_ID.get(`${exercise.primary_muscle}:${exercise.id}`);
+  if (curatedRegion && validRegions.has(curatedRegion)) {
+    return curatedRegion;
+  }
+
+  const raw = exercise.region_emphasis?.trim();
+  if (raw && raw !== 'general' && validRegions.has(raw)) {
+    return raw;
+  }
+  return null;
 }
 
 export function isWorkingSet(set: WorkoutSetRecord): boolean {
@@ -101,9 +192,8 @@ export function computeMuscleVolumeBreakdown(
       prim.sessionDates.add(dateIso);
 
       // Regional attribution only when exercise targeting data supports it
-      const validRegions = VALID_REGIONS_BY_MUSCLE.get(ex.primary_muscle);
-      const region = ex.region_emphasis?.trim();
-      if (region && validRegions?.has(region)) {
+      const region = resolveExerciseRegion(ex);
+      if (region) {
         const regAcc = prim.regions.get(region) ?? {
           directSets: 0,
           effectiveSets: 0,
