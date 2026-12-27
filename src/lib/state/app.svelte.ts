@@ -12,6 +12,7 @@ import {
 } from '#lib/adaptive/index';
 import { authState } from '#lib/auth/auth.svelte';
 import { idbGet, idbGetAll, idbPut } from '#lib/db/idb';
+import { getSupabase } from '#lib/db/supabase';
 import { fetchRemoteProfile, getOutboxCount, queueLocalWrite, syncWithSupabase } from '#lib/db/sync';
 import type {
   CheckinRecord,
@@ -146,7 +147,9 @@ class AppState {
 
   readonly units = $derived<UnitSystem>(this.profile?.units ?? 'kg');
 
-  readonly isCloudUser = $derived(Boolean(authState.user && !authState.user.isLocalOnly));
+  get isCloudUser(): boolean {
+    return Boolean(authState.user && !authState.user.isLocalOnly);
+  }
 
   toast(text: string, tone: ToastMessage['tone'] = 'info'): void {
     const id = uuid();
@@ -225,6 +228,18 @@ class AppState {
     }
   }
 
+  resetSessionState(): void {
+    this.profile = null;
+    this.weights = [];
+    this.foods = [];
+    this.customFoods = [];
+    this.savedMeals = [];
+    this.checkins = [];
+    this.pendingOutbox = 0;
+    this.lastSyncError = null;
+    this.cacheLoaded = false;
+  }
+
   async syncNow(): Promise<void> {
     if (!authState.user || authState.user.isLocalOnly) return;
     if (this.syncPromise) return this.syncPromise;
@@ -239,8 +254,10 @@ class AppState {
           await this.loadFromCache();
         }
         if (!this.profile) {
-          const remoteProfile = await fetchRemoteProfile(userId);
-          if (remoteProfile) {
+          const remote = await fetchRemoteProfile(userId);
+          if (remote.error) {
+            this.lastSyncError = remote.error;
+          } else if (remote.profile) {
             await this.loadFromCache();
           }
         }
@@ -280,11 +297,11 @@ class AppState {
     const userId = authState.user?.id;
     if (!userId) return;
 
-    const safeAge = Number(input.age) || 25;
-    const safeHeightCm = Number(input.height_cm) || 170;
-    const safeWeightKg = Number(input.weight_kg) || 70;
+    const safeAge = Math.max(13, Math.min(120, Math.round(Number(input.age) || 25)));
+    const safeHeightCm = Math.max(80, Math.min(260, Number(input.height_cm) || 170));
+    const safeWeightKg = Math.max(20, Math.min(400, Number(input.weight_kg) || 70));
     const signedRate = normalizeGoalRate(input.goal, Number(input.rate_magnitude_kg_per_week) || 0);
-    const formulaTdee =
+    const rawFormulaTdee =
       input.estimated_tdee_override ??
       calculateFormulaTdee(
         input.sex,
@@ -293,9 +310,16 @@ class AppState {
         safeAge,
         input.activity_level,
       );
-    const targetKcal = input.target_kcal_override ?? calculateTargetFromTdee(formulaTdee, signedRate);
-    const macros =
+    const formulaTdee = Math.max(1000, Math.min(10000, Math.round(Number(rawFormulaTdee) || 2000)));
+    const rawTargetKcal = input.target_kcal_override ?? calculateTargetFromTdee(formulaTdee, signedRate);
+    const targetKcal = Math.max(1000, Math.min(10000, Math.round(Number(rawTargetKcal) || formulaTdee)));
+    const rawMacros =
       input.macros_override ?? calculateDefaultMacros(targetKcal, safeWeightKg, input.goal);
+    const macros = {
+      proteinG: Math.max(0, Math.round(Number(rawMacros.proteinG) || 0)),
+      carbsG: Math.max(0, Math.round(Number(rawMacros.carbsG) || 0)),
+      fatG: Math.max(0, Math.round(Number(rawMacros.fatG) || 0)),
+    };
     const now = nowIso();
     if (input.theme) {
       this.theme = input.theme;
@@ -336,12 +360,25 @@ class AppState {
       updated_at: now,
     };
 
-    this.profile = record;
-    await queueLocalWrite(
-      'profiles',
-      record as unknown as Record<string, unknown>,
-      this.isCloudUser,
-    );
+    // Persist profile directly to Supabase first when online so onboarding_completed is guaranteed in DB
+    const supabase = getSupabase();
+    if (this.isCloudUser && supabase && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      const { error: upsertErr } = await supabase
+        .from('profiles')
+        .upsert(record, { onConflict: 'user_id' });
+      if (upsertErr) {
+        throw new Error(`Could not save your profile to the cloud: ${upsertErr.message}`);
+      }
+      this.profile = record;
+      await idbPut('profiles', record as unknown as Record<string, unknown>);
+    } else {
+      this.profile = record;
+      await queueLocalWrite(
+        'profiles',
+        record as unknown as Record<string, unknown>,
+        this.isCloudUser,
+      );
+    }
 
     // Seed initial weight log for today
     await this.logWeight(todayIso(), safeWeightKg, 'Starting weight');

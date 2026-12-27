@@ -89,6 +89,14 @@ async function runCallback() {
     await appState.loadFromCache();
     await appState.syncNow();
 
+    // Never treat a transient profile-fetch error as a brand-new user needing name/onboarding
+    if (!appState.profile && appState.lastSyncError) {
+      status = 'Could not restore your profile.';
+      error = appState.lastSyncError;
+      errorCode = 'AUTH-SYNC';
+      return;
+    }
+
     // For first-time Google registrations (not yet onboarded), confirm/edit display name first
     if (authState.user && !appState.profile?.onboarding_completed && authState.user.providers.includes('google')) {
       displayNameInput = authState.user.displayName ?? '';

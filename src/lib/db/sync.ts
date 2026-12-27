@@ -71,7 +71,7 @@ function formatSyncError(raw: string): string {
 export async function syncWithSupabase(userId: string): Promise<SyncResult> {
   const supabase = getSupabase();
   if (!supabase) return { pushed: 0, pulled: 0, error: null };
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return { pushed: 0, pulled: 0, error: 'offline' };
   }
 
@@ -141,17 +141,23 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
   }
 }
 
-export async function fetchRemoteProfile(userId: string): Promise<Record<string, unknown> | null> {
+export async function fetchRemoteProfile(
+  userId: string,
+): Promise<{ profile: Record<string, unknown> | null; error: string | null }> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) return { profile: null, error: null };
   const { data, error } = await supabase
     .from('profiles')
     .select('*')
     .eq('user_id', userId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    console.error('[TrackFuel Sync] fetchRemoteProfile failed:', error.message);
+    return { profile: null, error: formatSyncError(error.message) };
+  }
+  if (!data) return { profile: null, error: null };
   await idbPut('profiles', data as Record<string, unknown>);
-  return data as Record<string, unknown>;
+  return { profile: data as Record<string, unknown>, error: null };
 }
 
 export async function getOutboxCount(): Promise<number> {

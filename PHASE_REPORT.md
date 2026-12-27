@@ -201,3 +201,15 @@
     3. `src/routes/+layout.svelte` cleared `appState.loading` right after `loadFromCache()` before `syncNow()` finished on fresh browsers, briefly triggering `resolveRouteGuard` -> `/onboarding`. Added `profileReady` gate so `resolveRouteGuard` waits until remote profile hydration completes when `onboarding_completed` isn't cached yet.
     4. `resolveRouteGuard()` in `src/lib/auth/security.ts` now redirects authenticated users with `onboardingCompleted: true` away from `/onboarding` back to `/`.
 - **Unresolved issues:** Live Google Search Console re-crawl and live Supabase OAuth round-trip require production deployment to `https://trackfuel-fit.vercel.app/`.
+
+## Returning User Login & Onboarding Persistence Fix
+- **Root causes found:**
+  1. `appState.completeOnboarding()` (`src/lib/state/app.svelte.ts`) only queued `profiles` into the local `outbox` and called `syncNow()`, which silently swallowed errors into `lastSyncError` instead of throwing. If `profiles` upsert failed (e.g. non-integer `target_kcal`/`estimated_tdee_kcal` or earlier outbox failure), the user entered the app locally while `profiles` was never persisted to Supabase — then `authState.signOut()` wiped IndexedDB (`idbClearAll()`), causing the next login to see `profile === null` and restart name confirmation + onboarding.
+  2. `fetchRemoteProfile()` (`src/lib/db/sync.ts`) returned `null` on both missing rows and network/auth errors without surfacing errors, so `/auth/callback` treated transient fetch failures as a brand-new user needing name confirmation and onboarding.
+  3. `authState.signOut()` (`src/lib/auth/auth.svelte.ts`) cleared IndexedDB without flushing pending outbox writes or resetting `appState` in-memory session state.
+- **Fixes implemented:**
+  - `src/lib/state/app.svelte.ts`: Direct `supabase.from('profiles').upsert(record, { onConflict: 'user_id' })` inside `completeOnboarding()` with integer rounding/clamping for Postgres `integer`/`CHECK` constraints and explicit error throwing on failure; added `resetSessionState()`.
+  - `src/lib/db/sync.ts`: `fetchRemoteProfile()` now returns `{ profile, error }` and logs/propagates errors to `appState.lastSyncError`.
+  - `src/routes/auth/callback/+page.svelte`: Shows a retryable error instead of prompting for name/onboarding when `!appState.profile && appState.lastSyncError`.
+  - `src/lib/auth/auth.svelte.ts`: `signOut()` performs a best-effort outbox flush before `idbClearAll()` and calls `appState.resetSessionState()`.
+- **Regression tests:** Added `src/lib/auth/onboardingFlow.test.ts` verifying cloud profile persistence, logout/IDB-wipe/re-login restoration, integer rounding, upsert failure throwing, fetch error handling (no false onboarding reset), and multi-account isolation.

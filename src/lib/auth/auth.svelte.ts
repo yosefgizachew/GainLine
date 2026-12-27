@@ -486,10 +486,27 @@ class AuthState {
 
   async signOut(scope: 'local' | 'others' | 'global' = 'local'): Promise<void> {
     const supabase = getSupabase();
+    if (scope !== 'others' && this.user && !this.user.isLocalOnly) {
+      try {
+        const { syncWithSupabase } = await import('#lib/db/sync');
+        await Promise.race([
+          syncWithSupabase(this.user.id),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
+      } catch {
+        // Best-effort flush before clearing local cache
+      }
+    }
     if (supabase) await supabase.auth.signOut({ scope });
     if (scope !== 'others') {
       await idbClearAll();
       this.user = null;
+      try {
+        const { appState } = await import('#lib/state/app.svelte');
+        appState.resetSessionState();
+      } catch {
+        // Ignore if appState not loaded
+      }
     }
   }
 
