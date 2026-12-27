@@ -20,6 +20,7 @@ const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
 let swUpdateReady = $state(false);
 let waitingWorker: ServiceWorker | null = null;
 let appUpdate = $state<UpdateCheckResult | null>(null);
+let profileReady = $state(false);
 
 async function applySwUpdate() {
   try {
@@ -118,12 +119,18 @@ onMount(() => {
       });
       await appState.loadFromCache();
       if (authState.user && !authState.user.isLocalOnly) {
-        await appState.syncNow();
+        if (!appState.profile?.onboarding_completed) {
+          await appState.syncNow();
+        } else {
+          void appState.syncNow();
+        }
       }
     } catch (err) {
       console.error('[GainLine Boot]', err);
       authState.initialized = true;
       appState.loading = false;
+    } finally {
+      profileReady = true;
     }
   })();
 
@@ -138,13 +145,21 @@ onMount(() => {
 $effect(() => {
   const guard = resolveRouteGuard({
     initialized: authState.initialized,
-    loading: appState.loading,
+    loading: appState.loading || !profileReady,
     hasUser: Boolean(authState.user),
     onboardingCompleted: Boolean(appState.profile?.onboarding_completed),
     pathname: page.url.pathname,
   });
   if (guard.redirectTo) {
     void goto(resolve(guard.redirectTo as '/'), { replaceState: true });
+  }
+});
+
+$effect(() => {
+  if (typeof document === 'undefined') return;
+  const meta = document.querySelector('meta[name="robots"]');
+  if (meta) {
+    meta.setAttribute('content', isPrivateRoute ? 'noindex, nofollow' : 'index, follow');
   }
 });
 
@@ -170,16 +185,13 @@ const showNav = $derived(
 
 <svelte:head>
   {@html webManifestLink}
-  {#if isPrivateRoute}
-    <meta name="robots" content="noindex, nofollow" />
-  {/if}
 </svelte:head>
 
 <div
   class="min-h-screen bg-[var(--bg)] text-[var(--text)] pt-safe pl-safe pr-safe"
   data-route={isDashboardRoute ? 'dashboard' : undefined}
 >
-  {#if !isCallbackRoute && (!authState.initialized || appState.loading)}
+  {#if !isCallbackRoute && (!authState.initialized || appState.loading || !profileReady)}
     <div class="min-h-screen flex flex-col items-center justify-center gap-3 p-6">
       <div class="h-10 w-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center animate-pulse">
         <div class="h-4 w-4 rounded-full bg-[var(--accent)]"></div>

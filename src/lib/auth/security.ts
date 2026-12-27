@@ -331,6 +331,9 @@ export function resolveRouteGuard(opts: {
   if (opts.hasUser && !opts.onboardingCompleted && !isOnboarding && !isPublic) {
     return { redirectTo: '/onboarding' };
   }
+  if (opts.hasUser && opts.onboardingCompleted && isOnboarding) {
+    return { redirectTo: '/' };
+  }
   return { redirectTo: null };
 }
 

@@ -304,15 +304,15 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     expect(expired.friendlyError).toContain('expired');
   });
 
-  it('normalizes production Vercel OAuth callbacks to gain-line.vercel.app while preserving localhost', () => {
-    expect(resolveOAuthCallbackUrl('https://gain-line-yosef-gizachews-projects.vercel.app')).toBe(
-      'https://gain-line.vercel.app/auth/callback',
+  it('normalizes production Vercel OAuth callbacks to trackfuel-fit.vercel.app while preserving localhost', () => {
+    expect(resolveOAuthCallbackUrl('https://trackfuel-fit-yosef-gizachews-projects.vercel.app')).toBe(
+      'https://trackfuel-fit.vercel.app/auth/callback',
     );
-    expect(resolveOAuthCallbackUrl('https://gain-line-git-main-yosef.vercel.app')).toBe(
-      'https://gain-line.vercel.app/auth/callback',
+    expect(resolveOAuthCallbackUrl('https://trackfuel-fit-git-main-yosef.vercel.app')).toBe(
+      'https://trackfuel-fit.vercel.app/auth/callback',
     );
-    expect(resolveOAuthCallbackUrl('https://gain-line.vercel.app')).toBe(
-      'https://gain-line.vercel.app/auth/callback',
+    expect(resolveOAuthCallbackUrl('https://trackfuel-fit.vercel.app')).toBe(
+      'https://trackfuel-fit.vercel.app/auth/callback',
     );
     expect(resolveOAuthCallbackUrl('http://localhost:5173')).toBe(
       'http://localhost:5173/auth/callback',
@@ -320,5 +320,60 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     expect(resolveOAuthCallbackUrl('http://127.0.0.1:4173')).toBe(
       'http://127.0.0.1:4173/auth/callback',
     );
+  });
+
+  it('prevents premature onboarding redirects during loading and routes completed returning users to dashboard', () => {
+    // Still loading/hydrating profile -> do not redirect yet
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: true,
+        hasUser: true,
+        onboardingCompleted: false,
+        pathname: '/',
+      }).redirectTo,
+    ).toBeNull();
+
+    // Returning user with completed onboarding on / or /dashboard -> allowed directly
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: true,
+        pathname: '/',
+      }).redirectTo,
+    ).toBeNull();
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: true,
+        pathname: '/dashboard',
+      }).redirectTo,
+    ).toBeNull();
+
+    // Returning user with completed onboarding hitting /onboarding -> redirected to /
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: true,
+        pathname: '/onboarding',
+      }).redirectTo,
+    ).toBe('/');
+
+    // Incomplete onboarding user hitting / -> redirected to /onboarding
+    expect(
+      resolveRouteGuard({
+        initialized: true,
+        loading: false,
+        hasUser: true,
+        onboardingCompleted: false,
+        pathname: '/',
+      }).redirectTo,
+    ).toBe('/onboarding');
   });
 });

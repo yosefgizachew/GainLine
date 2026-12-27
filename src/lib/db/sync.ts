@@ -98,8 +98,9 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
       pushed += 1;
     }
 
-    // 2. Pull updates since cursor
-    const cursorMeta = await idbGet<{ key: string; value: string }>('meta', 'last_sync_at');
+    // 2. Pull updates since cursor (scoped per user so account switches/re-logins never miss data)
+    const cursorKey = `last_sync_at:${userId}`;
+    const cursorMeta = await idbGet<{ key: string; value: string }>('meta', cursorKey);
     const since = cursorMeta?.value ?? '1970-01-01T00:00:00.000Z';
     const nextCursor = new Date().toISOString();
 
@@ -127,7 +128,7 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
       }
     }
 
-    await idbPut('meta', { key: 'last_sync_at', value: nextCursor });
+    await idbPut('meta', { key: cursorKey, value: nextCursor });
     return { pushed, pulled, error: null };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Sync failed';
@@ -138,6 +139,19 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
       error: formatSyncError(msg),
     };
   }
+}
+
+export async function fetchRemoteProfile(userId: string): Promise<Record<string, unknown> | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  await idbPut('profiles', data as Record<string, unknown>);
+  return data as Record<string, unknown>;
 }
 
 export async function getOutboxCount(): Promise<number> {

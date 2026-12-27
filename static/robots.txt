@@ -16,4 +16,4 @@ Disallow: /exercises
 Disallow: /photo
 Disallow: /dev
 
-Sitemap: https://gain-line.vercel.app/sitemap.xml
+Sitemap: https://trackfuel-fit.vercel.app/sitemap.xml

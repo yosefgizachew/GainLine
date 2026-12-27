@@ -188,3 +188,16 @@
   - Deployment & release URLs: `https://gain-line.vercel.app/` (`PRODUCTION_WEB_ORIGIN`, canonical, `og:url`, `sitemap.xml`, `robots.txt`), `https://github.com/yosef/gainline/releases/latest/download/gainline.apk` (`GITHUB_RELEASES_BASE`, `static/version.json`, `src/routes/download/+page.svelte`), `package.json` `"name": "gainline"`.
   - Internal storage/log prefixes & comments: `gainline_auth_next` (`sessionStorage` key), `[GainLine ...]` console log prefixes, `https://gainline.app` User-Agent header, `src/lib/training/types.ts` JSDoc comment, historical `PHASE_REPORT.md` / `docs/` notes.
 - **Unresolved branding assets:** None (existing vector/PNG icons are brand-neutral and do not contain the old brand name).
+
+## SEO Fix + Returning User Login Flow
+- **Google Search Indexing & Domain (`src/lib/brand.ts`, `src/app.html`, `src/routes/+page.svelte`, `src/routes/+layout.svelte`, `static/robots.txt`, `static/sitemap.xml`):**
+  - Updated `PRODUCTION_WEB_ORIGIN`, canonical URL, Open Graph (`og:url`, `og:image`), Twitter (`twitter:image`), `sitemap.xml`, and `robots.txt` from `https://gain-line.vercel.app/` to `https://trackfuel-fit.vercel.app/`.
+  - Added `SoftwareApplication` JSON-LD structured data in `src/app.html`.
+  - Removed the duplicate `<meta name="robots" content="noindex, nofollow" />` from `<svelte:head>` in `src/routes/+layout.svelte` (which previously conflicted with `src/app.html`'s `index, follow`) and replaced it with a single `meta[name="robots"]` updater in `$effect` (`index, follow` on `/`, `/download`, `/legal`; `noindex, nofollow` on private/authenticated routes alongside `vercel.json` `X-Robots-Tag` headers).
+- **Returning User Login Flow (`src/lib/db/sync.ts`, `src/lib/state/app.svelte.ts`, `src/routes/+layout.svelte`, `src/lib/auth/security.ts`, `src/lib/auth/auth.test.ts`):**
+  - **Root causes fixed:**
+    1. `last_sync_at` cursor in `src/lib/db/sync.ts` was global rather than scoped by `userId`, causing re-logins/user switches to skip pulling older `profiles` rows. Now scoped to `last_sync_at:${userId}` with a direct `fetchRemoteProfile(userId)` fallback if `appState.profile` is missing after sync.
+    2. `appState.syncNow()` returned early when `this.syncing` was true instead of awaiting the active sync promise, causing `auth/callback` to see `appState.profile === null` and route returning users to `Confirm your name` / `/onboarding`. Now deduplicates via `syncPromise`.
+    3. `src/routes/+layout.svelte` cleared `appState.loading` right after `loadFromCache()` before `syncNow()` finished on fresh browsers, briefly triggering `resolveRouteGuard` -> `/onboarding`. Added `profileReady` gate so `resolveRouteGuard` waits until remote profile hydration completes when `onboarding_completed` isn't cached yet.
+    4. `resolveRouteGuard()` in `src/lib/auth/security.ts` now redirects authenticated users with `onboardingCompleted: true` away from `/onboarding` back to `/`.
+- **Unresolved issues:** Live Google Search Console re-crawl and live Supabase OAuth round-trip require production deployment to `https://trackfuel-fit.vercel.app/`.

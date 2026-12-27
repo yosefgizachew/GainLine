@@ -12,7 +12,7 @@ import {
 } from '#lib/adaptive/index';
 import { authState } from '#lib/auth/auth.svelte';
 import { idbGet, idbGetAll, idbPut } from '#lib/db/idb';
-import { getOutboxCount, queueLocalWrite, syncWithSupabase } from '#lib/db/sync';
+import { fetchRemoteProfile, getOutboxCount, queueLocalWrite, syncWithSupabase } from '#lib/db/sync';
 import type {
   CheckinRecord,
   CustomFoodRecord,
@@ -65,6 +65,7 @@ class AppState {
   cacheLoaded = $state(false);
   loading = $state(true);
   syncing = $state(false);
+  private syncPromise: Promise<void> | null = null;
   pendingOutbox = $state(0);
   lastSyncError = $state<string | null>(null);
   isOnline = $state(true);
@@ -197,9 +198,9 @@ class AppState {
         ]);
 
       const own = <T extends { user_id: string }>(arr: T[]): T[] =>
-        userId ? arr.filter((r) => r.user_id === userId) : arr;
+        userId ? arr.filter((r) => r.user_id === userId) : [];
 
-      this.profile = (userId ? profiles.find((p) => p.user_id === userId) : profiles[0]) ?? null;
+      this.profile = (userId ? profiles.find((p) => p.user_id === userId) : null) ?? null;
       this.weights = own(weights);
       this.foods = own(foods);
       this.customFoods = own(customFoods);
@@ -225,20 +226,32 @@ class AppState {
   }
 
   async syncNow(): Promise<void> {
-    if (!authState.user || authState.user.isLocalOnly || this.syncing) return;
+    if (!authState.user || authState.user.isLocalOnly) return;
+    if (this.syncPromise) return this.syncPromise;
+    const userId = authState.user.id;
     this.syncing = true;
-    try {
-      const res = await syncWithSupabase(authState.user.id);
-      this.lastSyncError = res.error;
-      this.pendingOutbox = await getOutboxCount();
-      if (res.pulled > 0) {
-        await this.loadFromCache();
+    this.syncPromise = (async () => {
+      try {
+        const res = await syncWithSupabase(userId);
+        this.lastSyncError = res.error;
+        this.pendingOutbox = await getOutboxCount();
+        if (res.pulled > 0) {
+          await this.loadFromCache();
+        }
+        if (!this.profile) {
+          const remoteProfile = await fetchRemoteProfile(userId);
+          if (remoteProfile) {
+            await this.loadFromCache();
+          }
+        }
+      } catch (err) {
+        this.lastSyncError = err instanceof Error ? err.message : 'Sync failed.';
+      } finally {
+        this.syncing = false;
+        this.syncPromise = null;
       }
-    } catch (err) {
-      this.lastSyncError = err instanceof Error ? err.message : 'Sync failed.';
-    } finally {
-      this.syncing = false;
-    }
+    })();
+    return this.syncPromise;
   }
 
   async completeOnboarding(input: {
