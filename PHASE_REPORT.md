@@ -224,3 +224,15 @@
   - Scopes `profiles` RLS policies (`select`, `insert`, `update`) explicitly `TO authenticated` with `auth.uid() = user_id`.
   - Grants `SELECT` on reference tables and `SELECT, INSERT, UPDATE, DELETE` on all user-owned tables to `authenticated` (with RLS remaining enabled on all tables).
 - **Action Required (Blocked on DB credentials):** Run `npx supabase db push --remote` (or execute `supabase/migrations/0014_profiles_and_table_grants.sql` in the Supabase SQL Editor for project `vuioujqxmwdhragprimr`), then re-verify live `profiles` read/write and User A vs User B isolation.
+- **Live Verification Results (Hosted Project `vuioujqxmwdhragprimr`, after `0014` applied):**
+  - **Anon `SELECT` on `profiles`:** Denied (`42501 permission denied for table profiles`).
+  - **Authenticated `SELECT` on `profiles` (initial):** `data: null, error: null` (no permission error).
+  - **Authenticated `INSERT` (upsert) on `profiles`:** Succeeded (`onboarding_completed: true`, `display_name: 'Alice Test'`, `error: null`).
+  - **Authenticated `UPDATE` on own `profiles` row:** Succeeded (`display_name: 'Alice Updated'`, `error: null`).
+  - **Cross-user isolation (User A → User B):**
+    - `SELECT`: `0` rows returned (`error: null`).
+    - `INSERT` with User B's `user_id`: Denied (`42501 new row violates row-level security policy for table "profiles"`).
+    - `UPDATE` on User B's `user_id`: `0` rows affected (`error: null`).
+  - **Logout & Re-login persistence (User A):** `signOut()` → `signInWithPassword()` → `SELECT profiles` restored `display_name: 'Alice Updated'`, `onboarding_completed: true`, `target_kcal: 2100`.
+  - **Other table grants (`0014`):** `plans`, `entitlements`, `muscle_groups`, `foods`, `weight_logs`, `food_logs`, `custom_foods`, `saved_meals`, `weekly_checkins`, `workouts`, `workout_routines`, `cardio_logs`, `step_logs`, `training_blocks`, `weekly_plans` all returned `OK`.
+  - Temporary verification accounts cleaned up via `delete_my_account()`.
