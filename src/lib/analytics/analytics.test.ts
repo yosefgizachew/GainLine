@@ -191,16 +191,19 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     expect(chest.regions.find((r) => r.region === 'upper_chest')?.directSets).toBe(1);
     expect(biceps.regions).toHaveLength(0);
 
-    // Curated anatomical attribution across biceps, triceps, forearms, calves, shoulders, back
+    // Curated & anatomical attribution across exact regional groupings + behind-the-back cable curl
     const { BUILTIN_EXERCISES } = await import('#lib/exercises/index');
     const exIds = [
+      'behind-the-back-curl-cable', // biceps -> long_head
       'incline-dumbbell-curl', // biceps -> long_head
       'hammer-curls', // biceps -> brachialis
       'cable-rope-overhead-triceps-extension', // triceps -> long_head_triceps
-      'seated-calf-raise', // calves -> soleus
+      'triceps-pushdown', // triceps -> lateral_medial_head
+      'seated-calf-raise', // calves -> overall_calves
       'dumbbell-lying-pronation', // forearms -> pronators
-      'barbell-shrug', // back -> upper_traps
+      'barbell-shrug', // back -> traps (Overall Traps)
       'dumbbell-shoulder-press', // shoulders -> front_delt
+      'barbell-hip-thrust', // glutes -> overall_glutes
     ];
     const pickedExs = BUILTIN_EXERCISES.filter((e) => exIds.includes(e.id));
     const w2 = makeWorkout('w2', userId, '2026-12-23');
@@ -228,24 +231,34 @@ describe('TrackFuel Advanced Analytics Engine', () => {
       },
     );
     const bic2 = snapRegions.muscles.find((m) => m.muscle === 'biceps');
-    expect(bic2?.regions.map((r) => r.region).sort()).toEqual(['brachialis', 'long_head']);
-    expect(snapRegions.muscles.find((m) => m.muscle === 'triceps')?.regions[0]?.region).toBe('long_head_triceps');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'calves')?.regions[0]?.region).toBe('soleus');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'forearms')?.regions[0]?.region).toBe('pronators');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions[0]?.region).toBe('upper_traps');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions[0]?.region).toBe('front_delt');
+    expect(bic2?.directSets).toBe(3);
+    expect(bic2?.regions.find((r) => r.region === 'long_head')?.directSets).toBe(2);
+    expect(bic2?.regions.find((r) => r.region === 'brachialis')?.directSets).toBe(1);
 
-    // Verify front/side/rear delts, medial head triceps, and glute medius resolution from catalog exercises
+    const tri2 = snapRegions.muscles.find((m) => m.muscle === 'triceps');
+    expect(tri2?.directSets).toBe(2);
+    expect(tri2?.regions.find((r) => r.region === 'long_head_triceps')?.directSets).toBe(1);
+    expect(tri2?.regions.find((r) => r.region === 'lateral_medial_head')?.directSets).toBe(1);
+
+    expect(snapRegions.muscles.find((m) => m.muscle === 'calves')?.regions[0]?.region).toBe('overall_calves');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'forearms')?.regions[0]?.region).toBe('pronators');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions[0]?.region).toBe('traps');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions[0]?.region).toBe('front_delt');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'glutes')?.regions[0]?.region).toBe('overall_glutes');
+
+    // Verify front/side/rear delts, behind-the-back curl, and single-overall-region mapping
     const { resolveExerciseRegion } = await import('./volume');
     const rearDelt = BUILTIN_EXERCISES.find((e) => e.id === 'seated-bent-over-rear-delt-raise')!;
     const frontDelt = BUILTIN_EXERCISES.find((e) => e.id === 'standing-military-press')!;
     const sideDelt = BUILTIN_EXERCISES.find((e) => e.id === 'side-lateral-raise')!;
+    const behindBackCurl = BUILTIN_EXERCISES.find((e) => e.id === 'behind-the-back-curl-cable')!;
     expect(resolveExerciseRegion(rearDelt)).toBe('rear_delt');
     expect(resolveExerciseRegion(frontDelt)).toBe('front_delt');
     expect(resolveExerciseRegion(sideDelt)).toBe('side_delt');
+    expect(resolveExerciseRegion(behindBackCurl)).toBe('long_head');
 
     const gluteMedEx = { ...BENCH, id: 'band-clamshell', name: 'Band Clamshell', primary_muscle: 'glutes' as const, region_emphasis: 'glute_max' };
-    expect(resolveExerciseRegion(gluteMedEx)).toBe('glute_med');
+    expect(resolveExerciseRegion(gluteMedEx)).toBe('overall_glutes');
 
     // Intensity semantics
     expect(snap.intensity.technicalFailureSets).toBe(1);

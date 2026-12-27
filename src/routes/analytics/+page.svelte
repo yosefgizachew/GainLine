@@ -11,6 +11,7 @@ import {
   computeCachedAnalyticsSnapshot,
   createEmptyFilter,
   formatRegionLabel,
+  getAnalyticsRegionsForMuscle,
   type GlobalPeriod,
   getMondayIso,
   getSundayIso,
@@ -146,9 +147,8 @@ const snapshot = $derived.by(() => {
 });
 
 function getSupportedRegionsForMuscle(m: MuscleVolumeMetric) {
-  const meta = MUSCLE_GROUPS.find((g) => g.slug === m.muscle);
   const bySlug = new Map(m.regions.map((r) => [r.region, r]));
-  const ordered = (meta?.regions ?? []).map((slug) => {
+  const ordered = getAnalyticsRegionsForMuscle(m.muscle).map((slug) => {
     const hit = bySlug.get(slug);
     return (
       hit ?? {
@@ -165,7 +165,7 @@ function getSupportedRegionsForMuscle(m: MuscleVolumeMetric) {
       ordered.push(r);
     }
   }
-  return ordered.sort((a, b) => b.directSets - a.directSets);
+  return ordered.sort((a, b) => b.effectiveSets - a.effectiveSets);
 }
 
 function openRegionBreakdown(m: MuscleVolumeMetric) {
