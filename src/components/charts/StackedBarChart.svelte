@@ -25,11 +25,11 @@ const maxVal = $derived(
   <div class="space-y-2.5">
     <div class="flex flex-wrap items-center gap-4 text-[11px] text-[var(--text-muted)]">
       <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-sm bg-[var(--accent)]"></span>
+        <span class="h-2.5 w-2.5 rounded-sm bg-sky-400"></span>
         Direct sets (1.0×)
       </span>
       <span class="inline-flex items-center gap-1.5">
-        <span class="h-2.5 w-2.5 rounded-sm bg-sky-400/75"></span>
+        <span class="h-2.5 w-2.5 rounded-sm bg-emerald-400/80"></span>
         Indirect sets (0.5×)
       </span>
       <span class="inline-flex items-center gap-1.5">
@@ -52,9 +52,9 @@ const maxVal = $derived(
             {/if}
           </span>
         </div>
-        <div class="relative h-3 w-full rounded-full bg-[var(--bg-elevated)] border border-[var(--border)]/60 overflow-hidden flex">
-          <div class="h-full bg-[var(--accent)] transition-[width] duration-300" style:width="{directPct}%"></div>
-          <div class="h-full bg-sky-400/75 transition-[width] duration-300" style:width="{indirectPct}%"></div>
+        <div class="relative h-3 w-full rounded-full bg-[var(--bg-elevated)] border border-[var(--border)]/70 overflow-hidden flex">
+          <div class="h-full bg-sky-400 transition-[width] duration-300" style:width="{directPct}%"></div>
+          <div class="h-full bg-emerald-400/80 transition-[width] duration-300" style:width="{indirectPct}%"></div>
           {#if targetPct !== null}
             <div
               class="absolute inset-y-0 w-0.5 bg-[var(--text)]/70"

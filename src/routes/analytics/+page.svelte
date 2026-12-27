@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte';
+import { slide } from 'svelte/transition';
 import {
   type AnalyticsFilter,
   type AnalyticsTab,
@@ -216,10 +217,12 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
 
 <div class="space-y-4 pb-6">
   <!-- Header -->
-  <header class="flex items-center justify-between gap-2">
+  <header class="flex items-end justify-between gap-2 pt-1">
     <div>
-      <h1 class="text-xl font-bold tracking-tight">Analytics</h1>
-      <p class="text-xs text-[var(--text-muted)]">Volume, intensity, targets &amp; reports</p>
+      <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--text-subtle)]">
+        Performance Lab
+      </p>
+      <h1 class="text-2xl font-extrabold tracking-tight leading-tight">Analytics</h1>
     </div>
     <div class="flex items-center gap-1.5">
       <button
@@ -228,23 +231,23 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
           notifOpen = true;
           void analyticsState.markAllNotificationsRead();
         }}
-        class="relative h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+        class="relative h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition cursor-pointer"
         aria-label="Weekly report notifications"
       >
         <Icon name="bell" size={16} />
         {#if analyticsState.unreadCount > 0}
-          <span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)]"></span>
+          <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-[var(--bg-card)]"></span>
         {/if}
       </button>
       <button
         type="button"
         onclick={() => (filterOpen = true)}
-        class="relative h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+        class="relative h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition cursor-pointer"
       >
         <Icon name="filter" size={14} />
         Filters
         {#if activeFilterCount > 0}
-          <span class="rounded-full bg-[var(--accent)] text-[var(--accent-fg)] px-1.5 py-0.2 text-[10px] font-bold">
+          <span class="rounded-full bg-sky-400/20 text-sky-300 px-1.5 py-0.2 text-[10px] font-bold tabular-nums">
             {activeFilterCount}
           </span>
         {/if}
@@ -252,7 +255,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
       <button
         type="button"
         onclick={() => (customizeOpen = true)}
-        class="h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
+        class="h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition cursor-pointer"
         aria-label="Customize analytics cards"
       >
         <Icon name="sliders" size={15} />
@@ -385,6 +388,45 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
     </div>
   </div>
 
+  <!-- Weekly Report Identity Summary -->
+  {#if activeTab === 'weekly' && snapshot}
+    <div
+      class="rounded-2xl border p-3.5 flex items-center justify-between gap-3 {selectedReport?.status === 'finalized'
+        ? 'border-emerald-500/35 bg-emerald-500/[0.06]'
+        : selectedReport?.status === 'early'
+          ? 'border-amber-500/35 bg-amber-500/[0.06]'
+          : 'border-[var(--border)] bg-[var(--bg-card)]'}"
+    >
+      <div class="space-y-0.5 min-w-0">
+        <p class="text-[10px] font-bold uppercase tracking-wider {selectedReport?.status === 'finalized'
+          ? 'text-emerald-400'
+          : selectedReport?.status === 'early'
+            ? 'text-amber-400'
+            : 'text-[var(--text-subtle)]'}">
+          {selectedReport?.status === 'finalized'
+            ? 'Finalized Weekly Report'
+            : selectedReport?.status === 'early'
+              ? 'Early Living Snapshot · Updates Automatically'
+              : 'Current Week In Progress'}
+        </p>
+        <p class="text-xs font-semibold text-[var(--text)] truncate">
+          {snapshot.output.totalWorkouts} workouts · {snapshot.output.totalDirectSets} direct / {snapshot.output.totalEffectiveSets} effective sets
+          {#if snapshot.performance.prCount > 0}
+            · {snapshot.performance.prCount} e1RM PR{snapshot.performance.prCount > 1 ? 's' : ''}
+          {/if}
+        </p>
+      </div>
+      {#if snapshot.consistency.adherencePct !== null}
+        <div class="shrink-0 text-right">
+          <p class="text-base font-extrabold tabular-nums text-emerald-400">
+            {snapshot.consistency.adherencePct}%
+          </p>
+          <p class="text-[10px] text-[var(--text-subtle)]">adherence</p>
+        </div>
+      {/if}
+    </div>
+  {/if}
+
   <!-- Active Filter Chips -->
   {#if activeFilterCount > 0}
     <div class="flex flex-wrap items-center gap-1.5">
@@ -431,44 +473,47 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
         {#if card.id === 'output_kpis'}
           <section class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold">Training Output</h2>
-              <a href={resolve('/workout/history')} class="text-[11px] text-[var(--accent)] font-semibold">
+              <div>
+                <h2 class="text-sm font-bold tracking-tight">Training Output</h2>
+                <p class="text-[11px] text-[var(--text-muted)]">Session volume, workload &amp; frequency</p>
+              </div>
+              <a href={resolve('/workout/history')} class="text-[11px] text-sky-400 hover:underline font-semibold">
                 Workout History →
               </a>
             </div>
             {#if snapshot.output.totalWorkouts === 0}
-              <p class="text-xs text-[var(--text-muted)]">
+              <p class="text-xs text-[var(--text-muted)] py-2">
                 No completed workouts found in this period. Log a session in Workout to populate analytics.
               </p>
             {:else}
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-                  <p class="text-[10px] uppercase text-[var(--text-subtle)]">Workouts</p>
-                  <p class="text-lg font-bold tabular-nums">{snapshot.output.totalWorkouts}</p>
-                  <p class="text-[11px] text-[var(--text-muted)]">{snapshot.output.frequencyPerWeek}/wk</p>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 border-t-2 border-t-emerald-500/70">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Workouts</p>
+                  <p class="text-xl font-extrabold tabular-nums mt-0.5">{snapshot.output.totalWorkouts}</p>
+                  <p class="text-[11px] text-emerald-400 font-medium">{snapshot.output.frequencyPerWeek} / week</p>
                 </div>
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-                  <p class="text-[10px] uppercase text-[var(--text-subtle)]">Direct / Effective</p>
-                  <p class="text-lg font-bold tabular-nums">
-                    {snapshot.output.totalDirectSets} / {snapshot.output.totalEffectiveSets}
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 border-t-2 border-t-sky-400/70">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Direct / Effective</p>
+                  <p class="text-xl font-extrabold tabular-nums mt-0.5">
+                    {snapshot.output.totalDirectSets} <span class="text-sm font-semibold text-[var(--text-subtle)]">/</span> {snapshot.output.totalEffectiveSets}
                   </p>
-                  <p class="text-[11px] text-[var(--text-muted)]">working sets</p>
+                  <p class="text-[11px] text-sky-400 font-medium">working sets</p>
                 </div>
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-                  <p class="text-[10px] uppercase text-[var(--text-subtle)]">Volume Load</p>
-                  <p class="text-lg font-bold tabular-nums">
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 border-t-2 border-t-amber-400/70">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Volume Load</p>
+                  <p class="text-xl font-extrabold tabular-nums mt-0.5">
                     {formatWeight(snapshot.output.totalVolumeKg, appState.units, 0)}
                   </p>
                   <p class="text-[11px] text-[var(--text-muted)]">
                     {snapshot.output.totalReps} reps
                     {#if snapshot.output.totalPartialReps > 0}
-                      (+{snapshot.output.totalPartialReps}p)
+                      <span class="text-amber-400">(+{snapshot.output.totalPartialReps}p)</span>
                     {/if}
                   </p>
                 </div>
-                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
-                  <p class="text-[10px] uppercase text-[var(--text-subtle)]">Duration</p>
-                  <p class="text-lg font-bold tabular-nums">{snapshot.output.totalDurationMinutes} min</p>
+                <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 border-t-2 border-t-purple-400/70">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">Duration</p>
+                  <p class="text-xl font-extrabold tabular-nums mt-0.5">{snapshot.output.totalDurationMinutes} <span class="text-xs font-semibold text-[var(--text-muted)]">min</span></p>
                   <p class="text-[11px] text-[var(--text-muted)]">completed time</p>
                 </div>
               </div>
@@ -589,12 +634,14 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
                     </div>
                   </button>
                   {#if expandedMuscles[m.muscle] && m.regions.length > 0}
-                    <div class="mt-2.5 pt-2 border-t border-[var(--border)]/60 space-y-1.5">
+                    <div transition:slide={{ duration: 160 }} class="mt-2.5 pt-2.5 border-t border-[var(--border)]/60 space-y-1.5">
                       {#each m.regions as reg (reg.region)}
-                        <div class="flex items-center justify-between text-[11px]">
-                          <span class="text-[var(--text-muted)]">{reg.label}</span>
-                          <span class="tabular-nums font-medium">
-                            {reg.directSets} direct · {reg.effectiveSets} effective
+                        <div class="flex items-center justify-between text-[11px] rounded-lg bg-[var(--bg-card)]/70 px-2.5 py-1.5">
+                          <span class="font-medium text-[var(--text-muted)]">{reg.label}</span>
+                          <span class="tabular-nums font-semibold">
+                            <span class="text-sky-400">{reg.directSets}d</span>
+                            <span class="text-[var(--text-subtle)] mx-1">·</span>
+                            <span class="text-emerald-400">{reg.effectiveSets}e</span>
                           </span>
                         </div>
                       {/each}

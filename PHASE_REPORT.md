@@ -260,3 +260,7 @@
 - **Known Limitations / Notes:**
   - `supabase/migrations/0015_analytics_reports.sql` must be applied to the hosted Supabase project (`npx supabase db push --remote` or SQL Editor) for cloud report/preference sync; until applied, `analyticsState` falls back gracefully to per-user IndexedDB (`meta`).
   - `pnpm lint` (`biome check .`) reports pre-existing formatting/style diagnostics in untouched repository files; all newly created Analytics files pass `biome check` cleanly.
+- **Analytics Visual Polish Pass:**
+  - Upgraded `src/routes/analytics/+page.svelte` with stronger header hierarchy (`Performance Lab / Analytics`), a Weekly Report Identity Banner (distinguishing Finalized, Early Living, and In-Progress weeks with adherence & PR summary), a balanced 2×2 Training Output KPI grid with restrained semantic top borders (`emerald`, `sky`, `amber`, `purple`), and smooth `slide` transitions on expandable muscle regional breakdowns.
+  - Upgraded `src/components/charts/RadarChart.svelte` with concentric `50% / 100% / 150%` ring labels, interactive spoke highlights, emerald current profile vs sky dashed previous period comparison, and a richer tap/keyboard readout pill.
+  - Updated `src/components/charts/StackedBarChart.svelte` with sky (`Direct 1.0×`) + emerald (`Indirect 0.5×`) bars for clear visual separation.
