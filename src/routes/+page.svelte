@@ -103,7 +103,9 @@ async function loadDashboardData() {
 }
 
 onMount(() => {
-  void loadDashboardData();
+  if (authState.user) {
+    void loadDashboardData();
+  }
 });
 
 async function saveCardSettings(next: HomeCardSetting[]) {
@@ -263,6 +265,83 @@ const todaySteps = $derived(
   <meta name="twitter:image" content="https://trackfuel-fit.vercel.app/icon-512.png" />
 </svelte:head>
 
+{#if !authState.user}
+  <div class="min-h-[82vh] flex flex-col justify-between py-4 space-y-6">
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="h-10 w-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center text-[var(--accent)]">
+          <Icon name="flame" size={20} />
+        </div>
+        <span class="text-base font-bold tracking-tight">{APP_NAME}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a
+          href={resolve('/auth')}
+          class="btn-secondary h-10 px-3.5 text-xs"
+        >
+          Sign in
+        </a>
+        <ThemeToggle />
+      </div>
+    </header>
+
+    <section class="space-y-4">
+      <div class="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent)]">
+        Adaptive Nutrition &amp; Strength Engine
+      </div>
+      <h1 class="text-3xl font-bold tracking-tight leading-tight">
+        Train smarter. Fuel with precision.
+      </h1>
+      <p class="text-sm text-[var(--text-muted)] leading-relaxed">
+        {APP_NAME} pairs adaptive calorie targets with structured strength logging, cardio tracking, and personalized muscle specialization blocks.
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <a
+          href={resolve('/auth')}
+          class="btn-primary min-h-[48px] flex-1 rounded-2xl text-sm"
+        >
+          Continue to {APP_NAME}
+        </a>
+        <a
+          href={resolve('/onboarding')}
+          class="btn-secondary min-h-[48px] flex-1 rounded-2xl text-sm"
+        >
+          Build your plan
+        </a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 gap-2.5">
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-1">
+        <p class="text-xs font-bold text-[var(--text)]">Adaptive Calorie Target</p>
+        <p class="text-xs text-[var(--text-muted)]">
+          Weekly TDEE calibration from your actual weight trend and food logs.
+        </p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-1">
+        <p class="text-xs font-bold text-[var(--text)]">Specialization Mesocycles</p>
+        <p class="text-xs text-[var(--text-muted)]">
+          Prioritize up to two muscle groups with regional emphasis while maintaining full-body volume.
+        </p>
+      </div>
+      <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-1">
+        <p class="text-xs font-bold text-[var(--text)]">Offline-First &amp; Cloud Synced</p>
+        <p class="text-xs text-[var(--text-muted)]">
+          Fast logging in the gym with automatic cloud backup across devices.
+        </p>
+      </div>
+    </section>
+
+    <footer class="flex items-center justify-between text-[11px] text-[var(--text-subtle)] pt-2 border-t border-[var(--border)]">
+      <span>{APP_NAME} · Fitness &amp; Training</span>
+      <div class="flex items-center gap-3">
+        <a href={resolve('/download')} class="underline hover:text-[var(--text-muted)]">Download</a>
+        <a href={resolve('/legal')} class="underline hover:text-[var(--text-muted)]">Terms &amp; Privacy</a>
+      </div>
+    </footer>
+  </div>
+{:else}
 <div class="space-y-4">
   <header class="flex items-center justify-between">
     <div class="flex items-center gap-2.5">
@@ -668,4 +747,5 @@ const todaySteps = $derived(
       </div>
     </div>
   </div>
+{/if}
 {/if}

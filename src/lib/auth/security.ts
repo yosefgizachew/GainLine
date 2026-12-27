@@ -318,17 +318,20 @@ export function resolveRouteGuard(opts: {
   pathname: string;
 }): { redirectTo: string | null } {
   if (!opts.initialized || opts.loading) return { redirectTo: null };
-  const isPublic =
+  const isAuthOrLegalPublic =
     opts.pathname.startsWith('/auth') ||
     opts.pathname.startsWith('/legal') ||
     opts.pathname.startsWith('/download');
+  const isLanding = opts.pathname === '/';
   const isOnboarding = opts.pathname.startsWith('/onboarding');
 
-  if (!opts.hasUser && !isPublic && !isOnboarding) {
-    const next = opts.pathname !== '/' ? `?next=${encodeURIComponent(opts.pathname)}` : '';
-    return { redirectTo: `/auth${next}` };
+  if (!opts.hasUser && isLanding) {
+    return { redirectTo: null };
   }
-  if (opts.hasUser && !opts.onboardingCompleted && !isOnboarding && !isPublic) {
+  if (!opts.hasUser && !isAuthOrLegalPublic && !isOnboarding) {
+    return { redirectTo: `/auth?next=${encodeURIComponent(opts.pathname)}` };
+  }
+  if (opts.hasUser && !opts.onboardingCompleted && !isOnboarding && !isAuthOrLegalPublic) {
     return { redirectTo: '/onboarding' };
   }
   if (opts.hasUser && opts.onboardingCompleted && isOnboarding) {

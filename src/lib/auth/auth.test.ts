@@ -48,8 +48,8 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
     expect(canUnlinkIdentity(two, 'id-2').allowed).toBe(true);
   });
 
-  it('enforces route guards (signed out -> /auth?next=..., public routes allowed, no profile -> /onboarding)', () => {
-    const protectedRoutes = ['/', '/foods', '/lift', '/workout/history', '/workout/plan', '/cardio', '/weight', '/settings', '/exercises/barbell-bench-press'];
+  it('enforces route guards (public / allowed signed out, protected -> /auth?next=..., no profile -> /onboarding)', () => {
+    const protectedRoutes = ['/dashboard', '/foods', '/lift', '/workout/history', '/workout/plan', '/cardio', '/weight', '/settings', '/exercises/barbell-bench-press'];
     for (const pathname of protectedRoutes) {
       expect(
         resolveRouteGuard({
@@ -59,10 +59,10 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
           onboardingCompleted: false,
           pathname,
         }).redirectTo,
-      ).toBe(pathname === '/' ? '/auth' : `/auth?next=${encodeURIComponent(pathname)}`);
+      ).toBe(`/auth?next=${encodeURIComponent(pathname)}`);
     }
 
-    for (const publicPath of ['/onboarding', '/auth', '/auth/callback', '/auth/diagnostics', '/auth/reset', '/auth/reset-password', '/legal', '/download']) {
+    for (const publicPath of ['/', '/onboarding', '/auth', '/auth/callback', '/auth/diagnostics', '/auth/reset', '/auth/reset-password', '/legal', '/download']) {
       expect(
         resolveRouteGuard({
           initialized: true,

@@ -236,3 +236,10 @@
   - **Logout & Re-login persistence (User A):** `signOut()` → `signInWithPassword()` → `SELECT profiles` restored `display_name: 'Alice Updated'`, `onboarding_completed: true`, `target_kcal: 2100`.
   - **Other table grants (`0014`):** `plans`, `entitlements`, `muscle_groups`, `foods`, `weight_logs`, `food_logs`, `custom_foods`, `saved_meals`, `weekly_checkins`, `workouts`, `workout_routines`, `cardio_logs`, `step_logs`, `training_blocks`, `weekly_plans` all returned `OK`.
   - Temporary verification accounts cleaned up via `delete_my_account()`.
+
+## Public Homepage SEO Routing Fix
+- **Root cause:** `resolveRouteGuard()` (`src/lib/auth/security.ts`) redirected unauthenticated visitors on `/` to `/auth`, which triggered `+layout.svelte` to rewrite `<meta name="robots">` to `noindex, nofollow` during JS rendering.
+- **Changes:**
+  - `src/lib/auth/security.ts`: Allowed `/` for unauthenticated visitors (`redirectTo: null`), while keeping `/dashboard` and all private routes protected (`/auth?next=...`) and preserving authenticated onboarding/dashboard routing.
+  - `src/routes/+page.svelte`: Added a public TrackFuel landing page for signed-out visitors (with CTAs to `/auth`, `/onboarding`, `/download`, `/legal`, and no private data loading), while preserving the full dashboard for authenticated users.
+  - `src/lib/auth/auth.test.ts`: Updated route-guard tests to verify `/` is public when signed out and `/dashboard` + all private routes remain protected.
