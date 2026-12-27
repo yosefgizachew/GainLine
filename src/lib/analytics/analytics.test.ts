@@ -186,10 +186,19 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     expect(snap.output.totalReps).toBe(8 + 8 + 10 + 12);
     expect(snap.output.totalPartialReps).toBe(3);
 
-    // Regional attribution across multiple muscle groups & unassigned handling
-    expect(chest.regions.find((r) => r.region === 'mid_chest')?.directSets).toBe(2);
-    expect(chest.regions.find((r) => r.region === 'upper_chest')?.directSets).toBe(1);
-    expect(biceps.regions).toHaveLength(0);
+    // Weighted regional attribution: co-active heads receive non-zero weights and reconcile with muscle totals
+    const midChest = chest.regions.find((r) => r.region === 'mid_chest')?.directSets ?? 0;
+    const upperChest = chest.regions.find((r) => r.region === 'upper_chest')?.directSets ?? 0;
+    const lowerChest = chest.regions.find((r) => r.region === 'lower_chest')?.directSets ?? 0;
+    expect(midChest).toBeGreaterThan(upperChest);
+    expect(upperChest).toBeGreaterThan(0);
+    expect(lowerChest).toBeGreaterThan(0);
+    expect(Number((midChest + upperChest + lowerChest).toFixed(1))).toBe(chest.directSets);
+
+    // Standard barbell curl without specific head bias distributes across active biceps heads
+    expect(biceps.regions.find((r) => r.region === 'long_head')?.directSets).toBe(0.45);
+    expect(biceps.regions.find((r) => r.region === 'short_head')?.directSets).toBe(0.45);
+    expect(biceps.regions.find((r) => r.region === 'brachialis')?.directSets).toBe(0.1);
 
     // Curated & anatomical attribution across exact regional groupings + behind-the-back cable curl
     const { BUILTIN_EXERCISES } = await import('#lib/exercises/index');
@@ -232,22 +241,30 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     );
     const bic2 = snapRegions.muscles.find((m) => m.muscle === 'biceps');
     expect(bic2?.directSets).toBe(3);
-    expect(bic2?.regions.find((r) => r.region === 'long_head')?.directSets).toBe(2);
-    expect(bic2?.regions.find((r) => r.region === 'brachialis')?.directSets).toBe(1);
+    const bicLong = bic2?.regions.find((r) => r.region === 'long_head')?.directSets ?? 0;
+    const bicShort = bic2?.regions.find((r) => r.region === 'short_head')?.directSets ?? 0;
+    const bicBrach = bic2?.regions.find((r) => r.region === 'brachialis')?.directSets ?? 0;
+    // Behind-the-back + incline curls emphasize long head, while short head & brachialis remain non-zero
+    expect(bicLong).toBeGreaterThan(bicShort);
+    expect(bicShort).toBeGreaterThan(0);
+    expect(bicBrach).toBeGreaterThan(0);
 
     const tri2 = snapRegions.muscles.find((m) => m.muscle === 'triceps');
     expect(tri2?.directSets).toBe(2);
-    expect(tri2?.regions.find((r) => r.region === 'long_head_triceps')?.directSets).toBe(1);
-    expect(tri2?.regions.find((r) => r.region === 'lateral_medial_head')?.directSets).toBe(1);
+    const triLong = tri2?.regions.find((r) => r.region === 'long_head_triceps')?.directSets ?? 0;
+    const triLatMed = tri2?.regions.find((r) => r.region === 'lateral_medial_head')?.directSets ?? 0;
+    expect(triLong).toBeGreaterThan(0);
+    expect(triLatMed).toBeGreaterThan(0);
+    expect(Number((triLong + triLatMed).toFixed(1))).toBe(2);
 
     expect(snapRegions.muscles.find((m) => m.muscle === 'calves')?.regions[0]?.region).toBe('overall_calves');
     expect(snapRegions.muscles.find((m) => m.muscle === 'forearms')?.regions[0]?.region).toBe('pronators');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions[0]?.region).toBe('traps');
-    expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions[0]?.region).toBe('front_delt');
+    expect(snapRegions.muscles.find((m) => m.muscle === 'back')?.regions.find((r) => r.region === 'traps')?.directSets).toBe(0.75);
+    expect(snapRegions.muscles.find((m) => m.muscle === 'shoulders')?.regions.find((r) => r.region === 'front_delt')?.directSets).toBe(0.65);
     expect(snapRegions.muscles.find((m) => m.muscle === 'glutes')?.regions[0]?.region).toBe('overall_glutes');
 
-    // Verify front/side/rear delts, behind-the-back curl, and single-overall-region mapping
-    const { resolveExerciseRegion } = await import('./volume');
+    // Verify weighted attribution & primary emphasis for representative exercises
+    const { resolveExerciseRegion, resolveExerciseRegionalWeights } = await import('./volume');
     const rearDelt = BUILTIN_EXERCISES.find((e) => e.id === 'seated-bent-over-rear-delt-raise')!;
     const frontDelt = BUILTIN_EXERCISES.find((e) => e.id === 'standing-military-press')!;
     const sideDelt = BUILTIN_EXERCISES.find((e) => e.id === 'side-lateral-raise')!;
@@ -256,6 +273,11 @@ describe('TrackFuel Advanced Analytics Engine', () => {
     expect(resolveExerciseRegion(frontDelt)).toBe('front_delt');
     expect(resolveExerciseRegion(sideDelt)).toBe('side_delt');
     expect(resolveExerciseRegion(behindBackCurl)).toBe('long_head');
+
+    const behindWeights = resolveExerciseRegionalWeights(behindBackCurl)!;
+    expect(behindWeights.long_head).toBeGreaterThan(behindWeights.short_head);
+    expect(behindWeights.short_head).toBeGreaterThan(0);
+    expect(behindWeights.brachialis).toBeGreaterThan(0);
 
     const gluteMedEx = { ...BENCH, id: 'band-clamshell', name: 'Band Clamshell', primary_muscle: 'glutes' as const, region_emphasis: 'glute_max' };
     expect(resolveExerciseRegion(gluteMedEx)).toBe('overall_glutes');

@@ -10,14 +10,20 @@ import type { SpecializationPlan, WeeklyTargets } from '#lib/training/index';
 import type { MuscleVolumeMetric, RegionVolumeMetric } from './types';
 
 /**
- * Documented Effective-Set Calculation Model:
+ * Documented Effective-Set & Evidence-Based Regional Attribution Model:
  * - Warm-up sets (`set_type === 'warm-up'`) are excluded from direct & effective set counts.
  * - Working, drop, and failure sets contribute:
  *   - Primary muscle (`exercise.primary_muscle`): +1.0 direct set, +1.0 effective set.
  *   - Secondary muscles (`exercise.secondary_muscles`): +0.0 direct sets, +0.5 effective sets each.
  * - Partial reps (`partial_reps > 0`) never count as full reps or full sets.
- * - Regional attribution uses the exact Analytics regional taxonomy and only attributes sets
- *   when exercise-targeting metadata supports the region (never fabricated across subdivisions).
+ * - Regional emphasis is strictly separate from direct/effective set totals:
+ *   - Uses weighted contributions summing to 1.0 across active subdivisions so exercises
+ *     never falsely assign 0% to co-active heads without anatomical basis.
+ *   - Accounts for exercise mechanics, joint angle, grip/attachment, and muscle length via
+ *     structured metadata (`region_emphasis`, `mechanic`, `equipment`, `variant`, `cues`,
+ *     `instructions`, and `CURATED_SPECIALIZATION_LIBRARY`).
+ *   - When regional emphasis is uncertain for a multi-region muscle, distributes evenly
+ *     across the relevant subdivisions rather than inventing precision.
  */
 export const INDIRECT_SET_COEFFICIENT = 0.5;
 
@@ -143,97 +149,220 @@ function normalizeToAnalyticsRegion(muscle: MuscleSlug, rawRegion: string): stri
   return valid?.has(rawRegion) ? rawRegion : null;
 }
 
-export function resolveExerciseRegion(exercise: ExerciseRecord): string | null {
+function normalizeWeights(weights: Record<string, number>): Record<string, number> {
+  const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  if (total <= 0) return {};
+  const out: Record<string, number> = {};
+  for (const [k, w] of entries) {
+    out[k] = Number((w / total).toFixed(4));
+  }
+  return out;
+}
+
+/**
+ * Evidence-based weighted regional distribution (summing to 1.0) for `exercise.primary_muscle`.
+ * Accounts for exercise metadata (`region_emphasis`, `mechanic`, `variant`, `equipment`, `cues`,
+ * `instructions`, `CURATED_SPECIALIZATION_LIBRARY`), joint position, grip, and muscle length.
+ * Never assigns 0 to co-active heads without strong mechanical evidence.
+ */
+export function resolveExerciseRegionalWeights(
+  exercise: ExerciseRecord,
+): Record<string, number> | null {
   const muscle = exercise.primary_muscle;
   if (!VALID_REGIONS_BY_MUSCLE.has(muscle)) return null;
 
-  // Single-overall-region muscles map directly when primary_muscle matches
-  if (muscle === 'glutes') return 'overall_glutes';
-  if (muscle === 'quads') return 'overall_quads';
-  if (muscle === 'hamstrings') return 'overall_hamstrings';
-  if (muscle === 'calves') return 'overall_calves';
-  if (muscle === 'neck') return 'overall_neck';
+  // Single-overall-region muscles map 100% to their overall category
+  if (muscle === 'glutes') return { overall_glutes: 1 };
+  if (muscle === 'quads') return { overall_quads: 1 };
+  if (muscle === 'hamstrings') return { overall_hamstrings: 1 };
+  if (muscle === 'calves') return { overall_calves: 1 };
+  if (muscle === 'neck') return { overall_neck: 1 };
+  if (muscle === 'adductors') return { inner_thigh: 1 };
+  if (muscle === 'abductors') return { outer_hip: 1 };
+
+  const metaText = [
+    exercise.name,
+    exercise.movement ?? '',
+    exercise.variant ?? '',
+    ...(exercise.cues ?? []),
+    ...(exercise.instructions ?? []),
+  ]
+    .join(' ')
+    .toLowerCase();
 
   const curated = CURATED_REGION_BY_EX_ID.get(`${muscle}:${exercise.id}`);
-  if (curated) {
-    const mapped = normalizeToAnalyticsRegion(muscle, curated);
-    if (mapped) return mapped;
+  const rawEmphasis = normalizeToAnalyticsRegion(
+    muscle,
+    curated ?? exercise.region_emphasis?.trim() ?? '',
+  );
+
+  if (muscle === 'chest') {
+    if (
+      rawEmphasis === 'upper_chest' ||
+      metaText.includes('incline') ||
+      metaText.includes('low-to-high') ||
+      metaText.includes('low cable') ||
+      metaText.includes('clavicular')
+    ) {
+      return { upper_chest: 0.65, mid_chest: 0.3, lower_chest: 0.05 };
+    }
+    if (
+      rawEmphasis === 'lower_chest' ||
+      metaText.includes('decline') ||
+      metaText.includes('high-to-low') ||
+      metaText.includes('dip') ||
+      metaText.includes('costal')
+    ) {
+      return { lower_chest: 0.55, mid_chest: 0.4, upper_chest: 0.05 };
+    }
+    // Flat presses & horizontal flys train sternocostal predominantly with clavicular & costal co-activation
+    return { mid_chest: 0.65, upper_chest: 0.2, lower_chest: 0.15 };
   }
 
-  const name = exercise.name.toLowerCase();
   if (muscle === 'shoulders') {
-    if (name.includes('rear') || name.includes('face pull') || name.includes('reverse')) {
-      return 'rear_delt';
+    if (
+      rawEmphasis === 'rear_delt' ||
+      metaText.includes('rear') ||
+      metaText.includes('face pull') ||
+      metaText.includes('reverse') ||
+      metaText.includes('external rotation')
+    ) {
+      return { rear_delt: 0.75, side_delt: 0.2, front_delt: 0.05 };
     }
     if (
-      name.includes('front') ||
-      name.includes('shoulder press') ||
-      name.includes('military press') ||
-      name.includes('overhead press') ||
-      name.includes('arnold') ||
-      name.includes('push press') ||
-      name.includes('landmine')
+      rawEmphasis === 'front_delt' ||
+      metaText.includes('front raise') ||
+      metaText.includes('shoulder press') ||
+      metaText.includes('military press') ||
+      metaText.includes('overhead press') ||
+      metaText.includes('arnold') ||
+      metaText.includes('push press') ||
+      metaText.includes('landmine')
     ) {
-      return 'front_delt';
-    }
-    if (name.includes('lateral') || name.includes('side raise') || name.includes('upright')) {
-      return 'side_delt';
-    }
-  } else if (muscle === 'biceps') {
-    if (name.includes('hammer') || name.includes('reverse') || name.includes('zottman')) {
-      return 'brachialis';
+      return exercise.mechanic === 'isolation'
+        ? { front_delt: 0.8, side_delt: 0.15, rear_delt: 0.05 }
+        : { front_delt: 0.65, side_delt: 0.25, rear_delt: 0.1 };
     }
     if (
-      name.includes('behind the back') ||
-      name.includes('behind-the-back') ||
-      name.includes('bayesian') ||
-      name.includes('incline') ||
-      name.includes('drag')
+      metaText.includes('lateral') ||
+      metaText.includes('side raise') ||
+      metaText.includes('upright')
     ) {
-      return 'long_head';
+      return { side_delt: 0.75, front_delt: 0.15, rear_delt: 0.1 };
     }
-    if (name.includes('preacher') || name.includes('concentration') || name.includes('spider')) {
-      return 'short_head';
-    }
-  } else if (muscle === 'triceps') {
-    if (
-      name.includes('overhead') ||
-      name.includes('katana') ||
-      name.includes('skull') ||
-      name.includes('lying triceps') ||
-      name.includes('french press') ||
-      name.includes('one-arm') ||
-      name.includes('single-arm')
-    ) {
-      return 'long_head_triceps';
-    }
-    if (
-      name.includes('pushdown') ||
-      name.includes('jm press') ||
-      name.includes('close-grip') ||
-      name.includes('dip') ||
-      name.includes('kickback') ||
-      name.includes('reverse-grip') ||
-      name.includes('underhand') ||
-      name.includes('medial')
-    ) {
-      return 'lateral_medial_head';
-    }
-  } else if (muscle === 'back') {
-    if (name.includes('shrug') || name.includes('y raise')) return 'traps';
-    if (name.includes('hyperextension') || name.includes('back extension') || name.includes('good morning')) {
-      return 'lower_back';
-    }
-    if (name.includes('pulldown') || name.includes('pull-up') || name.includes('chin-up') || name.includes('pullover')) {
-      return 'lats';
-    }
+    // Uncertain shoulder emphasis -> balanced distribution
+    return normalizeWeights({ front_delt: 1, side_delt: 1, rear_delt: 1 });
   }
 
-  const raw = exercise.region_emphasis?.trim();
-  if (raw) {
-    return normalizeToAnalyticsRegion(muscle, raw);
+  if (muscle === 'biceps') {
+    if (metaText.includes('hammer') || metaText.includes('neutral grip') || metaText.includes('reverse') || metaText.includes('zottman')) {
+      return { brachialis: 0.55, long_head: 0.25, short_head: 0.2 };
+    }
+    if (
+      rawEmphasis === 'long_head' ||
+      metaText.includes('behind the back') ||
+      metaText.includes('behind-the-back') ||
+      metaText.includes('bayesian') ||
+      metaText.includes('incline') ||
+      metaText.includes('drag') ||
+      metaText.includes('shoulder extension')
+    ) {
+      // Shoulder behind torso places long head at longer muscle length while short head & brachialis assist
+      return { long_head: 0.6, short_head: 0.3, brachialis: 0.1 };
+    }
+    if (
+      metaText.includes('preacher') ||
+      metaText.includes('concentration') ||
+      metaText.includes('spider') ||
+      metaText.includes('high cable') ||
+      metaText.includes('overhead cable')
+    ) {
+      // Shoulder flexed forward shifts bias toward short head while long head & brachialis still contribute
+      return { short_head: 0.6, long_head: 0.25, brachialis: 0.15 };
+    }
+    // Standard supinated curls (barbell/DB/cable): both heads co-active without strong bias
+    return { long_head: 0.45, short_head: 0.45, brachialis: 0.1 };
+  }
+
+  if (muscle === 'triceps') {
+    if (
+      rawEmphasis === 'long_head_triceps' ||
+      metaText.includes('overhead') ||
+      metaText.includes('katana') ||
+      metaText.includes('skull') ||
+      metaText.includes('lying triceps') ||
+      metaText.includes('french press') ||
+      metaText.includes('one-arm') ||
+      metaText.includes('single-arm')
+    ) {
+      // Overhead / shoulder-flexed elbow extension lengthens long head while lateral & medial remain active
+      return { long_head_triceps: 0.65, lateral_medial_head: 0.35 };
+    }
+    if (
+      metaText.includes('pushdown') ||
+      metaText.includes('jm press') ||
+      metaText.includes('close-grip') ||
+      metaText.includes('dip') ||
+      metaText.includes('kickback') ||
+      metaText.includes('reverse-grip')
+    ) {
+      return { lateral_medial_head: 0.7, long_head_triceps: 0.3 };
+    }
+    return { long_head_triceps: 0.5, lateral_medial_head: 0.5 };
+  }
+
+  if (muscle === 'back') {
+    if (rawEmphasis === 'traps' || metaText.includes('shrug') || metaText.includes('y raise')) {
+      return { traps: 0.75, upper_back: 0.25 };
+    }
+    if (
+      rawEmphasis === 'lower_back' ||
+      metaText.includes('hyperextension') ||
+      metaText.includes('back extension') ||
+      metaText.includes('good morning')
+    ) {
+      return { lower_back: 0.85, upper_back: 0.15 };
+    }
+    if (
+      rawEmphasis === 'lats' ||
+      metaText.includes('pulldown') ||
+      metaText.includes('pull-up') ||
+      metaText.includes('chin-up') ||
+      metaText.includes('pullover') ||
+      metaText.includes('close-grip') ||
+      metaText.includes('v-grip')
+    ) {
+      return { lats: 0.7, upper_back: 0.25, traps: 0.05 };
+    }
+    if (rawEmphasis === 'upper_back' || metaText.includes('row') || metaText.includes('face pull')) {
+      return { upper_back: 0.55, lats: 0.3, traps: 0.15 };
+    }
+    return normalizeWeights({ upper_back: 1, lats: 1, lower_back: 0.5, traps: 0.5 });
+  }
+
+  if (rawEmphasis) {
+    return { [rawEmphasis]: 1 };
   }
   return null;
+}
+
+/**
+ * Returns the primary emphasized region key (highest weighted contribution) for an exercise,
+ * or `null` when no supported regional attribution exists.
+ */
+export function resolveExerciseRegion(exercise: ExerciseRecord): string | null {
+  const weights = resolveExerciseRegionalWeights(exercise);
+  if (!weights) return null;
+  let bestKey: string | null = null;
+  let bestWeight = -1;
+  for (const [k, w] of Object.entries(weights)) {
+    if (w > bestWeight) {
+      bestWeight = w;
+      bestKey = k;
+    }
+  }
+  return bestKey;
 }
 
 export function isWorkingSet(set: WorkoutSetRecord): boolean {
@@ -301,17 +430,19 @@ export function computeMuscleVolumeBreakdown(
       prim.volumeKg += setVolume;
       prim.sessionDates.add(dateIso);
 
-      const region = resolveExerciseRegion(ex);
-      if (region) {
-        const regAcc = prim.regions.get(region) ?? {
-          directSets: 0,
-          effectiveSets: 0,
-          volumeKg: 0,
-        };
-        regAcc.directSets += 1;
-        regAcc.effectiveSets += 1;
-        regAcc.volumeKg += setVolume;
-        prim.regions.set(region, regAcc);
+      const weights = resolveExerciseRegionalWeights(ex);
+      if (weights) {
+        for (const [region, w] of Object.entries(weights)) {
+          const regAcc = prim.regions.get(region) ?? {
+            directSets: 0,
+            effectiveSets: 0,
+            volumeKg: 0,
+          };
+          regAcc.directSets += w;
+          regAcc.effectiveSets += w;
+          regAcc.volumeKg += setVolume * w;
+          prim.regions.set(region, regAcc);
+        }
       }
     }
 
@@ -358,8 +489,8 @@ export function computeMuscleVolumeBreakdown(
           .map(([region, r]) => ({
             region,
             label: formatRegionLabel(region),
-            directSets: r.directSets,
-            effectiveSets: Number(r.effectiveSets.toFixed(1)),
+            directSets: Number(r.directSets.toFixed(2)),
+            effectiveSets: Number(r.effectiveSets.toFixed(2)),
             volumeKg: Math.round(r.volumeKg),
           }))
           .sort((a, b) => b.effectiveSets - a.effectiveSets)

@@ -900,7 +900,7 @@ function formatDelta(abs: number | null, pct: number | null, suffix = ''): strin
 {#if activeRegionMuscle}
   {@const m = activeRegionMuscle}
   {@const attributedDirect = m.regions.reduce((s, r) => s + r.directSets, 0)}
-  {@const unassignedDirect = Math.max(0, m.directSets - attributedDirect)}
+  {@const unassignedDirect = Math.max(0, Number((m.directSets - attributedDirect).toFixed(1)))}
   {@const supportedRegions = getSupportedRegionsForMuscle(m)}
   <div
     class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
