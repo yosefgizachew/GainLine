@@ -72,6 +72,7 @@ class AppState {
   private syncPromise: Promise<void> | null = null;
   pendingOutbox = $state(0);
   lastSyncError = $state<string | null>(null);
+  profileError = $state<string | null>(null);
   isOnline = $state(true);
   toasts = $state<ToastMessage[]>([]);
 
@@ -240,8 +241,10 @@ class AppState {
     this.customFoods = [];
     this.savedMeals = [];
     this.checkins = [];
+    this.measurements = [];
     this.pendingOutbox = 0;
     this.lastSyncError = null;
+    this.profileError = null;
     this.cacheLoaded = false;
   }
 
@@ -250,6 +253,7 @@ class AppState {
     if (this.syncPromise) return this.syncPromise;
     const userId = authState.user.id;
     this.syncing = true;
+    this.profileError = null;
     this.syncPromise = (async () => {
       try {
         const res = await syncWithSupabase(userId);
@@ -261,13 +265,16 @@ class AppState {
         if (!this.profile) {
           const remote = await fetchRemoteProfile(userId);
           if (remote.error) {
+            this.profileError = remote.error;
             this.lastSyncError = remote.error;
           } else if (remote.profile) {
             await this.loadFromCache();
           }
         }
       } catch (err) {
-        this.lastSyncError = err instanceof Error ? err.message : 'Sync failed.';
+        const msg = err instanceof Error ? err.message : 'Sync failed.';
+        this.lastSyncError = msg;
+        if (!this.profile) this.profileError = msg;
       } finally {
         this.syncing = false;
         this.syncPromise = null;

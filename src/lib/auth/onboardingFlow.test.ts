@@ -4,6 +4,7 @@ const idbStores = new Map<string, Map<string, Record<string, unknown>>>();
 const remoteTables = new Map<string, Map<string, Record<string, unknown>>>();
 let failRemoteProfileUpsert: string | null = null;
 let failRemoteProfileSelect: string | null = null;
+let failBodyMeasurementsSelect: { code?: string; message: string } | null = null;
 
 function getStore(name: string) {
   if (!idbStores.has(name)) idbStores.set(name, new Map());
@@ -65,6 +66,10 @@ vi.mock('#lib/db/supabase', () => {
         then: (resolve: (v: unknown) => void) => {
           if (table === 'profiles' && failRemoteProfileSelect) {
             resolve({ data: null, error: { message: failRemoteProfileSelect } });
+            return;
+          }
+          if (table === 'body_measurements' && failBodyMeasurementsSelect) {
+            resolve({ data: null, error: failBodyMeasurementsSelect });
             return;
           }
           const rows = [...getRemote(table).values()].filter((r) =>
@@ -211,6 +216,37 @@ describe('Returning user login & onboarding persistence regression', () => {
     await appState.syncNow();
     expect(appState.profile).toBeNull();
     expect(appState.lastSyncError).toBeTruthy();
+    expect(appState.profileError).toBeTruthy();
+  });
+
+  it('allows first-time user onboarding when optional body_measurements table is missing, while surfacing sync error', async () => {
+    const { authState } = await import('./auth.svelte');
+    const { appState } = await import('#lib/state/app.svelte');
+
+    failRemoteProfileSelect = null;
+    failBodyMeasurementsSelect = {
+      code: 'PGRST205',
+      message: "Could not find the table 'public.body_measurements' in the schema cache",
+    };
+
+    authState.user = {
+      id: 'new-google-user',
+      email: 'new@example.com',
+      displayName: 'New User',
+      avatarUrl: null,
+      providers: ['google'],
+      identities: [],
+      aal: 'aal1',
+      isLocalOnly: false,
+    };
+
+    await appState.loadFromCache();
+    await appState.syncNow();
+
+    expect(appState.profile).toBeNull();
+    expect(appState.profileError).toBeNull();
+    expect(appState.lastSyncError).toContain('body_measurements');
+    failBodyMeasurementsSelect = null;
   });
 
   it('isolates profiles and sync cursors across account switches', async () => {

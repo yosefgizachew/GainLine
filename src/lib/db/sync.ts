@@ -13,6 +13,15 @@ const SYNC_TABLES: SyncTable[] = [
   'body_measurements',
 ];
 
+const OPTIONAL_SYNC_TABLES = new Set<SyncTable>(['body_measurements']);
+
+function isMissingTableError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === 'PGRST205' || err.code === '42P01') return true;
+  const msg = (err.message ?? '').toLowerCase();
+  return msg.includes('schema cache') || (msg.includes('relation') && msg.includes('does not exist'));
+}
+
 function recordKey(table: SyncTable, record: Record<string, unknown>): string {
   return String(table === 'profiles' ? record.user_id : record.id);
 }
@@ -104,6 +113,7 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
     const cursorMeta = await idbGet<{ key: string; value: string }>('meta', cursorKey);
     const since = cursorMeta?.value ?? '1970-01-01T00:00:00.000Z';
     const nextCursor = new Date().toISOString();
+    let optionalTableError: string | null = null;
 
     for (const table of SYNC_TABLES) {
       const { data, error } = await supabase
@@ -114,6 +124,10 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
 
       if (error) {
         console.error(`[GainLine Sync] Pull failed for ${table}:`, error.message);
+        if (OPTIONAL_SYNC_TABLES.has(table) && isMissingTableError(error)) {
+          optionalTableError = formatSyncError(error.message);
+          continue;
+        }
         return { pushed, pulled, error: formatSyncError(error.message) };
       }
 
@@ -129,8 +143,10 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
       }
     }
 
-    await idbPut('meta', { key: cursorKey, value: nextCursor });
-    return { pushed, pulled, error: null };
+    if (!optionalTableError) {
+      await idbPut('meta', { key: cursorKey, value: nextCursor });
+    }
+    return { pushed, pulled, error: optionalTableError };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Sync failed';
     console.error('[GainLine Sync] Exception:', msg);

@@ -91,9 +91,9 @@ async function runCallback() {
     await appState.syncNow();
 
     // Never treat a transient profile-fetch error as a brand-new user needing name/onboarding
-    if (!appState.profile && appState.lastSyncError) {
+    if (!appState.profile && appState.profileError) {
       status = 'Could not restore your profile.';
-      error = appState.lastSyncError;
+      error = appState.profileError;
       errorCode = 'AUTH-SYNC';
       return;
     }
