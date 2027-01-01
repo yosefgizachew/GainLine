@@ -2,11 +2,11 @@
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
 import { APP_NAME, BUILD_STAMP } from '#lib/brand';
-import { getPlanId } from '#lib/entitlements/index';
 import { formatExerciseName, type ExerciseNameStyle } from '#lib/exercises/index';
 import { CUISINE_PACKS, type CuisinePackId } from '#lib/foodPresets/packs';
 import { COUNTRY_OPTIONS, type FirstDayOfWeek } from '#lib/i18n/region';
 import { getPlatform } from '#lib/platform/index';
+import { analyticsState } from '#lib/state/analytics.svelte';
 import { appState } from '#lib/state/app.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
 import { todayIso } from '#lib/units/convert';
@@ -21,23 +21,15 @@ import Switch from '../../components/ui/Switch.svelte';
 let confirmDelete = $state(false);
 let deleteBusy = $state(false);
 let deletePhrase = $state('');
-let deletePassword = $state('');
 
 let displayNameInput = $state('');
-let newEmailInput = $state('');
-let currentPwInput = $state('');
-let newPwInput = $state('');
-let mfaFactors = $state<Array<{ id: string; friendly_name?: string; status: string }>>([]);
-let totpEnroll = $state<{ factorId: string; qrCode: string; secret: string } | null>(null);
-let totpCode = $state('');
+let savingName = $state(false);
 let countryPickerOpen = $state(false);
 
 onMount(() => {
   void liftingState.ensureLoaded();
+  void analyticsState.ensureLoaded();
   displayNameInput = authState.user?.displayName ?? '';
-  if (!authState.user?.isLocalOnly) {
-    void authState.listMfaFactors().then((f) => (mfaFactors = f));
-  }
 });
 
 const previewSamples = [
@@ -70,13 +62,6 @@ async function handleDeleteAccount() {
     appState.toast('Type DELETE to confirm account deletion', 'error');
     return;
   }
-  if (!authState.user?.isLocalOnly && authState.user?.providers.includes('email') && deletePassword) {
-    const re = await authState.reauthenticate(deletePassword);
-    if (re.error) {
-      appState.toast(re.error, 'error');
-      return;
-    }
-  }
   deleteBusy = true;
   try {
     const res = await authState.deleteAccount();
@@ -95,36 +80,20 @@ async function handleDeleteAccount() {
   } finally {
     deleteBusy = false;
     confirmDelete = false;
+    deletePhrase = '';
   }
 }
 
-async function handleAvatarChange(e: Event) {
-  const input = e.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  const res = await authState.uploadAvatar(file);
-  if (res.error) appState.toast(res.error, 'error');
-  else appState.toast('Avatar updated', 'success');
-}
-
-async function handleChangePassword(e: SubmitEvent) {
-  e.preventDefault();
-  if (!currentPwInput || newPwInput.length < 8) {
-    appState.toast('Enter current password and an 8+ char new password', 'error');
-    return;
+async function handleToggleNotifications(enabled: boolean) {
+  if (enabled) {
+    const perm = await getPlatform().notifications.requestPermission();
+    if (perm === 'denied') {
+      appState.toast('Notification permission denied by browser/device', 'error');
+      return;
+    }
   }
-  const re = await authState.reauthenticate(currentPwInput);
-  if (re.error) {
-    appState.toast(re.error, 'error');
-    return;
-  }
-  const res = await authState.updatePassword(newPwInput);
-  if (res.error) appState.toast(res.error, 'error');
-  else {
-    currentPwInput = '';
-    newPwInput = '';
-    appState.toast('Password updated', 'success');
-  }
+  await analyticsState.savePreferences(analyticsState.cards, enabled);
+  appState.toast(enabled ? 'Weekly report notifications enabled' : 'Notifications disabled', 'info');
 }
 </script>
 
@@ -188,19 +157,6 @@ async function handleChangePassword(e: SubmitEvent) {
         class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)]"
       >
         Download
-      </a>
-    </div>
-
-    <div class="pt-3 border-t border-[var(--border)] flex items-center justify-between">
-      <div>
-        <p class="text-sm font-semibold">Plan</p>
-        <p class="text-xs text-[var(--text-muted)] capitalize">{getPlanId()} (all features unlocked)</p>
-      </div>
-      <a
-        href={resolve('/onboarding')}
-        class="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--bg-hover)]"
-      >
-        Edit goals
       </a>
     </div>
 
@@ -391,14 +347,13 @@ async function handleChangePassword(e: SubmitEvent) {
         <div class="min-w-0">
           <p class="text-sm font-semibold truncate">{appState.displayName || `${APP_NAME} Athlete`}</p>
           <p class="text-xs text-[var(--text-muted)] truncate">
-            {authState.user?.email ?? 'Local profile (no email linked)'}
+            {authState.user?.email ?? 'Signed in'}
           </p>
         </div>
       </div>
-      <label class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold cursor-pointer shrink-0">
-        Avatar
-        <input type="file" accept="image/jpeg,image/png,image/webp" onchange={handleAvatarChange} class="sr-only" />
-      </label>
+      <span class="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[10px] font-semibold text-[var(--text-muted)] shrink-0">
+        Google Account
+      </span>
     </div>
 
     <!-- Display name -->
@@ -410,195 +365,115 @@ async function handleChangePassword(e: SubmitEvent) {
       />
       <button
         type="button"
+        disabled={savingName || !displayNameInput.trim()}
         onclick={async () => {
-          const res = await authState.updateDisplayName(displayNameInput);
-          if (!res.error && appState.profile) {
-            await appState.updateProfile({ display_name: displayNameInput.trim() });
+          savingName = true;
+          try {
+            const res = await authState.updateDisplayName(displayNameInput);
+            if (!res.error && appState.profile) {
+              await appState.updateProfile({ display_name: displayNameInput.trim() });
+            }
+            appState.toast(res.error ?? 'Display name saved', res.error ? 'error' : 'success');
+          } finally {
+            savingName = false;
           }
-          appState.toast(res.error ?? 'Display name saved', res.error ? 'error' : 'success');
         }}
-        class="px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer"
+        class="px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold cursor-pointer disabled:opacity-50"
       >
-        Save
+        {savingName ? 'Saving…' : 'Save'}
       </button>
     </div>
 
-    {#if !authState.user?.isLocalOnly}
-      <!-- Connected accounts -->
-      <div class="pt-3 border-t border-[var(--border)] space-y-2">
-        <p class="text-xs font-semibold text-[var(--text-muted)]">Connected accounts</p>
-        {#each authState.user?.identities ?? [] as iden (iden.id)}
-          <div class="flex items-center justify-between text-xs rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
-            <span class="capitalize font-medium">{iden.provider} ({iden.email ?? 'linked'})</span>
-            <button
-              type="button"
-              onclick={async () => {
-                const res = await authState.unlinkIdentity(iden.id);
-                appState.toast(res.error ?? 'Unlinked', res.error ? 'error' : 'info');
-              }}
-              class="text-[var(--danger)] font-semibold cursor-pointer"
-            >
-              Unlink
-            </button>
-          </div>
-        {/each}
-        {#if !authState.user?.providers.includes('google')}
-          <button
-            type="button"
-            onclick={async () => {
-              const res = await authState.linkGoogle();
-              if (res.error) appState.toast(res.error, 'error');
-            }}
-            class="w-full min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold cursor-pointer"
-          >
-            Link Google account
-          </button>
-        {/if}
-      </div>
+    <!-- Notifications -->
+    <div class="pt-3 border-t border-[var(--border)]">
+      <Switch
+        checked={analyticsState.pushEnabled}
+        label="Weekly analytics report notifications"
+        onchange={(v) => void handleToggleNotifications(v)}
+      />
+    </div>
 
-      {#if authState.user?.providers.includes('email')}
-        <!-- Change email & password -->
-        <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
-          <p class="text-xs font-semibold text-[var(--text-muted)]">Email &amp; Password</p>
-          <div class="flex gap-2">
-            <input bind:value={newEmailInput} type="email" placeholder="New email address" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
-            <button
-              type="button"
-              onclick={async () => {
-                const res = await authState.updateEmail(newEmailInput);
-                appState.toast(res.error ?? 'Confirmation sent to new email', res.error ? 'error' : 'success');
-              }}
-              class="px-3 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer"
-            >
-              Update email
-            </button>
-          </div>
-          <form onsubmit={handleChangePassword} class="grid grid-cols-3 gap-1.5">
-            <input bind:value={currentPwInput} type="password" autocomplete="current-password" placeholder="Current pw" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
-            <input bind:value={newPwInput} type="password" autocomplete="new-password" placeholder="New pw (8+)" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
-            <button type="submit" class="min-h-[38px] rounded-xl bg-[var(--bg-elevated)] border border-[var(--border)] text-xs font-semibold cursor-pointer">Change pw</button>
-          </form>
-        </div>
-      {/if}
+    <!-- Support & Legal -->
+    <div class="pt-3 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-xs font-semibold">
+      <a
+        href={resolve('/feedback')}
+        class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 flex items-center justify-center hover:bg-[var(--bg-hover)] transition"
+      >
+        Report a Bug
+      </a>
+      <a
+        href={resolve('/legal')}
+        class="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 flex items-center justify-center hover:bg-[var(--bg-hover)] transition"
+      >
+        Privacy &amp; Terms
+      </a>
+    </div>
 
-      <!-- TOTP MFA -->
-      <div class="pt-3 border-t border-[var(--border)] space-y-2">
-        <div class="flex items-center justify-between">
-          <p class="text-xs font-semibold text-[var(--text-muted)]">Two-Factor Authentication (TOTP)</p>
-          {#if mfaFactors.length === 0 && !totpEnroll}
-            <button
-              type="button"
-              onclick={async () => {
-                const res = await authState.enrollTotp();
-                if (res.error) appState.toast(res.error, 'error');
-                else if (res.factorId && res.qrCode && res.secret) {
-                  totpEnroll = { factorId: res.factorId, qrCode: res.qrCode, secret: res.secret };
-                }
-              }}
-              class="text-xs font-semibold text-[var(--accent)] cursor-pointer"
-            >
-              Enable 2FA
-            </button>
-          {/if}
-        </div>
-        {#if totpEnroll}
-          <div class="rounded-2xl bg-[var(--bg-elevated)] p-3 space-y-2 text-xs">
-            <img src={totpEnroll.qrCode} alt="TOTP QR code" class="h-32 w-32 mx-auto rounded-lg bg-white p-1" />
-            <p class="text-[11px] text-center break-all text-[var(--text-muted)]">Manual key: <code>{totpEnroll.secret}</code></p>
-            <div class="flex gap-2">
-              <input bind:value={totpCode} inputmode="numeric" placeholder="6-digit code" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs" />
-              <button
-                type="button"
-                onclick={async () => {
-                  const res = await authState.verifyTotp(totpEnroll!.factorId, totpCode);
-                  if (res.error) appState.toast(res.error, 'error');
-                  else {
-                    totpEnroll = null;
-                    totpCode = '';
-                    mfaFactors = await authState.listMfaFactors();
-                    appState.toast('2FA enabled', 'success');
-                  }
-                }}
-                class="px-3 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold cursor-pointer"
-              >
-                Verify
-              </button>
-            </div>
-          </div>
-        {/if}
-        {#each mfaFactors as f (f.id)}
-          <div class="flex items-center justify-between text-xs rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
-            <span>Authenticator ({f.status})</span>
-            <button
-              type="button"
-              onclick={async () => {
-                const res = await authState.unenrollTotp(f.id);
-                if (res.error) appState.toast(res.error, 'error');
-                else mfaFactors = await authState.listMfaFactors();
-              }}
-              class="text-[var(--danger)] font-semibold cursor-pointer"
-            >
-              Disable
-            </button>
-          </div>
-        {/each}
-      </div>
-    {/if}
-
-    <!-- Session controls -->
-    <div class="pt-3 border-t border-[var(--border)] grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
-      <button type="button" onclick={handleSignOut} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
+    <!-- Sign out -->
+    <div class="pt-3 border-t border-[var(--border)]">
+      <button
+        type="button"
+        onclick={handleSignOut}
+        class="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-xs font-semibold hover:bg-[var(--bg-hover)] cursor-pointer"
+      >
         Sign out
       </button>
-      <button type="button" onclick={async () => { await authState.signOut('others'); appState.toast('Signed out other devices', 'info'); }} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
-        Other devices
-      </button>
-      <button type="button" onclick={async () => { await authState.signOut('global'); await goto(resolve('/auth'), { replaceState: true }); }} class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] cursor-pointer">
-        Everywhere
-      </button>
     </div>
+  </section>
 
-    <div class="pt-3 border-t border-[var(--border)]">
+  <!-- Danger Zone (separated from ordinary settings) -->
+  <section class="rounded-3xl border border-[var(--danger)]/35 bg-[var(--bg-card)] p-4 space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <div>
+        <p class="text-sm font-semibold text-[var(--danger)]">Danger Zone</p>
+        <p class="text-xs text-[var(--text-muted)]">Permanently delete your account and all synced data.</p>
+      </div>
       {#if !confirmDelete}
         <button
           type="button"
           onclick={() => (confirmDelete = true)}
-          class="text-xs font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+          class="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)]/15 cursor-pointer shrink-0"
         >
-          Delete account and all data
+          Delete account
         </button>
-      {:else}
-        <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 space-y-2.5">
-          <p class="text-xs text-[var(--text)]">
-            This permanently deletes your account, storage avatars, and all cloud + local history. Export a JSON backup first if needed.
-          </p>
-          {#if !authState.user?.isLocalOnly && authState.user?.providers.includes('email')}
-            <input bind:value={deletePassword} type="password" autocomplete="current-password" placeholder="Re-enter password" class="w-full min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs" />
-          {/if}
-          <input bind:value={deletePhrase} placeholder="Type DELETE to confirm" class="w-full min-h-[38px] rounded-xl border border-[var(--danger)]/40 bg-[var(--bg-card)] px-3 text-xs" />
-          <div class="flex gap-2">
-            <button type="button" onclick={exportAllJson} class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
-              Export first
-            </button>
-            <button
-              type="button"
-              onclick={handleDeleteAccount}
-              disabled={deleteBusy || deletePhrase.trim() !== 'DELETE'}
-              class="flex-1 min-h-[40px] rounded-xl bg-[var(--danger)] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
-            >
-              {deleteBusy ? 'Deleting...' : 'Confirm delete'}
-            </button>
-            <button
-              type="button"
-              onclick={() => (confirmDelete = false)}
-              class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
       {/if}
     </div>
+
+    {#if confirmDelete}
+      <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 space-y-2.5">
+        <p class="text-xs text-[var(--text)]">
+          This permanently deletes your account, profile, workouts, nutrition logs, and measurements. Export a JSON backup first if needed.
+        </p>
+        <input
+          bind:value={deletePhrase}
+          placeholder="Type DELETE to confirm"
+          class="w-full min-h-[38px] rounded-xl border border-[var(--danger)]/40 bg-[var(--bg-card)] px-3 text-xs"
+        />
+        <div class="flex gap-2">
+          <button type="button" onclick={exportAllJson} class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer">
+            Export first
+          </button>
+          <button
+            type="button"
+            onclick={handleDeleteAccount}
+            disabled={deleteBusy || deletePhrase.trim() !== 'DELETE'}
+            class="flex-1 min-h-[40px] rounded-xl bg-[var(--danger)] text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
+          >
+            {deleteBusy ? 'Deleting...' : 'Confirm delete'}
+          </button>
+          <button
+            type="button"
+            onclick={() => {
+              confirmDelete = false;
+              deletePhrase = '';
+            }}
+            class="min-h-[40px] px-3 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-xs font-semibold cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    {/if}
   </section>
 
   <!-- About & Licenses -->
