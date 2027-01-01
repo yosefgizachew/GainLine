@@ -4,6 +4,7 @@ import {
   calculateTargetFromTdee,
   ACTIVITY_MULTIPLIERS,
 } from '../adaptive/bmr';
+import { computeNutritionRanges } from '../adaptive/ranges';
 import type { ActivityLevel, Goal, MacroTargets, Sex } from '../adaptive/types';
 import type { ExerciseNameStyle, MuscleSlug } from '../exercises/types';
 import type { CuisinePackId } from '../foodPresets/packs';
@@ -227,5 +228,14 @@ export function computeOnboardingNutritionPreview(draft: OnboardingDraft, today 
     today,
   );
   const profileSex: Sex = draft.bmrSex === 'prefer_not_to_say' ? 'male' : draft.bmrSex;
-  return { safety, tdee, targetKcal, macros, goalDate, profileSex };
+  const ranges = computeNutritionRanges({
+    tdeeKcal: tdee,
+    targetKcal,
+    weightKg: draft.weightKg,
+    goal: safety.effectiveGoal,
+    preferredMacros: macros,
+    usableDays: 0,
+    weighInCount: 0,
+  });
+  return { safety, tdee, targetKcal, macros, ranges, goalDate, profileSex };
 }

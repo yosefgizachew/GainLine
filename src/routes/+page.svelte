@@ -389,21 +389,34 @@ const todaySteps = $derived(
           href={resolve('/foods')}
           class="block rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4 hover:border-[var(--accent)]/40 transition"
         >
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold">Nutrition Today</h2>
-            <span class="text-xs font-semibold text-[var(--accent)]">Log food →</span>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Nutrition Today</h2>
+              <p class="text-[11px] text-[var(--text-muted)]">
+                Intake {appState.nutritionRanges.calories.min.toLocaleString()}–{appState.nutritionRanges.calories.max.toLocaleString()} kcal · Pref {appState.nutritionRanges.calories.preferred.toLocaleString()}
+              </p>
+            </div>
+            <span class="text-xs font-semibold text-[var(--accent)] shrink-0">Log food →</span>
           </div>
 
           <div class="flex flex-col sm:flex-row items-center gap-5">
-            <ProgressRing consumed={eatenKcal} target={targetKcal} size={152} />
+            <ProgressRing
+              consumed={eatenKcal}
+              target={targetKcal}
+              range={appState.nutritionRanges.calories}
+              size={152}
+            />
             <div class="flex-1 w-full">
               <MacroBars
                 protein={appState.dailyTotals.protein}
                 proteinTarget={appState.profile?.protein_g ?? 150}
+                proteinRange={appState.nutritionRanges.protein}
                 carbs={appState.dailyTotals.carbs}
                 carbsTarget={appState.profile?.carbs_g ?? 200}
+                carbsRange={appState.nutritionRanges.carbs}
                 fat={appState.dailyTotals.fat}
                 fatTarget={appState.profile?.fat_g ?? 65}
+                fatRange={appState.nutritionRanges.fat}
                 showRemaining={true}
               />
             </div>
@@ -413,13 +426,13 @@ const todaySteps = $derived(
             <div class="rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
               <p class="text-[11px] text-[var(--text-muted)]">7-day avg intake</p>
               <p class="font-bold tabular-nums">
-                {nutritionConsistency.avgIntake > 0 ? `${nutritionConsistency.avgIntake} / ${targetKcal} kcal` : 'No logs yet'}
+                {nutritionConsistency.avgIntake > 0 ? `${nutritionConsistency.avgIntake} / ${appState.nutritionRanges.calories.min}–${appState.nutritionRanges.calories.max} kcal` : 'No logs yet'}
               </p>
             </div>
             <div class="rounded-xl bg-[var(--bg-elevated)] px-3 py-2">
-              <p class="text-[11px] text-[var(--text-muted)]">Protein consistency</p>
-              <p class="font-bold tabular-nums">
-                {nutritionConsistency.proteinStreakDays} day streak
+              <p class="text-[11px] text-[var(--text-muted)]">Confidence</p>
+              <p class="font-bold capitalize">
+                {appState.nutritionRanges.confidence} · {nutritionConsistency.proteinStreakDays}d protein
               </p>
             </div>
           </div>
@@ -447,7 +460,9 @@ const todaySteps = $derived(
             <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {checkinReady
               ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
               : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'}">
-              {checkinReady ? 'New target ready →' : `TDEE ${appState.profile?.estimated_tdee_kcal ?? '—'}`}
+              {checkinReady
+                ? 'New target ready →'
+                : `Est. TDEE ${appState.nutritionRanges.tdee.min.toLocaleString()}–${appState.nutritionRanges.tdee.max.toLocaleString()}`}
             </span>
           </div>
           {#if trendSparkData.length >= 2}

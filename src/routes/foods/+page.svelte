@@ -437,17 +437,34 @@ function handleGlobalSearchInput() {
     </div>
 
     <!-- Calorie + Macro Summary -->
-    <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4">
+    <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+        <span>
+          Recommended intake: <strong class="text-[var(--text)]">{appState.nutritionRanges.calories.min.toLocaleString()}–{appState.nutritionRanges.calories.max.toLocaleString()} kcal</strong>
+          · Pref {appState.nutritionRanges.calories.preferred.toLocaleString()}
+        </span>
+        <span class="rounded-full bg-[var(--bg-elevated)] border border-[var(--border)] px-2 py-0.5 text-[10px] font-semibold">
+          {appState.nutritionRanges.confidenceLabel}
+        </span>
+      </div>
       <div class="flex flex-col sm:flex-row items-center gap-5">
-        <ProgressRing consumed={appState.dailyTotals.kcal} target={appState.profile?.target_kcal ?? 2000} size={144} />
+        <ProgressRing
+          consumed={appState.dailyTotals.kcal}
+          target={appState.profile?.target_kcal ?? 2000}
+          range={appState.nutritionRanges.calories}
+          size={144}
+        />
         <div class="flex-1 w-full">
           <MacroBars
             protein={appState.dailyTotals.protein}
             proteinTarget={appState.profile?.protein_g ?? 150}
+            proteinRange={appState.nutritionRanges.protein}
             carbs={appState.dailyTotals.carbs}
             carbsTarget={appState.profile?.carbs_g ?? 200}
+            carbsRange={appState.nutritionRanges.carbs}
             fat={appState.dailyTotals.fat}
             fatTarget={appState.profile?.fat_g ?? 65}
+            fatRange={appState.nutritionRanges.fat}
             showRemaining={true}
           />
         </div>

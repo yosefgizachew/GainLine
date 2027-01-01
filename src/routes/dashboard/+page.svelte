@@ -137,7 +137,9 @@
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">
     <div class="flex items-center justify-between">
       <h2 class="text-sm font-semibold">7-Day Calorie Intake</h2>
-      <span class="text-xs text-[var(--text-muted)] tabular-nums">Target: {appState.profile?.target_kcal ?? '—'} kcal</span>
+      <span class="text-xs text-[var(--text-muted)] tabular-nums">
+        Intake: {appState.nutritionRanges.calories.min.toLocaleString()}–{appState.nutritionRanges.calories.max.toLocaleString()} kcal (pref {appState.nutritionRanges.calories.preferred.toLocaleString()})
+      </span>
     </div>
     {#await barChartMod}
       <div class="h-[190px] rounded-2xl bg-[var(--bg-elevated)] animate-pulse"></div>

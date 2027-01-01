@@ -1,4 +1,5 @@
 <script lang="ts">
+import { computeNutritionRanges } from '#lib/adaptive/ranges';
 import { appState } from '#lib/state/app.svelte';
 import { formatShortDate, formatWeightDelta } from '#lib/units/convert';
 import Icon from '../../components/Icon.svelte';
@@ -7,6 +8,22 @@ let windowDays = $state(21);
 let appliedNow = $state(false);
 
 const preview = $derived(appState.computeCheckin(windowDays));
+const previewRanges = $derived.by(() => {
+  if (!preview || !appState.profile) return null;
+  return computeNutritionRanges({
+    tdeeKcal: preview.estimatedTdeeKcal,
+    targetKcal: preview.newTargetKcal,
+    weightKg: appState.latestTrendKg ?? appState.latestWeightKg ?? 75,
+    goal: appState.profile.goal,
+    preferredMacros: {
+      proteinG: appState.profile.protein_g,
+      carbsG: appState.profile.carbs_g,
+      fatG: appState.profile.fat_g,
+    },
+    usableDays: preview.usableDays,
+    weighInCount: preview.weighInCount,
+  });
+});
 
 async function applyUpdate() {
   if (!preview) return;
@@ -76,20 +93,24 @@ async function applyUpdate() {
           </p>
         </div>
         <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] p-3.5">
-          <p class="text-[11px] text-[var(--text-subtle)]">Estimated TDEE</p>
-          <p class="mt-0.5 text-lg font-bold tabular-nums text-[var(--info)]">
-            {preview.estimatedTdeeKcal} kcal
+          <p class="text-[11px] text-[var(--text-subtle)]">Est. Expenditure (TDEE)</p>
+          <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--info)]">
+            {previewRanges ? `${previewRanges.tdee.min.toLocaleString()}–${previewRanges.tdee.max.toLocaleString()} kcal` : `${preview.estimatedTdeeKcal} kcal`}
           </p>
+          <p class="text-[10px] text-[var(--text-muted)] tabular-nums">Central: {preview.estimatedTdeeKcal} kcal</p>
         </div>
         <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] p-3.5">
-          <p class="text-[11px] text-[var(--text-subtle)]">New daily target</p>
-          <p class="mt-0.5 text-lg font-bold tabular-nums text-[var(--accent)] flex items-center gap-1">
-            {preview.newTargetKcal}
+          <p class="text-[11px] text-[var(--text-subtle)]">Recommended Intake</p>
+          <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--accent)] flex flex-wrap items-center gap-1">
+            {previewRanges ? `${previewRanges.calories.min.toLocaleString()}–${previewRanges.calories.max.toLocaleString()} kcal` : `${preview.newTargetKcal} kcal`}
             {#if preview.deltaTargetKcal !== 0}
               <span class="text-xs font-semibold {preview.deltaTargetKcal > 0 ? 'text-[var(--accent)]' : 'text-[var(--warn)]'}">
                 ({preview.deltaTargetKcal > 0 ? '+' : ''}{preview.deltaTargetKcal})
               </span>
             {/if}
+          </p>
+          <p class="text-[10px] text-[var(--text-muted)] tabular-nums">
+            Pref: {preview.newTargetKcal} kcal · {previewRanges?.confidence ?? 'low'} confidence
           </p>
         </div>
       </div>

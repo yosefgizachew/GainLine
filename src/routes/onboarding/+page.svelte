@@ -628,34 +628,46 @@
           </p>
         {:else if draft.step === 16}
           <div class="space-y-3">
+            <div class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] px-3 py-2 flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-[var(--text)]">{preview.ranges.confidenceLabel}</span>
+              <span class="text-[var(--text-muted)]">Narrows as you log</span>
+            </div>
+
             <div class="grid grid-cols-2 gap-2">
               <label class="block rounded-2xl bg-[var(--bg-elevated)] p-3">
-                <span class="text-[11px] text-[var(--text-muted)]">Daily Calories</span>
+                <span class="text-[11px] text-[var(--text-muted)]">Recommended Intake</span>
+                <div class="text-xs font-semibold text-[var(--accent)] tabular-nums mt-0.5">
+                  {preview.ranges.calories.min.toLocaleString()}–{preview.ranges.calories.max.toLocaleString()} kcal
+                </div>
                 <input
                   type="text"
                   inputmode="numeric"
                   value={effectiveKcal}
                   oninput={(e) => (customKcal = Number(e.currentTarget.value) || preview.targetKcal)}
-                  class="w-full bg-transparent text-lg font-bold outline-none"
+                  class="w-full bg-transparent text-base font-bold outline-none mt-0.5"
                 />
+                <span class="text-[10px] text-[var(--text-subtle)]">Preferred target (editable)</span>
               </label>
               <div class="rounded-2xl bg-[var(--bg-elevated)] p-3">
-                <div class="text-[11px] text-[var(--text-muted)]">Est. TDEE</div>
-                <div class="text-lg font-bold">{preview.tdee} kcal</div>
+                <div class="text-[11px] text-[var(--text-muted)]">Est. Expenditure (TDEE)</div>
+                <div class="text-sm font-bold tabular-nums mt-0.5">
+                  {preview.ranges.tdee.min.toLocaleString()}–{preview.ranges.tdee.max.toLocaleString()} kcal
+                </div>
+                <div class="text-[11px] text-[var(--text-muted)] tabular-nums mt-1">Central: {preview.tdee} kcal</div>
               </div>
             </div>
 
             <div class="grid grid-cols-3 gap-2">
               <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
-                <span class="text-[11px] text-[var(--text-muted)]">Protein (g)</span>
+                <span class="text-[11px] text-[var(--text-muted)]">Protein ({preview.ranges.protein.min}–{preview.ranges.protein.max}g)</span>
                 <input type="text" inputmode="numeric" value={effectiveMacros.proteinG} oninput={(e) => (customProtein = Number(e.currentTarget.value) || preview.macros.proteinG)} class="w-full bg-transparent text-sm font-bold outline-none" />
               </label>
               <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
-                <span class="text-[11px] text-[var(--text-muted)]">Carbs (g)</span>
+                <span class="text-[11px] text-[var(--text-muted)]">Carbs ({preview.ranges.carbs.min}–{preview.ranges.carbs.max}g)</span>
                 <input type="text" inputmode="numeric" value={effectiveMacros.carbsG} oninput={(e) => (customCarbs = Number(e.currentTarget.value) || preview.macros.carbsG)} class="w-full bg-transparent text-sm font-bold outline-none" />
               </label>
               <label class="block rounded-2xl bg-[var(--bg-elevated)] p-2.5">
-                <span class="text-[11px] text-[var(--text-muted)]">Fat (g)</span>
+                <span class="text-[11px] text-[var(--text-muted)]">Fat ({preview.ranges.fat.min}–{preview.ranges.fat.max}g)</span>
                 <input type="text" inputmode="numeric" value={effectiveMacros.fatG} oninput={(e) => (customFat = Number(e.currentTarget.value) || preview.macros.fatG)} class="w-full bg-transparent text-sm font-bold outline-none" />
               </label>
             </div>

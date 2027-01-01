@@ -4,10 +4,13 @@ import {
   calculateDefaultMacros,
   calculateFormulaTdee,
   calculateTargetFromTdee,
+  computeNutritionRanges,
   computeWeightTrend,
+  countAdaptiveWindowData,
   evaluateAdaptiveExpenditure,
   type Goal,
   normalizeGoalRate,
+  type NutritionRanges,
   type Sex,
 } from '#lib/adaptive/index';
 import { authState } from '#lib/auth/auth.svelte';
@@ -100,6 +103,31 @@ class AppState {
   readonly latestTrendKg = $derived(
     this.weightTrend.length > 0 ? this.weightTrend[this.weightTrend.length - 1].trendKg : null,
   );
+
+  readonly nutritionRanges = $derived.by((): NutritionRanges => {
+    const p = this.profile;
+    const intakes = this.foods
+      .filter((f) => !f.deleted_at)
+      .map((f) => ({ date: f.date, kcal: Number(f.kcal) * (Number(f.servings) || 1) }));
+    const weights = this.activeWeights.map((w) => ({
+      date: w.date,
+      weightKg: Number(w.weight_kg),
+    }));
+    const stats = countAdaptiveWindowData(intakes, weights, todayIso(), 21);
+    return computeNutritionRanges({
+      tdeeKcal: p?.estimated_tdee_kcal ?? 2200,
+      targetKcal: p?.target_kcal ?? 2000,
+      weightKg: this.latestTrendKg ?? this.latestWeightKg ?? 75,
+      goal: p?.goal ?? 'maintain',
+      preferredMacros: {
+        proteinG: p?.protein_g ?? 150,
+        carbsG: p?.carbs_g ?? 200,
+        fatG: p?.fat_g ?? 65,
+      },
+      usableDays: stats.usableDays,
+      weighInCount: stats.weighInCount,
+    });
+  });
 
   readonly activeFoodsForDate = $derived(
     this.foods
