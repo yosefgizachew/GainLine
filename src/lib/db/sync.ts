@@ -121,6 +121,15 @@ export interface SyncResult {
   error: string | null;
 }
 
+function withSyncTimeout<T>(promise: PromiseLike<T>, ms = 15_000): Promise<T> {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Network timeout during cloud sync.')), ms),
+    ),
+  ]);
+}
+
 function formatSyncError(raw: string): string {
   const low = raw.toLowerCase();
   if (low.includes('failed to fetch') || low.includes('network') || low.includes('timeout')) {
@@ -175,9 +184,9 @@ async function runSyncWithSupabase(userId: string): Promise<SyncResult> {
 
     for (const item of sorted) {
       const conflictCol = item.table === 'profiles' ? 'user_id' : 'id';
-      let { error } = await supabase
-        .from(item.table)
-        .upsert(item.payload, { onConflict: conflictCol });
+      let { error } = await withSyncTimeout(
+        supabase.from(item.table).upsert(item.payload, { onConflict: conflictCol }),
+      );
 
       // If workouts.routine_id references a local-only routine not yet in cloud workout_routines,
       // retry cloud upsert with routine_id=null while keeping routine_id intact locally.
@@ -187,9 +196,11 @@ async function runSyncWithSupabase(userId: string): Promise<SyncResult> {
         item.payload.routine_id &&
         (error.code === '23503' || error.message.toLowerCase().includes('routine_id'))
       ) {
-        const retry = await supabase
-          .from(item.table)
-          .upsert({ ...item.payload, routine_id: null }, { onConflict: conflictCol });
+        const retry = await withSyncTimeout(
+          supabase
+            .from(item.table)
+            .upsert({ ...item.payload, routine_id: null }, { onConflict: conflictCol }),
+        );
         error = retry.error;
       }
 
@@ -212,11 +223,13 @@ async function runSyncWithSupabase(userId: string): Promise<SyncResult> {
     let optionalTableError: string | null = null;
 
     for (const table of SYNC_TABLES) {
-      const { data, error } = await supabase
-        .from(table)
-        .select('*')
-        .eq('user_id', userId)
-        .gte('updated_at', since);
+      const { data, error } = await withSyncTimeout(
+        supabase
+          .from(table)
+          .select('*')
+          .eq('user_id', userId)
+          .gte('updated_at', since),
+      );
 
       if (error) {
         console.error(`[TrackFuel Sync] Pull failed for ${table}:`, error.message);

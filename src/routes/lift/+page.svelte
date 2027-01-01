@@ -230,12 +230,17 @@
         .map((we) => liftingState.exerciseById.get(we.exercise_id)?.primary_muscle)
         .filter((m): m is MuscleSlug => Boolean(m)),
     )];
-    void liftingState.finishWorkout(wId, false).then(() => {
-      if (muscles.length > 0) {
-        feedbackWorkoutId = wId;
-        feedbackMuscles = muscles;
-      }
-    });
+    void liftingState
+      .finishWorkout(wId, false)
+      .then(() => {
+        if (muscles.length > 0) {
+          feedbackWorkoutId = wId;
+          feedbackMuscles = muscles;
+        }
+      })
+      .catch((err) => {
+        appState.toast(err instanceof Error ? err.message : 'Could not save workout.', 'error');
+      });
   }
 
   async function handleConfirmDelete() {
@@ -878,7 +883,12 @@
           type="button"
           onclick={() => {
             guardOpen = false;
-            liftingState.activeWorkout && void liftingState.finishWorkout(liftingState.activeWorkout.id, true);
+            liftingState.activeWorkout &&
+              void liftingState
+                .finishWorkout(liftingState.activeWorkout.id, true)
+                .catch((err) =>
+                  appState.toast(err instanceof Error ? err.message : 'Could not save workout.', 'error'),
+                );
           }}
           class="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm cursor-pointer"
         >
@@ -897,7 +907,13 @@
         onclick={() => {
           const id = liftingState.activeWorkout?.id;
           guardOpen = false;
-          if (id) void liftingState.deleteWorkouts([id]);
+          if (id) {
+            void liftingState
+              .deleteWorkouts([id])
+              .catch((err) =>
+                appState.toast(err instanceof Error ? err.message : 'Could not delete workout.', 'error'),
+              );
+          }
         }}
         class="w-full min-h-[46px] rounded-2xl bg-[var(--danger)]/15 border border-[var(--danger)]/40 text-[var(--danger)] text-sm font-bold cursor-pointer"
       >

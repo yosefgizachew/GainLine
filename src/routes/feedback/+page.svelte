@@ -2,26 +2,17 @@
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
 import { APP_NAME, BUILD_STAMP } from '#lib/brand';
-import { idbGet, idbPut } from '#lib/db/idb';
-import { getSupabase } from '#lib/db/supabase';
-import { getPlatform } from '#lib/platform/index';
+import {
+  type FeedbackCategory,
+  loadLocalFeedback,
+  type LocalFeedbackItem,
+  retryFeedbackItem,
+  submitBetaFeedback,
+} from '#lib/feedback/feedback';
 import { appState } from '#lib/state/app.svelte';
 import { uuid } from '#lib/units/convert';
 import { resolve } from '$app/paths';
 import Icon from '../../components/Icon.svelte';
-
-type FeedbackCategory = 'bug' | 'sync' | 'ui' | 'performance' | 'other';
-
-interface LocalFeedbackItem {
-  id: string;
-  user_id: string;
-  category: FeedbackCategory;
-  route: string;
-  app_version: string;
-  message: string;
-  created_at: string;
-  synced: boolean;
-}
 
 const CATEGORIES: Array<{ id: FeedbackCategory; label: string }> = [
   { id: 'bug', label: 'Bug' },
@@ -34,14 +25,12 @@ const CATEGORIES: Array<{ id: FeedbackCategory; label: string }> = [
 let category = $state<FeedbackCategory>('bug');
 let route = $state('');
 let message = $state('');
+let draftId = $state(uuid());
 let submitting = $state(false);
+let retryingId = $state<string | null>(null);
 let error = $state<string | null>(null);
 let submittedOk = $state(false);
 let recent = $state<LocalFeedbackItem[]>([]);
-
-function localKey() {
-  return `beta_feedback_local:${authState.user?.id ?? 'anon'}`;
-}
 
 onMount(async () => {
   if (typeof document !== 'undefined' && document.referrer) {
@@ -51,24 +40,23 @@ onMount(async () => {
       route = '';
     }
   }
-  const saved = await idbGet<{ key: string; value: LocalFeedbackItem[] }>('meta', localKey());
-  recent = saved?.value ?? [];
+  const userId = authState.user?.id;
+  if (!userId) return;
+  recent = await loadLocalFeedback(userId);
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+    for (const item of recent.filter((r) => !r.synced)) {
+      const res = await retryFeedbackItem(userId, item.id);
+      recent = res.list;
+    }
+  }
 });
 
 async function handleSubmit(e: SubmitEvent) {
   e.preventDefault();
+  if (submitting) return;
   error = null;
   submittedOk = false;
 
-  const cleanMsg = message.trim();
-  if (cleanMsg.length < 5) {
-    error = 'Please describe the issue in at least 5 characters.';
-    return;
-  }
-  if (cleanMsg.length > 4000) {
-    error = 'Message must be 4,000 characters or fewer.';
-    return;
-  }
   const userId = authState.user?.id;
   if (!userId) {
     error = 'Sign in to submit feedback.';
@@ -76,51 +64,47 @@ async function handleSubmit(e: SubmitEvent) {
   }
 
   submitting = true;
-  const item: LocalFeedbackItem = {
-    id: uuid(),
-    user_id: userId,
-    category,
-    route: route.trim(),
-    app_version: `${APP_NAME} v${BUILD_STAMP.version} (${BUILD_STAMP.commit})`,
-    message: cleanMsg,
-    created_at: new Date().toISOString(),
-    synced: false,
-  };
-
   try {
-    const supabase = getSupabase();
-    if (supabase && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-      const { error: dbErr } = await supabase.from('beta_feedback').insert({
-        id: item.id,
-        user_id: userId,
-        category: item.category,
-        route: item.route,
-        app_version: item.app_version,
-        message: item.message,
-        device_info: {
-          platform: getPlatform().name,
-          userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-          viewport:
-            typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : '',
-        },
-      });
-      if (!dbErr) {
-        item.synced = true;
-      } else {
-        error = `Saved locally; cloud submission pending (${dbErr.message}).`;
-      }
+    const res = await submitBetaFeedback({
+      id: draftId,
+      userId,
+      category,
+      route,
+      message,
+    });
+    recent = res.list;
+    if (res.item.synced) {
+      message = '';
+      draftId = uuid();
+      submittedOk = true;
+      appState.toast('Feedback sent — thank you!', 'success');
     } else {
-      error = 'Offline: saved locally. Please retry when back online.';
+      error = res.error ?? 'Saved locally; cloud submission pending.';
+      message = '';
+      draftId = uuid();
+      appState.toast('Feedback saved locally — tap Retry when online', 'info');
     }
-
-    const next = [item, ...recent].slice(0, 20);
-    recent = next;
-    await idbPut('meta', { key: localKey(), value: next });
-    message = '';
-    submittedOk = true;
-    appState.toast(item.synced ? 'Feedback sent — thank you!' : 'Feedback saved locally', 'success');
+  } catch (err) {
+    error = err instanceof Error ? err.message : 'Could not submit feedback.';
   } finally {
     submitting = false;
+  }
+}
+
+async function handleRetry(id: string) {
+  const userId = authState.user?.id;
+  if (!userId || retryingId) return;
+  retryingId = id;
+  try {
+    const res = await retryFeedbackItem(userId, id);
+    recent = res.list;
+    if (res.synced) {
+      appState.toast('Feedback sent — thank you!', 'success');
+    } else {
+      appState.toast(res.error ?? 'Still unable to reach server', 'error');
+    }
+  } finally {
+    retryingId = null;
   }
 }
 </script>
@@ -188,7 +172,7 @@ async function handleSubmit(e: SubmitEvent) {
     {/if}
     {#if submittedOk && !error}
       <p class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-400">
-        Report received! Thank you for helping improve {APP_NAME}.
+        Report sent to the {APP_NAME} team! Thank you for helping improve the beta.
       </p>
     {/if}
 
@@ -206,14 +190,29 @@ async function handleSubmit(e: SubmitEvent) {
       <h2 class="text-sm font-semibold">Your Recent Reports</h2>
       <div class="space-y-2">
         {#each recent as item (item.id)}
-          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 space-y-1 text-xs">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 space-y-1.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-semibold capitalize">{item.category}{item.route ? ` · ${item.route}` : ''}</span>
-              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {item.synced ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
-                {item.synced ? 'Sent' : 'Saved locally'}
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {item.synced ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">
+                  {item.synced ? 'Sent' : 'Saved locally'}
+                </span>
+                {#if !item.synced}
+                  <button
+                    type="button"
+                    disabled={retryingId === item.id}
+                    onclick={() => void handleRetry(item.id)}
+                    class="text-[11px] font-semibold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer"
+                  >
+                    {retryingId === item.id ? 'Retrying…' : 'Retry'}
+                  </button>
+                {/if}
+              </div>
             </div>
             <p class="text-[var(--text-muted)] line-clamp-3">{item.message}</p>
+            {#if !item.synced && item.last_error}
+              <p class="text-[11px] text-[var(--warn)]">{item.last_error}</p>
+            {/if}
           </div>
         {/each}
       </div>

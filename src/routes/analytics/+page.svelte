@@ -232,9 +232,14 @@ async function moveCard(index: number, delta: -1 | 1) {
 async function togglePushNotifications() {
   const next = !analyticsState.pushEnabled;
   if (next) {
-    await getPlatform().notifications.requestPermission();
+    const perm = await getPlatform().notifications.requestPermission();
+    if (perm === 'denied') {
+      appState.toast('Notification permission denied by browser or device settings', 'error');
+      return;
+    }
   }
   await analyticsState.savePreferences(analyticsState.cards, next);
+  appState.toast(next ? 'Weekly report notifications enabled' : 'Notifications disabled', 'info');
 }
 
 async function exportCsv() {
