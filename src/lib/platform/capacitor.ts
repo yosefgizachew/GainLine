@@ -145,11 +145,31 @@ export async function wireCapacitorRuntime(onDeepLinkUrl?: (url: string) => void
   }
 
   void App.addListener('backButton', ({ canGoBack }) => {
-    if (canGoBack && typeof window !== 'undefined' && window.history.length > 1) {
-      window.history.back();
-    } else {
-      void App.exitApp();
+    if (typeof document !== 'undefined') {
+      const openDialog = document.querySelector('[role="dialog"]');
+      if (openDialog) {
+        const closeBtn = openDialog.querySelector<HTMLElement>('[aria-label="Close"]');
+        if (closeBtn) {
+          closeBtn.click();
+        } else {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        }
+        return;
+      }
     }
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      if (canGoBack && path !== '/' && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      if (path !== '/') {
+        window.history.replaceState({}, '', '/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        return;
+      }
+    }
+    void App.exitApp();
   });
 
   void App.addListener('appUrlOpen', ({ url }) => {

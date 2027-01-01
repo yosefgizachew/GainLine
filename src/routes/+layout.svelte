@@ -251,6 +251,20 @@ const showNav = $derived(
         <div class="bg-[var(--warn)]/15 border-b border-[var(--warn)]/40 px-4 py-1.5 text-center text-xs font-medium text-[var(--warn)]">
           Offline mode — changes are saved locally and will sync when back online.
         </div>
+      {:else if (appState.lastSyncError && appState.lastSyncError !== 'offline') || liftingState.syncError}
+        <div class="bg-[var(--danger)]/10 border-b border-[var(--danger)]/30 px-4 py-1.5 flex items-center justify-between gap-2 text-xs text-[var(--danger)]">
+          <span class="truncate">{liftingState.syncError ?? appState.lastSyncError}</span>
+          <button
+            type="button"
+            onclick={() => {
+              void appState.syncNow();
+              void liftingState.syncNow();
+            }}
+            class="px-2.5 py-1 rounded-lg bg-[var(--danger)] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
       {/if}
       <main class="mx-auto {isAnalyticsRoute ? 'max-w-[1520px] px-4 sm:px-6 lg:px-8 2xl:px-10' : 'max-w-lg px-4'} pt-4 {showNav ? 'pb-28' : 'pb-10'}">
         {@render children()}

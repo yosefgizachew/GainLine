@@ -145,11 +145,19 @@
       return;
     }
     void getPlatform().haptics.impact('light');
+    if (draft.step === 14 && getPlatform().name === 'web') {
+      draft.step = 16;
+      return;
+    }
     if (draft.step < TOTAL_STEPS) draft.step += 1;
   }
 
   function prevStep() {
     error = null;
+    if (draft.step === 16 && getPlatform().name === 'web') {
+      draft.step = 14;
+      return;
+    }
     if (draft.step > 0) draft.step -= 1;
   }
 
@@ -568,7 +576,7 @@
           <div>
             <div class="text-xs text-[var(--text-muted)] mb-1.5">Cuisines you eat often (optional)</div>
             <div class="flex flex-wrap gap-1.5">
-              {#each CUISINE_PACKS as pack (pack.id)}
+              {#each CUISINE_PACKS.filter((p) => p.presets.length > 0) as pack (pack.id)}
                 <button
                   type="button"
                   onclick={() => (draft.enabledCuisinePacks = toggleArrayItem(draft.enabledCuisinePacks ?? [], pack.id as CuisinePackId))}

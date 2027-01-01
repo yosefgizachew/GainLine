@@ -1,5 +1,14 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import type { SetType } from '#lib/exercises/types';
+
+  onMount(() => {
+    if (!import.meta.env.DEV) {
+      void goto(resolve('/'), { replaceState: true });
+    }
+  });
   import { todayIso } from '#lib/units/convert';
   import DatePickerSheet from '../../../components/ui/DatePickerSheet.svelte';
   import NumberStepper from '../../../components/ui/NumberStepper.svelte';

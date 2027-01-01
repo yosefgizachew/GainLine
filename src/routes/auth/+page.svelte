@@ -88,6 +88,9 @@ async function handleGoogle() {
     <p class="text-[11px] text-[var(--text-muted)] text-center">
       Your workouts, nutrition logs, and profile are securely tied to your Google account.
     </p>
+    <p class="text-[10px] text-[var(--text-subtle)] text-center">
+      Beta notice: avoid entering sensitive personal, medical, or payment details in notes or custom entries.
+    </p>
   </div>
 
   <div class="text-center space-y-1.5">

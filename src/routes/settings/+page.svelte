@@ -137,10 +137,14 @@ async function handleChangePassword(e: SubmitEvent) {
     <ThemeToggle />
   </header>
 
-  <section class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-    <a href={resolve('/settings/measurements')} class="col-span-2 sm:col-span-1 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent)] hover:opacity-90 transition">
+  <section class="grid grid-cols-2 gap-2.5">
+    <a href={resolve('/settings/measurements')} class="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-3 text-xs font-semibold text-[var(--accent)] hover:opacity-90 transition">
       Body Measurements →
       <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">Monthly progress &amp; deltas</span>
+    </a>
+    <a href={resolve('/feedback')} class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold hover:bg-[var(--bg-hover)] transition">
+      Report a Bug →
+      <span class="block text-[11px] font-normal text-[var(--text-muted)] mt-0.5">Beta feedback &amp; issues</span>
     </a>
     <a href={resolve('/exercises')} class="rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold hover:bg-[var(--bg-hover)] transition">
       My Equipment →
@@ -261,7 +265,7 @@ async function handleChangePassword(e: SubmitEvent) {
         <p class="text-xs text-[var(--text-muted)]">Enable regional food packs to surface them in food search. All packs start off by default.</p>
       </div>
       <div class="space-y-2">
-        {#each CUISINE_PACKS as pack (pack.id)}
+        {#each CUISINE_PACKS.filter((p) => p.presets.length > 0) as pack (pack.id)}
           <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5">
             <Switch
               checked={appState.enabledCuisinePacks.includes(pack.id)}
@@ -452,28 +456,30 @@ async function handleChangePassword(e: SubmitEvent) {
         {/if}
       </div>
 
-      <!-- Change email & password -->
-      <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
-        <p class="text-xs font-semibold text-[var(--text-muted)]">Email &amp; Password</p>
-        <div class="flex gap-2">
-          <input bind:value={newEmailInput} type="email" placeholder="New email address" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
-          <button
-            type="button"
-            onclick={async () => {
-              const res = await authState.updateEmail(newEmailInput);
-              appState.toast(res.error ?? 'Confirmation sent to new email', res.error ? 'error' : 'success');
-            }}
-            class="px-3 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer"
-          >
-            Update email
-          </button>
+      {#if authState.user?.providers.includes('email')}
+        <!-- Change email & password -->
+        <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+          <p class="text-xs font-semibold text-[var(--text-muted)]">Email &amp; Password</p>
+          <div class="flex gap-2">
+            <input bind:value={newEmailInput} type="email" placeholder="New email address" class="flex-1 min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs" />
+            <button
+              type="button"
+              onclick={async () => {
+                const res = await authState.updateEmail(newEmailInput);
+                appState.toast(res.error ?? 'Confirmation sent to new email', res.error ? 'error' : 'success');
+              }}
+              class="px-3 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer"
+            >
+              Update email
+            </button>
+          </div>
+          <form onsubmit={handleChangePassword} class="grid grid-cols-3 gap-1.5">
+            <input bind:value={currentPwInput} type="password" autocomplete="current-password" placeholder="Current pw" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
+            <input bind:value={newPwInput} type="password" autocomplete="new-password" placeholder="New pw (8+)" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
+            <button type="submit" class="min-h-[38px] rounded-xl bg-[var(--bg-elevated)] border border-[var(--border)] text-xs font-semibold cursor-pointer">Change pw</button>
+          </form>
         </div>
-        <form onsubmit={handleChangePassword} class="grid grid-cols-3 gap-1.5">
-          <input bind:value={currentPwInput} type="password" autocomplete="current-password" placeholder="Current pw" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
-          <input bind:value={newPwInput} type="password" autocomplete="new-password" placeholder="New pw (8+)" class="min-h-[38px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs" />
-          <button type="submit" class="min-h-[38px] rounded-xl bg-[var(--bg-elevated)] border border-[var(--border)] text-xs font-semibold cursor-pointer">Change pw</button>
-        </form>
-      </div>
+      {/if}
 
       <!-- TOTP MFA -->
       <div class="pt-3 border-t border-[var(--border)] space-y-2">

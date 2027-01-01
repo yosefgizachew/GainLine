@@ -3,6 +3,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const USER_TABLES = [
+  'weekly_analytics_reports',
+  'analytics_preferences',
+  'body_measurements',
+  'beta_feedback',
   'block_session_exercises',
   'block_sessions',
   'block_weeks',
@@ -19,7 +23,6 @@ const USER_TABLES = [
   'workouts',
   'cardio_logs',
   'step_logs',
-  'daily_steps',
   'weekly_plan_days',
   'weekly_plans',
   'weekly_targets',
@@ -30,7 +33,7 @@ const USER_TABLES = [
   'weekly_checkins',
   'import_aliases',
   'user_exercise_preferences',
-  'entitlements',
+  'exercises',
   'profiles',
 ];
 
@@ -75,7 +78,6 @@ Deno.serve(async (req: Request) => {
     for (const table of USER_TABLES) {
       await admin.from(table).delete().eq('user_id', userId);
     }
-    await admin.from('profiles').delete().eq('id', userId);
 
     // 3. Delete auth user
     const { error: delErr } = await admin.auth.admin.deleteUser(userId);

@@ -255,6 +255,7 @@ const ALLOWED_INTERNAL_PREFIXES = [
   '/dashboard',
   '/exercises',
   '/settings',
+  '/feedback',
   '/training',
   '/photo',
   '/onboarding',
