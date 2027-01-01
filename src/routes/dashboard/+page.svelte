@@ -8,7 +8,7 @@
   import { liftingState } from '#lib/state/lifting.svelte';
   import { getDefaultLandmarks } from '#lib/training/index';
   import { addDaysIso, formatShortDate, kgToDisplay, todayIso } from '#lib/units/convert';
-  import Icon from '../../components/Icon.svelte';
+  import ProgressSubNav from '../../components/ProgressSubNav.svelte';
 
   let range = $state<14 | 30 | 90>(30);
   const landmarks = getDefaultLandmarks('intermediate');
@@ -94,18 +94,9 @@
 
 <div class="space-y-5">
   <header class="flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <a
-        href={resolve('/')}
-        class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
-        aria-label="Back"
-      >
-        <Icon name="chevron-left" size={18} />
-      </a>
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">Dashboard</h1>
-        <p class="text-xs text-[var(--text-muted)]">Weight, nutrition, training volume, PRs, and cardio.</p>
-      </div>
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Charts &amp; Trends</h1>
+      <p class="text-xs text-[var(--text-muted)]">Weight, nutrition, training volume, PRs, and cardio.</p>
     </div>
     <div class="inline-flex rounded-xl bg-[var(--bg-card)] p-0.5 border border-[var(--border)]">
       {#each ([14, 30, 90] as const) as r (r)}
@@ -121,6 +112,8 @@
       {/each}
     </div>
   </header>
+
+  <ProgressSubNav />
 
   <!-- Trend Weight -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-2">

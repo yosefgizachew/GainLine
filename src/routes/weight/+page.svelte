@@ -14,6 +14,7 @@ import {
 import { WeightEntrySchema } from '#lib/validation/schemas';
 import type { TrendChartPoint } from '../../components/charts/Chart.svelte';
 import Icon from '../../components/Icon.svelte';
+import ProgressSubNav from '../../components/ProgressSubNav.svelte';
 import SectionCsvSheet from '../../components/SectionCsvSheet.svelte';
 import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
 import SelectTrigger from '../../components/ui/SelectTrigger.svelte';
@@ -95,12 +96,7 @@ const recentLogs = $derived([...appState.activeWeights].reverse().slice(0, 14));
     </button>
   </header>
 
-  <nav aria-label="Progress sections" class="grid grid-cols-4 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1 text-[11px] font-semibold">
-    <a href={resolve('/weight')} class="min-h-[38px] rounded-xl flex items-center justify-center bg-[var(--accent)] text-[var(--accent-fg)]">Weight</a>
-    <a href={resolve('/checkin')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Check-in</a>
-    <a href={resolve('/cardio')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Cardio</a>
-    <a href={resolve('/dashboard')} class="min-h-[38px] rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)]">Charts</a>
-  </nav>
+  <ProgressSubNav />
 
   <!-- Summary stats -->
   <div class="grid grid-cols-3 gap-2.5">

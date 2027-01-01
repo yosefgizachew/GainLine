@@ -564,7 +564,7 @@ function handleGlobalSearchInput() {
         <input
           bind:value={globalSearch}
           oninput={handleGlobalSearchInput}
-          placeholder="Search 13,500+ USDA, Ethiopian & Open Food Facts..."
+          placeholder="Search USDA, Open Food Facts & custom foods..."
           class="flex-1 min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-sm outline-none focus:border-[var(--accent)]"
         />
         <div class="w-28 shrink-0">

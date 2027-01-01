@@ -16,7 +16,7 @@ const tabs: Array<{
   { href: '/lift', label: 'Workout', icon: 'flame', matchPrefixes: ['/lift', '/workout', '/training', '/exercises'] },
   { href: '/analytics', label: 'Analytics', icon: 'chart', matchPrefixes: ['/analytics'] },
   { href: '/weight', label: 'Progress', icon: 'checkin', matchPrefixes: ['/weight', '/checkin', '/cardio', '/dashboard'] },
-  { href: '/settings', label: 'Profile', icon: 'user', matchPrefixes: ['/settings', '/dev'] },
+  { href: '/settings', label: 'Profile', icon: 'user', matchPrefixes: ['/settings', '/feedback', '/dev'] },
 ];
 
 function isActive(tab: (typeof tabs)[number], pathname: string): boolean {

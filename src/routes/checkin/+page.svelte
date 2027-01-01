@@ -3,6 +3,7 @@ import { computeNutritionRanges } from '#lib/adaptive/ranges';
 import { appState } from '#lib/state/app.svelte';
 import { formatShortDate, formatWeightDelta } from '#lib/units/convert';
 import Icon from '../../components/Icon.svelte';
+import ProgressSubNav from '../../components/ProgressSubNav.svelte';
 
 let windowDays = $state(21);
 let appliedNow = $state(false);
@@ -42,6 +43,8 @@ async function applyUpdate() {
       </p>
     </div>
   </header>
+
+  <ProgressSubNav />
 
   <!-- Window selector -->
   <div class="grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-card)] p-1 border border-[var(--border)]">

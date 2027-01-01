@@ -10,6 +10,7 @@
   import { weeklyPlanState } from '#lib/state/weeklyPlan.svelte';
   import { formatShortDate, todayIso } from '#lib/units/convert';
   import Icon from '../../components/Icon.svelte';
+  import ProgressSubNav from '../../components/ProgressSubNav.svelte';
   import SectionCsvSheet, { type CsvSection } from '../../components/SectionCsvSheet.svelte';
   import DatePickerSheet from '../../components/ui/DatePickerSheet.svelte';
   import PickerSheet from '../../components/ui/PickerSheet.svelte';
@@ -135,18 +136,9 @@
 
 <div class="space-y-5">
   <header class="flex items-center justify-between gap-2.5">
-    <div class="flex items-center gap-2.5">
-      <a
-        href={resolve('/lift')}
-        class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)]"
-        aria-label="Back to Lift"
-      >
-        <Icon name="chevron-left" size={18} />
-      </a>
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">Activity &amp; Fitness</h1>
-        <p class="text-xs text-[var(--text-muted)]">Steps, cardio &amp; VO₂ max — never double-counted in adaptive TDEE.</p>
-      </div>
+    <div>
+      <h1 class="text-xl font-bold tracking-tight">Activity &amp; Fitness</h1>
+      <p class="text-xs text-[var(--text-muted)]">Steps, cardio &amp; VO₂ max — never double-counted in adaptive TDEE.</p>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
       <button
@@ -171,6 +163,8 @@
       </button>
     </div>
   </header>
+
+  <ProgressSubNav />
 
   {#if currentWeek}
     <div class="grid grid-cols-3 gap-2.5">

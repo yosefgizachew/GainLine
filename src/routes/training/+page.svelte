@@ -98,6 +98,7 @@
   let activeBlockEntry = $state<SavedBlockEntry | null>(null);
   let blockHistory = $state<SavedBlockEntry[]>([]);
   let showWizard = $state(false);
+  let confirmEndBlock = $state(false);
   let transitionContext = $state<{
     previousBlockName: string;
     previousMuscles: MuscleSlug[];
@@ -493,12 +494,42 @@
             </button>
             <button
               type="button"
-              onclick={() => void archiveActiveBlock(prog.doneSessions >= prog.totalSessions ? 'completed' : 'cancelled')}
+              onclick={() => {
+                if (prog.doneSessions >= prog.totalSessions) {
+                  void archiveActiveBlock('completed');
+                } else {
+                  confirmEndBlock = !confirmEndBlock;
+                }
+              }}
               class="btn-outline min-h-[42px] px-3 text-xs"
             >
               {prog.doneSessions >= prog.totalSessions ? 'Complete' : 'End Block'}
             </button>
           </div>
+          {#if confirmEndBlock}
+            <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-[var(--text)]">End this specialization block early?</span>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  onclick={() => (confirmEndBlock = false)}
+                  class="px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onclick={() => {
+                    confirmEndBlock = false;
+                    void archiveActiveBlock('cancelled');
+                  }}
+                  class="px-3 py-1.5 rounded-xl bg-[var(--danger)] text-white font-semibold cursor-pointer"
+                >
+                  Confirm End
+                </button>
+              </div>
+            </div>
+          {/if}
         </section>
       {/if}
 
