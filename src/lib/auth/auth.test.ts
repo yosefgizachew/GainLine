@@ -12,6 +12,7 @@ import {
   mapAuthErrorDetailed,
   parseOAuthCallbackParams,
   resolveOAuthCallbackUrl,
+  resolvePostOAuthDestination,
   resolveRouteGuard,
   validateSignupForm,
 } from './security';
@@ -375,5 +376,44 @@ describe('Auth security, error mapping, route guards & identity linking', () => 
         pathname: '/',
       }).redirectTo,
     ).toBe('/onboarding');
+  });
+
+  it('routes fresh Google signups, existing users, and returning users to the right destination without localhost fallback in production', () => {
+    // Unknown/empty origin must fall back to production domain, never localhost
+    expect(resolveOAuthCallbackUrl('')).toBe('https://trackfuel-fit.vercel.app/auth/callback');
+
+    // Fresh Google signup without onboarding draft -> /onboarding
+    expect(
+      resolvePostOAuthDestination({
+        attachedDraft: false,
+        onboardingCompleted: false,
+        targetNext: '/',
+      }),
+    ).toBe('/onboarding');
+
+    // Fresh Google signup with attached onboarding draft -> /
+    expect(
+      resolvePostOAuthDestination({
+        attachedDraft: true,
+        onboardingCompleted: false,
+        targetNext: '/workout',
+      }),
+    ).toBe('/');
+
+    // Existing/returning user (onboarding_completed=true) -> targetNext or /
+    expect(
+      resolvePostOAuthDestination({
+        attachedDraft: false,
+        onboardingCompleted: true,
+        targetNext: '/',
+      }),
+    ).toBe('/');
+    expect(
+      resolvePostOAuthDestination({
+        attachedDraft: false,
+        onboardingCompleted: true,
+        targetNext: '/workout/routines',
+      }),
+    ).toBe('/workout/routines');
   });
 });

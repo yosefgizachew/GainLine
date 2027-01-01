@@ -8,6 +8,7 @@ import {
   isAllowedRedirectPath,
   mapAuthErrorDetailed,
   parseOAuthCallbackParams,
+  resolvePostOAuthDestination,
 } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
@@ -62,7 +63,7 @@ async function runCallback() {
           return;
         }
       }
-      await authState.init();
+      await authState.refreshSession();
     }
 
     // Strip one-time ?code= from URL so a page reload never re-attempts PKCE exchange
@@ -106,7 +107,11 @@ async function runCallback() {
     }
 
     const attached = await attachPendingOnboardingDraft();
-    const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
+    const dest = resolvePostOAuthDestination({
+      attachedDraft: attached,
+      onboardingCompleted: Boolean(appState.profile?.onboarding_completed),
+      targetNext,
+    });
     await goto(resolve(dest as '/'), { replaceState: true });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unexpected error while completing sign-in.';
@@ -141,7 +146,11 @@ async function confirmName(e: SubmitEvent) {
       await appState.updateProfile({ display_name: clean });
     }
     const attached = await attachPendingOnboardingDraft();
-    const dest = attached ? '/' : appState.profile?.onboarding_completed ? targetNext : '/onboarding';
+    const dest = resolvePostOAuthDestination({
+      attachedDraft: attached,
+      onboardingCompleted: Boolean(appState.profile?.onboarding_completed),
+      targetNext,
+    });
     await goto(resolve(dest as '/'), { replaceState: true });
   } finally {
     savingName = false;

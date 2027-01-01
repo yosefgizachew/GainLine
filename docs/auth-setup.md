@@ -31,10 +31,8 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` in `.env` for the client; it is used **
      - `http://127.0.0.1:4173/auth/callback`
      - `http://localhost:5173/auth/reset-password`
      - `http://127.0.0.1:4173/auth/reset-password`
-     - `https://<your-production-domain>/auth/callback`
-     - `https://<your-production-domain>/auth/reset-password`
-     - `https://*-*.vercel.app/auth/callback`
-     - `https://*-*.vercel.app/auth/reset-password`
+     - `https://trackfuel-fit.vercel.app/auth/callback`
+     - `https://trackfuel-fit.vercel.app/auth/reset-password`
 2. **Authentication → Providers → Google**:
    - Enable Google, paste **Client ID** and **Client Secret**.
 3. **Authentication → Settings**:

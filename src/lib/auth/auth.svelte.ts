@@ -35,8 +35,8 @@ function mapSupabaseUser(u: User, aal: 'aal1' | 'aal2' = 'aal1'): AuthUser {
 }
 
 function callbackUrl(nextPath = '/'): string {
-  if (typeof window === 'undefined') return '';
   const safeNext = isAllowedRedirectPath(nextPath);
+  if (typeof window === 'undefined') return resolveOAuthCallbackUrl('');
   try {
     sessionStorage.setItem('gainline_auth_next', safeNext);
   } catch {
@@ -207,6 +207,16 @@ class AuthState {
     return aal;
   }
 
+  async refreshSession(): Promise<void> {
+    const supabase = getSupabase();
+    if (!supabase) return;
+    const { data, error } = await supabase.auth.getSession();
+    if (!error && data.session?.user) {
+      this.user = mapSupabaseUser(data.session.user);
+      void this.refreshAal();
+    }
+  }
+
   async signInWithEmail(email: string, password: string, captchaToken?: string): Promise<AuthResult> {
     this.lastErrorCode = null;
     const res = await emailPasswordProvider.signIn({ email, password, captchaToken });
@@ -318,7 +328,9 @@ class AuthState {
     const supabase = getSupabase();
     if (!supabase) return { error: 'Cloud auth is not configured yet.' };
     const redirectTo =
-      typeof window !== 'undefined' ? `${window.location.origin}/auth/reset-password` : undefined;
+      typeof window !== 'undefined'
+        ? resolveOAuthCallbackUrl(window.location.origin).replace(/\/auth\/callback$/, '/auth/reset-password')
+        : undefined;
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo,
       captchaToken,

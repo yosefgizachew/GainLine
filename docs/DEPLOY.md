@@ -16,12 +16,10 @@ git push -u origin main
 
 ## 3. Configure Supabase URLs
 In **Supabase Dashboard → Authentication → URL Configuration**:
-- **Site URL:** `https://your-app.vercel.app`
+- **Site URL:** `https://trackfuel-fit.vercel.app`
 - **Redirect URLs** (add all of these):
-  - `https://your-app.vercel.app/auth/callback`
-  - `https://your-app.vercel.app/auth/reset-password`
-  - `https://*-*.vercel.app/auth/callback` (Vercel preview deployments)
-  - `https://*-*.vercel.app/auth/reset-password`
+  - `https://trackfuel-fit.vercel.app/auth/callback`
+  - `https://trackfuel-fit.vercel.app/auth/reset-password`
   - `http://localhost:5173/auth/callback` (local dev)
 
 ## 4. Apply Pending Migrations to Hosted Supabase

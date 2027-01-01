@@ -341,6 +341,16 @@ export function resolveRouteGuard(opts: {
   return { redirectTo: null };
 }
 
+export function resolvePostOAuthDestination(opts: {
+  attachedDraft: boolean;
+  onboardingCompleted: boolean;
+  targetNext: string;
+}): string {
+  if (opts.attachedDraft) return '/';
+  if (opts.onboardingCompleted) return isAllowedRedirectPath(opts.targetNext);
+  return '/onboarding';
+}
+
 export class ClientRateLimiter {
   private timestamps: number[] = [];
   constructor(
