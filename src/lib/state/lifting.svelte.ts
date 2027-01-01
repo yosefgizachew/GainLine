@@ -1,7 +1,13 @@
 import { authState } from '#lib/auth/auth.svelte';
 import { assertAuthenticatedUserId } from '#lib/auth/security';
-import { idbGet, idbPut } from '#lib/db/idb';
-import { queueLocalWrite } from '#lib/db/sync';
+import { idbGet, idbGetAll, idbPut } from '#lib/db/idb';
+import {
+  getOutboxCount,
+  getPendingOutboxItems,
+  queueLocalBatch,
+  syncWithSupabase,
+} from '#lib/db/sync';
+import type { SyncTable } from '#lib/db/types';
 import {
   BUILTIN_EXERCISES,
   canonicalKey,
@@ -56,6 +62,27 @@ interface LiftingBlob {
 
 const META_KEY = 'lifting_data_v1';
 
+export type WorkoutSyncStatus = 'Saved locally' | 'Syncing' | 'Synced' | 'Sync failed';
+
+function metaKeyForUser(userId?: string | null): string {
+  return userId ? `${META_KEY}:${userId}` : META_KEY;
+}
+
+function mergeRecordsByIdLww<T extends { id: string; updated_at: string }>(
+  primary: T[],
+  secondary: T[],
+): T[] {
+  const map = new Map<string, T>();
+  for (const item of primary) map.set(item.id, item);
+  for (const item of secondary) {
+    const cur = map.get(item.id);
+    if (!cur || new Date(item.updated_at).getTime() >= new Date(cur.updated_at).getTime()) {
+      map.set(item.id, item);
+    }
+  }
+  return [...map.values()];
+}
+
 function emptyBlob(): LiftingBlob {
   return {
     workouts: [],
@@ -85,6 +112,14 @@ function emptyBlob(): LiftingBlob {
 class LiftingState {
   loaded = $state(false);
   loadError = $state<string | null>(null);
+  syncStatus = $state<WorkoutSyncStatus>('Synced');
+  syncError = $state<string | null>(null);
+  pendingWorkoutIds = $state<Set<string>>(new Set());
+  syncingWorkoutIds = $state<Set<string>>(new Set());
+  failedWorkoutIds = $state<Set<string>>(new Set());
+  private syncPromise: Promise<void> | null = null;
+  private syncNeedsFollowup = false;
+  private loadedUserId: string | null = null;
   workouts = $state<WorkoutRecord[]>([]);
   workoutExercises = $state<WorkoutExerciseRecord[]>([]);
   sets = $state<WorkoutSetRecord[]>([]);
@@ -151,31 +186,91 @@ class LiftingState {
     this.activeWorkoutId ? (this.workouts.find((w) => w.id === this.activeWorkoutId) ?? null) : null,
   );
 
+  getWorkoutSyncStatus(workoutId: string): WorkoutSyncStatus {
+    if (this.syncingWorkoutIds.has(workoutId)) return 'Syncing';
+    if (this.failedWorkoutIds.has(workoutId)) return 'Sync failed';
+    if (this.pendingWorkoutIds.has(workoutId)) return 'Saved locally';
+    return 'Synced';
+  }
+
+  private async refreshPendingWorkoutIds(userId?: string | null): Promise<Set<string>> {
+    const items = await getPendingOutboxItems(userId ?? undefined);
+    const pending = new Set<string>();
+    for (const item of items) {
+      if (item.table === 'workouts') {
+        pending.add(item.recordId);
+      } else if (item.table === 'workout_exercises' || item.table === 'sets') {
+        const wid = item.payload?.workout_id;
+        if (typeof wid === 'string' && wid) pending.add(wid);
+      }
+    }
+    this.pendingWorkoutIds = pending;
+    return pending;
+  }
+
+  resetSessionState(): void {
+    this.stopRestTimer();
+    this.workouts = [];
+    this.workoutExercises = [];
+    this.sets = [];
+    this.routines = [];
+    this.customExercises = [];
+    this.activeWorkoutId = null;
+    this.loaded = false;
+    this.loadedUserId = null;
+    this.loadError = null;
+    this.syncStatus = 'Synced';
+    this.syncError = null;
+    this.pendingWorkoutIds = new Set();
+    this.syncingWorkoutIds = new Set();
+    this.failedWorkoutIds = new Set();
+  }
+
   readonly weeklyHardSets = $derived<Record<MuscleSlug, number>>(
     computeWeeklyHardSetsByMuscle(this.sets, this.exerciseById, todayIso()),
   );
 
   async retryLoad(): Promise<void> {
     this.loaded = false;
+    this.loadedUserId = null;
     this.loadError = null;
     await this.ensureLoaded();
   }
 
   async ensureLoaded(): Promise<void> {
-    if (this.loaded) return;
+    const userId = authState.user?.id ?? null;
+    if (this.loaded && this.loadedUserId === userId) return;
+    if (this.loaded && this.loadedUserId !== userId) {
+      this.resetSessionState();
+    }
     try {
       this.loadError = null;
-      const row = await idbGet<{ key: string; value: LiftingBlob }>('meta', META_KEY);
-      const data = row?.value ?? emptyBlob();
+      const [userRow, legacyRow, idbWorkouts, idbWes, idbSets] = await Promise.all([
+        idbGet<{ key: string; value: LiftingBlob }>('meta', metaKeyForUser(userId)),
+        userId ? idbGet<{ key: string; value: LiftingBlob }>('meta', META_KEY) : Promise.resolve(null),
+        idbGetAll<WorkoutRecord>('workouts'),
+        idbGetAll<WorkoutExerciseRecord>('workout_exercises'),
+        idbGetAll<WorkoutSetRecord>('sets'),
+      ]);
+      const data = userRow?.value ?? emptyBlob();
+      const legacy = legacyRow?.value ?? null;
       const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
       const notExpired = (deletedAt: string | null) =>
         !deletedAt || new Date(deletedAt).getTime() >= cutoffMs;
+      const own = <T extends { user_id: string | null }>(arr: T[]): T[] =>
+        userId ? arr.filter((r) => r.user_id === userId) : arr;
 
-      this.workouts = (data.workouts ?? []).filter((w) => notExpired(w.deleted_at));
-      this.workoutExercises = data.workoutExercises ?? [];
-      this.sets = data.sets ?? [];
-      this.routines = (data.routines ?? []).filter((r) => notExpired(r.deleted_at));
-      this.customExercises = data.customExercises ?? [];
+      const metaWorkouts = own(userRow ? (data.workouts ?? []) : (legacy?.workouts ?? []));
+      const metaWes = own(userRow ? (data.workoutExercises ?? []) : (legacy?.workoutExercises ?? []));
+      const metaSets = own(userRow ? (data.sets ?? []) : (legacy?.sets ?? []));
+
+      this.workouts = mergeRecordsByIdLww(metaWorkouts, own(idbWorkouts)).filter((w) =>
+        notExpired(w.deleted_at),
+      );
+      this.workoutExercises = mergeRecordsByIdLww(metaWes, own(idbWes));
+      this.sets = mergeRecordsByIdLww(metaSets, own(idbSets));
+      this.routines = own(data.routines ?? legacy?.routines ?? []).filter((r) => notExpired(r.deleted_at));
+      this.customExercises = own(data.customExercises ?? legacy?.customExercises ?? []);
       this.favoriteExerciseIds = data.favoriteExerciseIds ?? [];
       this.myEquipment = data.myEquipment ?? [];
       this.recentExerciseIds = data.recentExerciseIds ?? [];
@@ -195,14 +290,19 @@ class LiftingState {
 
       const openWorkout = this.workouts.find((w) => !w.deleted_at && !w.completed_at);
       this.activeWorkoutId = openWorkout?.id ?? null;
+      const pending = await this.refreshPendingWorkoutIds(userId);
+      if (pending.size > 0) {
+        this.syncStatus = 'Saved locally';
+      }
       this.loaded = true;
+      this.loadedUserId = userId;
     } catch (err) {
       this.loadError = err instanceof Error ? err.message : 'Failed to load workout data.';
     }
   }
 
-  private async persist(): Promise<void> {
-    const blob: LiftingBlob = {
+  private buildBlob(): LiftingBlob {
+    return {
       workouts: $state.snapshot(this.workouts),
       workoutExercises: $state.snapshot(this.workoutExercises),
       sets: $state.snapshot(this.sets),
@@ -225,7 +325,69 @@ class LiftingState {
       defaultRestSeconds: this.defaultRestSeconds,
       autoStartRest: this.autoStartRest,
     };
-    await idbPut('meta', { key: META_KEY, value: blob });
+  }
+
+  private resolveTargetUserId(): string | null {
+    const activeUid = authState.user?.id ?? null;
+    if (this.loadedUserId && activeUid && this.loadedUserId !== activeUid) {
+      throw new Error('Active account changed before saving; refusing cross-account write.');
+    }
+    return this.loadedUserId ?? activeUid;
+  }
+
+  private async persist(): Promise<void> {
+    const targetUid = this.resolveTargetUserId();
+    await idbPut('meta', { key: metaKeyForUser(targetUid), value: this.buildBlob() });
+  }
+
+  /**
+   * Single unified persistence path for all workout, workout_exercise, and set mutations.
+   * Atomically writes affected records, their outbox entries (for cloud users), and metadata
+   * in one IndexedDB transaction.
+   */
+  private async commitLiftingMutation(opts?: {
+    workouts?: WorkoutRecord[];
+    workoutExercises?: WorkoutExerciseRecord[];
+    sets?: WorkoutSetRecord[];
+    sync?: boolean;
+  }): Promise<void> {
+    const targetUid = this.resolveTargetUserId();
+    const isCloud = Boolean(authState.user && !authState.user.isLocalOnly);
+    const batch: Array<{ table: SyncTable; record: Record<string, unknown> }> = [];
+    for (const w of opts?.workouts ?? []) {
+      batch.push({ table: 'workouts', record: $state.snapshot(w) as Record<string, unknown> });
+    }
+    for (const we of opts?.workoutExercises ?? []) {
+      batch.push({ table: 'workout_exercises', record: $state.snapshot(we) as Record<string, unknown> });
+    }
+    for (const s of opts?.sets ?? []) {
+      batch.push({ table: 'sets', record: $state.snapshot(s) as Record<string, unknown> });
+    }
+
+    await queueLocalBatch(batch, isCloud, {
+      key: metaKeyForUser(targetUid),
+      value: this.buildBlob(),
+    });
+
+    if (isCloud) {
+      const touchedWorkoutIds = new Set<string>();
+      for (const w of opts?.workouts ?? []) touchedWorkoutIds.add(w.id);
+      for (const we of opts?.workoutExercises ?? []) touchedWorkoutIds.add(we.workout_id);
+      for (const s of opts?.sets ?? []) touchedWorkoutIds.add(s.workout_id);
+      if (touchedWorkoutIds.size > 0) {
+        this.pendingWorkoutIds = new Set([...this.pendingWorkoutIds, ...touchedWorkoutIds]);
+        const nextFailed = new Set(this.failedWorkoutIds);
+        for (const wid of touchedWorkoutIds) nextFailed.delete(wid);
+        this.failedWorkoutIds = nextFailed;
+        if (this.syncStatus !== 'Syncing') this.syncStatus = 'Saved locally';
+      }
+      appState.pendingOutbox = await getOutboxCount();
+      if (this.syncPromise) {
+        this.syncNeedsFollowup = true;
+      } else if (opts?.sync) {
+        void this.syncNow();
+      }
+    }
   }
 
   startRestTimer(seconds = this.defaultRestSeconds, setId: string | null = null): void {
@@ -374,13 +536,22 @@ class LiftingState {
 
     this.customExercises = keptCustom;
     this.userExerciseNames = nextNames;
+    const now = new Date().toISOString();
+    const touchedWes: WorkoutExerciseRecord[] = [];
     this.workoutExercises = this.workoutExercises.map((we) => {
       const nextId = remap.get(we.exercise_id);
-      return nextId ? { ...we, exercise_id: nextId } : we;
+      if (!nextId) return we;
+      const updated = { ...we, exercise_id: nextId, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
     });
+    const touchedSets: WorkoutSetRecord[] = [];
     this.sets = this.sets.map((s) => {
       const nextId = remap.get(s.exercise_id);
-      return nextId ? { ...s, exercise_id: nextId } : s;
+      if (!nextId) return s;
+      const updated = { ...s, exercise_id: nextId, updated_at: now };
+      touchedSets.push(updated);
+      return updated;
     });
     this.routines = this.routines.map((r) => ({
       ...r,
@@ -390,7 +561,7 @@ class LiftingState {
       }),
     }));
 
-    await this.persist();
+    await this.commitLiftingMutation({ workoutExercises: touchedWes, sets: touchedSets });
     return remap.size;
   }
 
@@ -478,7 +649,11 @@ class LiftingState {
       }
     }
 
-    await this.persist();
+    await this.commitLiftingMutation({
+      workouts: [workout],
+      workoutExercises: this.workoutExercises.filter((we) => we.workout_id === workout.id),
+      sets: this.sets.filter((s) => s.workout_id === workout.id),
+    });
     return workout;
   }
 
@@ -515,7 +690,11 @@ class LiftingState {
         });
       }
     }
-    await this.persist();
+    await this.commitLiftingMutation({
+      workouts: [w],
+      workoutExercises: this.workoutExercises.filter((we) => we.workout_id === w.id),
+      sets: this.sets.filter((s) => s.workout_id === w.id),
+    });
     return w;
   }
 
@@ -525,18 +704,21 @@ class LiftingState {
   ): Promise<void> {
     await this.ensureLoaded();
     const now = new Date().toISOString();
-    this.workouts = this.workouts.map((w) =>
-      w.id === workoutId
-        ? {
-            ...w,
-            name: patch.name !== undefined ? patch.name : w.name,
-            started_at: patch.started_at !== undefined ? patch.started_at : w.started_at,
-            notes: patch.notes !== undefined ? patch.notes : w.notes,
-            updated_at: now,
-          }
-        : w,
-    );
-    await this.persist();
+    let updatedWorkout: WorkoutRecord | null = null;
+    this.workouts = this.workouts.map((w) => {
+      if (w.id !== workoutId) return w;
+      updatedWorkout = {
+        ...w,
+        name: patch.name !== undefined ? patch.name : w.name,
+        started_at: patch.started_at !== undefined ? patch.started_at : w.started_at,
+        notes: patch.notes !== undefined ? patch.notes : w.notes,
+        updated_at: now,
+      };
+      return updatedWorkout;
+    });
+    await this.commitLiftingMutation({
+      workouts: updatedWorkout ? [updatedWorkout] : [],
+    });
   }
 
   async copyLastWorkout(): Promise<WorkoutRecord | null> {
@@ -573,7 +755,11 @@ class LiftingState {
         });
       }
     }
-    await this.persist();
+    await this.commitLiftingMutation({
+      workouts: [w],
+      workoutExercises: this.workoutExercises.filter((we) => we.workout_id === w.id),
+      sets: this.sets.filter((s) => s.workout_id === w.id),
+    });
     return w;
   }
 
@@ -645,7 +831,7 @@ class LiftingState {
     });
     this.sets = [...this.sets, ...newSets];
     this.recentExerciseIds = [exerciseId, ...this.recentExerciseIds.filter((x) => x !== exerciseId)].slice(0, 12);
-    await this.persist();
+    await this.commitLiftingMutation({ workoutExercises: [we], sets: newSets });
     return we;
   }
 
@@ -679,7 +865,7 @@ class LiftingState {
       deleted_at: null,
     };
     this.sets = [...this.sets, s];
-    await this.persist();
+    await this.commitLiftingMutation({ sets: [s] });
   }
 
   async updateSet(setId: string, patch: Partial<WorkoutSetRecord>): Promise<void> {
@@ -690,10 +876,7 @@ class LiftingState {
       updatedSet = { ...s, ...patch, updated_at: now };
       return updatedSet;
     });
-    await this.persist();
-    if (updatedSet && appState.isCloudUser) {
-      await queueLocalWrite('sets', $state.snapshot(updatedSet) as Record<string, unknown>, true);
-    }
+    await this.commitLiftingMutation({ sets: updatedSet ? [updatedSet] : [] });
   }
 
   async toggleSetComplete(setId: string): Promise<void> {
@@ -726,62 +909,116 @@ class LiftingState {
     reordered.splice(targetIdx, 0, moved);
     const orderMap = new Map(reordered.map((we, i) => [we.id, i]));
     const now = new Date().toISOString();
-    this.workoutExercises = this.workoutExercises.map((we) =>
-      orderMap.has(we.id) ? { ...we, sort_order: orderMap.get(we.id)!, updated_at: now } : we,
-    );
+    const touchedWes: WorkoutExerciseRecord[] = [];
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      if (!orderMap.has(we.id)) return we;
+      const updated = { ...we, sort_order: orderMap.get(we.id)!, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
+    });
     void getPlatform().haptics.impact('light');
-    await this.persist();
+    await this.commitLiftingMutation({ workoutExercises: touchedWes });
   }
 
   async reorderWorkoutExercises(workoutId: string, orderedIds: string[]): Promise<void> {
     const orderMap = new Map(orderedIds.map((id, i) => [id, i]));
     const now = new Date().toISOString();
-    this.workoutExercises = this.workoutExercises.map((we) =>
-      we.workout_id === workoutId && orderMap.has(we.id)
-        ? { ...we, sort_order: orderMap.get(we.id)!, updated_at: now }
-        : we,
-    );
+    const touchedWes: WorkoutExerciseRecord[] = [];
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      if (we.workout_id !== workoutId || !orderMap.has(we.id)) return we;
+      const updated = { ...we, sort_order: orderMap.get(we.id)!, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
+    });
     void getPlatform().haptics.impact('light');
-    await this.persist();
+    await this.commitLiftingMutation({ workoutExercises: touchedWes });
   }
 
   async removeWorkoutExercise(workoutExerciseId: string): Promise<void> {
     const now = new Date().toISOString();
-    this.workoutExercises = this.workoutExercises.map((we) =>
-      we.id === workoutExerciseId ? { ...we, deleted_at: now, updated_at: now } : we,
-    );
-    this.sets = this.sets.map((s) =>
-      s.workout_exercise_id === workoutExerciseId ? { ...s, deleted_at: now, updated_at: now } : s,
-    );
-    await this.persist();
+    const touchedWes: WorkoutExerciseRecord[] = [];
+    const touchedSets: WorkoutSetRecord[] = [];
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      if (we.id !== workoutExerciseId) return we;
+      const updated = { ...we, deleted_at: now, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
+    });
+    this.sets = this.sets.map((s) => {
+      if (s.workout_exercise_id !== workoutExerciseId) return s;
+      const updated = { ...s, deleted_at: now, updated_at: now };
+      touchedSets.push(updated);
+      return updated;
+    });
+    await this.commitLiftingMutation({ workoutExercises: touchedWes, sets: touchedSets });
   }
 
   async deleteWorkouts(workoutIds: string[]): Promise<void> {
     const idSet = new Set(workoutIds);
     const now = new Date().toISOString();
-    this.workouts = this.workouts.map((w) =>
-      idSet.has(w.id) ? { ...w, deleted_at: now, updated_at: now } : w,
-    );
-    this.sets = this.sets.map((s) =>
-      idSet.has(s.workout_id) ? { ...s, deleted_at: now, updated_at: now } : s,
-    );
+    const touchedWorkouts: WorkoutRecord[] = [];
+    const touchedWes: WorkoutExerciseRecord[] = [];
+    const touchedSets: WorkoutSetRecord[] = [];
+    this.workouts = this.workouts.map((w) => {
+      if (!idSet.has(w.id)) return w;
+      const updated = { ...w, deleted_at: now, updated_at: now };
+      touchedWorkouts.push(updated);
+      return updated;
+    });
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      if (!idSet.has(we.workout_id)) return we;
+      const updated = { ...we, deleted_at: now, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
+    });
+    this.sets = this.sets.map((s) => {
+      if (!idSet.has(s.workout_id)) return s;
+      const updated = { ...s, deleted_at: now, updated_at: now };
+      touchedSets.push(updated);
+      return updated;
+    });
     if (this.activeWorkoutId && idSet.has(this.activeWorkoutId)) {
       this.activeWorkoutId = null;
       this.stopRestTimer();
     }
-    await this.persist();
+    await this.commitLiftingMutation({
+      workouts: touchedWorkouts,
+      workoutExercises: touchedWes,
+      sets: touchedSets,
+      sync: true,
+    });
   }
 
   async restoreWorkouts(workoutIds: string[]): Promise<void> {
     const idSet = new Set(workoutIds);
     const now = new Date().toISOString();
-    this.workouts = this.workouts.map((w) =>
-      idSet.has(w.id) ? { ...w, deleted_at: null, updated_at: now } : w,
-    );
-    this.sets = this.sets.map((s) =>
-      idSet.has(s.workout_id) ? { ...s, deleted_at: null, updated_at: now } : s,
-    );
-    await this.persist();
+    const touchedWorkouts: WorkoutRecord[] = [];
+    const touchedWes: WorkoutExerciseRecord[] = [];
+    const touchedSets: WorkoutSetRecord[] = [];
+    this.workouts = this.workouts.map((w) => {
+      if (!idSet.has(w.id)) return w;
+      const updated = { ...w, deleted_at: null, updated_at: now };
+      touchedWorkouts.push(updated);
+      return updated;
+    });
+    this.workoutExercises = this.workoutExercises.map((we) => {
+      if (!idSet.has(we.workout_id)) return we;
+      const updated = { ...we, deleted_at: null, updated_at: now };
+      touchedWes.push(updated);
+      return updated;
+    });
+    this.sets = this.sets.map((s) => {
+      if (!idSet.has(s.workout_id)) return s;
+      const updated = { ...s, deleted_at: null, updated_at: now };
+      touchedSets.push(updated);
+      return updated;
+    });
+    await this.commitLiftingMutation({
+      workouts: touchedWorkouts,
+      workoutExercises: touchedWes,
+      sets: touchedSets,
+      sync: true,
+    });
   }
 
   getNextTargetForExercise(exerciseId: string): LoadSuggestion | null {
@@ -852,11 +1089,102 @@ class LiftingState {
     }
     this.stopRestTimer();
     void getPlatform().haptics.impact('success');
-    await this.persist();
-    appState.toast('Workout saved!', 'success');
+
+    const workout = this.workouts.find((w) => w.id === workoutId);
+    const exercises = this.workoutExercises.filter((we) => we.workout_id === workoutId);
+    const workoutSets = this.sets.filter((s) => s.workout_id === workoutId);
+
+    await this.commitLiftingMutation({
+      workouts: workout ? [workout] : [],
+      workoutExercises: exercises,
+      sets: workoutSets,
+      sync: false,
+    });
+
+    // 2. Immediately confirm local save regardless of network status
+    appState.toast('Workout saved locally', 'success');
     void import('#lib/state/analytics.svelte').then(({ analyticsState }) =>
       analyticsState.refreshWeeklyReports(),
     );
+
+    // 3. Upload to Supabase in the background (non-blocking)
+    if (authState.user && !authState.user.isLocalOnly) {
+      void this.syncNow();
+    }
+  }
+
+  async syncNow(): Promise<void> {
+    const userId = authState.user?.id;
+    if (!userId || authState.user?.isLocalOnly) return;
+    if (this.syncPromise) {
+      this.syncNeedsFollowup = true;
+      return this.syncPromise;
+    }
+
+    this.syncPromise = (async () => {
+      try {
+        do {
+          this.syncNeedsFollowup = false;
+          const pendingBefore = await this.refreshPendingWorkoutIds(userId);
+          this.syncingWorkoutIds = new Set(pendingBefore);
+          if (pendingBefore.size > 0) {
+            this.syncStatus = 'Syncing';
+            this.syncError = null;
+          }
+
+          const res = await syncWithSupabase(userId);
+          appState.pendingOutbox = await getOutboxCount();
+
+          // Reconcile local state with IDB (which now holds any newer pulled remote records
+          // without overwriting pending outbox items)
+          if (res.pulled > 0) {
+            const [idbWorkouts, idbWes, idbSets] = await Promise.all([
+              idbGetAll<WorkoutRecord>('workouts'),
+              idbGetAll<WorkoutExerciseRecord>('workout_exercises'),
+              idbGetAll<WorkoutSetRecord>('sets'),
+            ]);
+            const cutoffMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+            const notExpired = (deletedAt: string | null) =>
+              !deletedAt || new Date(deletedAt).getTime() >= cutoffMs;
+            this.workouts = mergeRecordsByIdLww(
+              this.workouts,
+              idbWorkouts.filter((w) => w.user_id === userId),
+            ).filter((w) => notExpired(w.deleted_at));
+            this.workoutExercises = mergeRecordsByIdLww(
+              this.workoutExercises,
+              idbWes.filter((we) => we.user_id === userId),
+            );
+            this.sets = mergeRecordsByIdLww(
+              this.sets,
+              idbSets.filter((s) => s.user_id === userId),
+            );
+            await this.persist();
+          }
+
+          const pendingAfter = await this.refreshPendingWorkoutIds(userId);
+          this.syncingWorkoutIds = new Set();
+
+          if (res.error === 'offline') {
+            this.syncError = null;
+            this.failedWorkoutIds = new Set();
+            this.syncStatus = pendingAfter.size > 0 ? 'Saved locally' : 'Synced';
+          } else if (res.error) {
+            this.syncError = res.error;
+            this.failedWorkoutIds = new Set(pendingAfter);
+            this.syncStatus = pendingAfter.size > 0 ? 'Sync failed' : 'Synced';
+          } else {
+            this.syncError = null;
+            this.failedWorkoutIds = new Set();
+            this.syncStatus = pendingAfter.size > 0 ? 'Saved locally' : 'Synced';
+          }
+        } while (this.syncNeedsFollowup);
+      } finally {
+        this.syncingWorkoutIds = new Set();
+        this.syncPromise = null;
+      }
+    })();
+
+    return this.syncPromise;
   }
 
   async saveRoutineFromWorkout(workoutId: string, name: string): Promise<void> {
@@ -999,7 +1327,12 @@ class LiftingState {
     this.workouts = [...workouts, ...this.workouts];
     this.workoutExercises = [...workoutExercises, ...this.workoutExercises];
     this.sets = [...sets, ...this.sets];
-    await this.persist();
+    await this.commitLiftingMutation({
+      workouts,
+      workoutExercises,
+      sets,
+      sync: true,
+    });
   }
 }
 

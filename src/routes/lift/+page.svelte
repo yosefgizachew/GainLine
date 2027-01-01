@@ -767,8 +767,33 @@
     </section>
 
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
-      <div class="px-4 py-3 border-b border-[var(--border)]/70 flex items-center justify-between">
-        <h2 class="text-sm font-semibold">Recent workouts</h2>
+      <div class="px-4 py-3 border-b border-[var(--border)]/70 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h2 class="text-sm font-semibold">Recent workouts</h2>
+          {#if liftingState.completedWorkouts.length > 0}
+            {@const overallStatus = liftingState.syncStatus}
+            <span
+              class="rounded-full px-2 py-0.5 text-[10px] font-semibold {overallStatus === 'Synced'
+                ? 'bg-emerald-500/15 text-emerald-400'
+                : overallStatus === 'Syncing'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : overallStatus === 'Sync failed'
+                    ? 'bg-rose-500/15 text-rose-400'
+                    : 'bg-amber-500/15 text-amber-400'}"
+            >
+              {overallStatus}
+            </span>
+            {#if overallStatus === 'Sync failed' || overallStatus === 'Saved locally'}
+              <button
+                type="button"
+                onclick={() => void liftingState.syncNow()}
+                class="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Retry
+              </button>
+            {/if}
+          {/if}
+        </div>
         {#if liftingState.completedWorkouts.length > 0}
           <div class="flex items-center gap-2">
             {#if bulkSelectMode && bulkDeleteIds.length > 0}

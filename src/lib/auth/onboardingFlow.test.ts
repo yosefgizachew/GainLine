@@ -23,10 +23,35 @@ vi.mock('#lib/db/idb', () => ({
     const keyPath = store === 'profiles' ? 'user_id' : store === 'meta' ? 'key' : 'id';
     getStore(store).set(String(value[keyPath]), value);
   },
+  idbPutMany: async (store: string, values: Record<string, unknown>[]) => {
+    const keyPath = store === 'profiles' ? 'user_id' : store === 'meta' ? 'key' : 'id';
+    for (const value of values) {
+      getStore(store).set(String(value[keyPath]), value);
+    }
+  },
+  idbPutBatchAtomic: async (ops: Array<{ store: string; value: Record<string, unknown> }>) => {
+    for (const op of ops) {
+      const keyPath = op.store === 'profiles' ? 'user_id' : op.store === 'meta' ? 'key' : 'id';
+      getStore(op.store).set(String(op.value[keyPath]), op.value);
+    }
+  },
   idbDelete: async (store: string, key: string) => {
     getStore(store).delete(key);
   },
+  idbDeleteOutboxIfUnchanged: async (expected: { id: string; updatedAt: string; payload: unknown }) => {
+    const cur = getStore('outbox').get(expected.id) as
+      | { updatedAt: string; payload: unknown }
+      | undefined;
+    if (cur && cur.updatedAt === expected.updatedAt && JSON.stringify(cur.payload) === JSON.stringify(expected.payload)) {
+      getStore('outbox').delete(expected.id);
+      return true;
+    }
+    return false;
+  },
   idbClearAll: async () => {
+    idbStores.clear();
+  },
+  idbClearSyncedCache: async () => {
     idbStores.clear();
   },
   enqueueOutbox: async (item: Record<string, unknown>) => {

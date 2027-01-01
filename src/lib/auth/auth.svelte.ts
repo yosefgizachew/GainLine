@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { APP_NAME } from '#lib/brand';
-import { idbClearAll } from '#lib/db/idb';
+import { idbClearAll, idbClearSyncedCache } from '#lib/db/idb';
 import { getSupabase, isSupabaseConfigured, supabaseConfigStatus } from '#lib/db/supabase';
 import type { AuthIdentitySummary, AuthProvider, AuthProviderId, AuthResult, AuthUser } from './providers';
 import {
@@ -498,6 +498,7 @@ class AuthState {
 
   async signOut(scope: 'local' | 'others' | 'global' = 'local'): Promise<void> {
     const supabase = getSupabase();
+    const prevUserId = this.user?.id;
     if (scope !== 'others' && this.user && !this.user.isLocalOnly) {
       try {
         const { syncWithSupabase } = await import('#lib/db/sync');
@@ -506,20 +507,22 @@ class AuthState {
           new Promise((resolve) => setTimeout(resolve, 2500)),
         ]);
       } catch {
-        // Best-effort flush before clearing local cache
+        // Best-effort flush before clearing synced cache
       }
     }
     if (supabase) await supabase.auth.signOut({ scope });
     if (scope !== 'others') {
-      await idbClearAll();
+      await idbClearSyncedCache(prevUserId);
       this.user = null;
       try {
         const { appState } = await import('#lib/state/app.svelte');
         appState.resetSessionState();
+        const { liftingState } = await import('#lib/state/lifting.svelte');
+        liftingState.resetSessionState();
         const { analyticsState } = await import('#lib/state/analytics.svelte');
         analyticsState.reset();
       } catch {
-        // Ignore if appState/analyticsState not loaded
+        // Ignore if states not loaded
       }
     }
   }

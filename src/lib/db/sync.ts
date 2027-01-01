@@ -1,5 +1,12 @@
 import { assertAuthenticatedUserId } from '#lib/auth/security';
-import { enqueueOutbox, idbDelete, idbGet, idbGetAll, idbPut } from './idb';
+import {
+  enqueueOutbox,
+  idbDeleteOutboxIfUnchanged,
+  idbGet,
+  idbGetAll,
+  idbPut,
+  idbPutBatchAtomic,
+} from './idb';
 import { getSupabase } from './supabase';
 import type { OutboxItem, SyncTable } from './types';
 
@@ -11,7 +18,25 @@ const SYNC_TABLES: SyncTable[] = [
   'saved_meals',
   'weekly_checkins',
   'body_measurements',
+  'workouts',
+  'workout_exercises',
+  'sets',
 ];
+
+const TABLE_PUSH_PRIORITY: Record<SyncTable, number> = {
+  profiles: 0,
+  workouts: 1,
+  workout_exercises: 2,
+  sets: 3,
+  weight_logs: 4,
+  food_logs: 4,
+  custom_foods: 4,
+  saved_meals: 4,
+  weekly_checkins: 4,
+  body_measurements: 4,
+};
+
+const inFlightSyncByUser = new Map<string, Promise<SyncResult>>();
 
 const OPTIONAL_SYNC_TABLES = new Set<SyncTable>(['body_measurements']);
 
@@ -53,6 +78,43 @@ export async function queueLocalWrite(
   await enqueueOutbox(outboxItem);
 }
 
+export async function queueLocalBatch(
+  entries: Array<{ table: SyncTable; record: Record<string, unknown> }>,
+  isCloudUser: boolean,
+  extraMeta?: { key: string; value: unknown },
+): Promise<void> {
+  if (entries.length === 0 && !extraMeta) return;
+  const ops: Array<{ store: SyncTable | 'outbox' | 'meta'; value: unknown }> = [];
+  for (const entry of entries) {
+    assertAuthenticatedUserId(entry.record.user_id as string | undefined);
+    ops.push({ store: entry.table, value: entry.record });
+    if (isCloudUser) {
+      const recordId = recordKey(entry.table, entry.record);
+      const outboxItem: OutboxItem = {
+        id: `${entry.table}:${recordId}`,
+        table: entry.table,
+        recordId,
+        payload: entry.record,
+        updatedAt: String(entry.record.updated_at ?? new Date().toISOString()),
+      };
+      ops.push({ store: 'outbox', value: outboxItem });
+    }
+  }
+  if (extraMeta) {
+    ops.push({ store: 'meta', value: extraMeta });
+  }
+  await idbPutBatchAtomic(ops);
+}
+
+export async function getPendingOutboxItems(userId?: string): Promise<OutboxItem[]> {
+  const outbox = await idbGetAll<OutboxItem>('outbox');
+  if (!userId) return outbox;
+  return outbox.filter((item) => {
+    const uid = item.payload?.user_id;
+    return uid === userId || (item.table === 'profiles' && item.recordId === userId);
+  });
+}
+
 export interface SyncResult {
   pushed: number;
   pulled: number;
@@ -78,7 +140,20 @@ function formatSyncError(raw: string): string {
  * 1) Push pending offline outbox entries using upsert (conflict on primary key).
  * 2) Pull rows updated since last sync cursor and merge with local cache via updated_at.
  */
-export async function syncWithSupabase(userId: string): Promise<SyncResult> {
+export function syncWithSupabase(userId: string): Promise<SyncResult> {
+  const existing = inFlightSyncByUser.get(userId);
+  if (existing) return existing;
+
+  const promise = runSyncWithSupabase(userId).finally(() => {
+    if (inFlightSyncByUser.get(userId) === promise) {
+      inFlightSyncByUser.delete(userId);
+    }
+  });
+  inFlightSyncByUser.set(userId, promise);
+  return promise;
+}
+
+async function runSyncWithSupabase(userId: string): Promise<SyncResult> {
   const supabase = getSupabase();
   if (!supabase) return { pushed: 0, pulled: 0, error: null };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -89,24 +164,45 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
   let pulled = 0;
 
   try {
-    // 1. Flush outbox
-    const outbox = await idbGetAll<OutboxItem>('outbox');
-    const sorted = [...outbox].sort(
-      (a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime(),
-    );
+    // 1. Flush outbox for this user in dependency order (workouts -> workout_exercises -> sets)
+    const userOutbox = await getPendingOutboxItems(userId);
+    const sorted = [...userOutbox].sort((a, b) => {
+      const pa = TABLE_PUSH_PRIORITY[a.table] ?? 99;
+      const pb = TABLE_PUSH_PRIORITY[b.table] ?? 99;
+      if (pa !== pb) return pa - pb;
+      return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+    });
 
     for (const item of sorted) {
       const conflictCol = item.table === 'profiles' ? 'user_id' : 'id';
-      const { error } = await supabase
+      let { error } = await supabase
         .from(item.table)
         .upsert(item.payload, { onConflict: conflictCol });
+
+      // If workouts.routine_id references a local-only routine not yet in cloud workout_routines,
+      // retry cloud upsert with routine_id=null while keeping routine_id intact locally.
+      if (
+        error &&
+        item.table === 'workouts' &&
+        item.payload.routine_id &&
+        (error.code === '23503' || error.message.toLowerCase().includes('routine_id'))
+      ) {
+        const retry = await supabase
+          .from(item.table)
+          .upsert({ ...item.payload, routine_id: null }, { onConflict: conflictCol });
+        error = retry.error;
+      }
+
       if (error) {
-        console.error(`[GainLine Sync] Push failed for ${item.table}:`, error.message);
+        console.error(`[TrackFuel Sync] Push failed for ${item.table}:`, error.message);
         return { pushed, pulled, error: formatSyncError(error.message) };
       }
-      await idbDelete('outbox', item.id);
+      await idbDeleteOutboxIfUnchanged(item);
       pushed += 1;
     }
+
+    // Track remaining pending outbox keys so remote pulls never overwrite newer unsynced local changes
+    const remainingPending = new Set((await getPendingOutboxItems(userId)).map((i) => i.id));
 
     // 2. Pull updates since cursor (scoped per user so account switches/re-logins never miss data)
     const cursorKey = `last_sync_at:${userId}`;
@@ -123,7 +219,7 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
         .gte('updated_at', since);
 
       if (error) {
-        console.error(`[GainLine Sync] Pull failed for ${table}:`, error.message);
+        console.error(`[TrackFuel Sync] Pull failed for ${table}:`, error.message);
         if (OPTIONAL_SYNC_TABLES.has(table) && isMissingTableError(error)) {
           optionalTableError = formatSyncError(error.message);
           continue;
@@ -133,6 +229,9 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
 
       for (const remote of (data ?? []) as Record<string, unknown>[]) {
         const key = recordKey(table, remote);
+        if (remainingPending.has(`${table}:${key}`)) {
+          continue;
+        }
         const local = await idbGet<Record<string, unknown>>(table, key);
         const remoteUpdated = String(remote.updated_at ?? '');
         const localUpdated = local ? String(local.updated_at ?? '') : undefined;
@@ -149,7 +248,7 @@ export async function syncWithSupabase(userId: string): Promise<SyncResult> {
     return { pushed, pulled, error: optionalTableError };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Sync failed';
-    console.error('[GainLine Sync] Exception:', msg);
+    console.error('[TrackFuel Sync] Exception:', msg);
     return {
       pushed,
       pulled,

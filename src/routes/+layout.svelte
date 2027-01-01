@@ -8,6 +8,7 @@ import { resolveRouteGuard } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { initPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
 import { checkAppUpdate, type UpdateCheckResult } from '#lib/update/versionCheck';
 import { goto, onNavigate } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -54,6 +55,7 @@ onMount(() => {
   const handleOnline = () => {
     appState.isOnline = true;
     void appState.syncNow();
+    void liftingState.syncNow();
   };
   const handleOffline = () => {
     appState.isOnline = false;
@@ -118,12 +120,14 @@ onMount(() => {
         }
       });
       await appState.loadFromCache();
+      await liftingState.ensureLoaded();
       if (authState.user && !authState.user.isLocalOnly) {
         if (!appState.profile?.onboarding_completed) {
           await appState.syncNow();
         } else {
           void appState.syncNow();
         }
+        void liftingState.syncNow();
       }
     } catch (err) {
       console.error('[GainLine Boot]', err);

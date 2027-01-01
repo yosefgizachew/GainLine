@@ -510,11 +510,25 @@ let showCalendar = $state(false);
                 <a href={resolve('/workout/history/[id]', { id: c.workout.id })} class="min-w-0 flex-1 space-y-1">
                   <div class="flex items-center justify-between gap-2">
                     <p class="text-sm font-bold truncate">{c.workout.name}</p>
-                    {#if c.prCount > 0}
-                      <span class="rounded-full bg-[var(--accent-soft)] text-[var(--accent)] px-2 py-0.5 text-[10px] font-bold shrink-0">
-                        {c.prCount} PR{c.prCount > 1 ? 's' : ''}
-                      </span>
-                    {/if}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      {#if liftingState.getWorkoutSyncStatus(c.workout.id) !== 'Synced'}
+                        {@const wSync = liftingState.getWorkoutSyncStatus(c.workout.id)}
+                        <span
+                          class="rounded-full px-2 py-0.5 text-[10px] font-semibold {wSync === 'Syncing'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : wSync === 'Sync failed'
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : 'bg-amber-500/15 text-amber-400'}"
+                        >
+                          {wSync}
+                        </span>
+                      {/if}
+                      {#if c.prCount > 0}
+                        <span class="rounded-full bg-[var(--accent-soft)] text-[var(--accent)] px-2 py-0.5 text-[10px] font-bold">
+                          {c.prCount} PR{c.prCount > 1 ? 's' : ''}
+                        </span>
+                      {/if}
+                    </div>
                   </div>
                   <p class="text-xs text-[var(--text-muted)] tabular-nums">
                     {formatShortDate(c.dateIso)}
