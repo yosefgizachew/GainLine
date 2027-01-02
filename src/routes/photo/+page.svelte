@@ -297,7 +297,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
       </a>
       <div>
         <h1 class="text-xl font-bold tracking-tight">Log by photo</h1>
-        <p class="text-xs text-[var(--text-muted)]">In-app Alibaba Qwen vision or external AI prompt.</p>
+        <p class="text-xs text-[var(--text-muted)]">In-app Qwen vision (Groq / OpenRouter) or external AI prompt.</p>
       </div>
     </div>
   </header>
@@ -416,7 +416,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
       </div>
 
       <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
-        Photos are compressed on-device and processed by <strong>Alibaba Qwen</strong>. Estimates are never logged until you review and confirm below.
+        Photos are compressed on-device and processed by <strong>Qwen vision</strong> (Groq primary, OpenRouter fallback). Estimates are never logged until you review and confirm below.
       </p>
 
       <label class="block rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-center cursor-pointer hover:border-[var(--accent)]/60 transition">
