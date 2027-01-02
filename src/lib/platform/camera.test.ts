@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { compressFoodDataUrl } from '#lib/photoPrompt/compress';
 
 const { checkPermissionsMock, requestPermissionsMock, getPhotoMock } = vi.hoisted(() => ({
   checkPermissionsMock: vi.fn(),
@@ -91,5 +92,42 @@ describe('Food-photo UI provider neutrality', () => {
     for (const content of [photoPage, cameraSheet]) {
       expect(content).not.toMatch(/qwen|groq|openrouter/i);
     }
+  });
+});
+
+describe('CSP-safe compressFoodDataUrl', () => {
+  it('converts data URL to Blob and compresses without calling fetch()', async () => {
+    const fetchSpy = vi.fn(() => {
+      throw new Error('fetch() must not be called for data URLs');
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const closeSpy = vi.fn();
+    vi.stubGlobal('createImageBitmap', async (blob: Blob) => {
+      expect(blob.type).toBe('image/jpeg');
+      expect(blob.size).toBeGreaterThan(0);
+      return { width: 1600, height: 1200, close: closeSpy };
+    });
+    const drawImageSpy = vi.fn();
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({ drawImage: drawImageSpy }),
+      toDataURL: () => 'data:image/jpeg;base64,compressedOk',
+    };
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => {
+        if (tag === 'canvas') return fakeCanvas;
+        return {};
+      },
+    });
+
+    const out = await compressFoodDataUrl('data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(out.width).toBe(1024);
+    expect(out.height).toBe(768);
+    expect(out.dataUrl).toBe('data:image/jpeg;base64,compressedOk');
+    expect(closeSpy).toHaveBeenCalledOnce();
+
+    vi.unstubAllGlobals();
   });
 });

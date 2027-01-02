@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import Icon from './Icon.svelte';
 
   interface Props {
@@ -11,23 +11,75 @@
   let { open, onClose, onConfirm }: Props = $props();
 
   let videoEl = $state<HTMLVideoElement | null>(null);
-  let stream = $state<MediaStream | null>(null);
+  let activeStream: MediaStream | null = null;
+  let startToken = 0;
+
   let starting = $state(false);
+  let streamReady = $state(false);
+  let capturing = $state(false);
   let cameraError = $state<string | null>(null);
   let capturedDataUrl = $state<string | null>(null);
 
-  function stopStream() {
-    if (stream) {
-      for (const track of stream.getTracks()) track.stop();
-      stream = null;
+  function stopTracks(mediaStream: MediaStream | null) {
+    if (!mediaStream) return;
+    for (const track of mediaStream.getTracks()) {
+      try {
+        track.stop();
+      } catch (err) {
+        console.warn('[FoodCameraSheet] Failed to stop media track:', err);
+      }
     }
+  }
+
+  function stopStream() {
+    startToken += 1;
+    stopTracks(activeStream);
+    activeStream = null;
     if (videoEl) {
+      try {
+        videoEl.pause();
+      } catch {
+        // Ignore pause errors
+      }
       videoEl.srcObject = null;
     }
+    streamReady = false;
+  }
+
+  async function waitForVideoReady(el: HTMLVideoElement, token: number): Promise<boolean> {
+    if (el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= 2) {
+      return true;
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        el.removeEventListener('loadedmetadata', check);
+        el.removeEventListener('canplay', check);
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const check = () => {
+        if (!open || token !== startToken) {
+          finish(false);
+          return;
+        }
+        if (el.videoWidth > 0 && el.videoHeight > 0) {
+          finish(true);
+        }
+      };
+      const timer = setTimeout(() => {
+        finish(el.videoWidth > 0 && el.videoHeight > 0);
+      }, 3000);
+      el.addEventListener('loadedmetadata', check);
+      el.addEventListener('canplay', check);
+    });
   }
 
   async function startCamera() {
     stopStream();
+    const myToken = startToken;
     cameraError = null;
     capturedDataUrl = null;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -40,16 +92,39 @@
         video: { facingMode: { ideal: 'environment' } },
         audio: false,
       });
-      if (!open) {
-        for (const track of mediaStream.getTracks()) track.stop();
+      if (!open || myToken !== startToken) {
+        stopTracks(mediaStream);
         return;
       }
-      stream = mediaStream;
-      if (videoEl) {
-        videoEl.srcObject = mediaStream;
-        await videoEl.play().catch(() => {});
+      activeStream = mediaStream;
+      if (!videoEl) {
+        stopStream();
+        cameraError = 'Camera view is not ready. Please try again.';
+        return;
       }
+      videoEl.srcObject = mediaStream;
+      await videoEl.play().catch((err) => {
+        console.warn('[FoodCameraSheet] video.play() rejected:', err);
+      });
+      const ready = await waitForVideoReady(videoEl, myToken);
+      if (!open || myToken !== startToken) {
+        stopStream();
+        return;
+      }
+      if (!ready) {
+        console.warn('[FoodCameraSheet] Video dimensions stayed 0 after metadata wait', {
+          readyState: videoEl.readyState,
+          videoWidth: videoEl.videoWidth,
+          videoHeight: videoEl.videoHeight,
+        });
+        stopStream();
+        cameraError = 'Camera feed did not become ready. Please try again or use Upload Photo.';
+        return;
+      }
+      streamReady = true;
     } catch (err) {
+      console.error('[FoodCameraSheet] startCamera error:', err);
+      stopStream();
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         cameraError = 'Camera permission was denied. Allow camera access in your browser settings or use Upload Photo.';
@@ -59,29 +134,61 @@
         cameraError = 'Could not start the camera. Use Upload Photo instead.';
       }
     } finally {
-      starting = false;
+      if (myToken === startToken) {
+        starting = false;
+      }
     }
   }
 
   function captureFrame() {
-    if (!videoEl || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
-      cameraError = 'Camera feed is not ready yet. Please try again.';
+    if (capturing) return;
+    if (!videoEl || !activeStream || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+      console.warn('[FoodCameraSheet] Capture skipped — video not ready', {
+        hasVideo: Boolean(videoEl),
+        hasStream: Boolean(activeStream),
+        readyState: videoEl?.readyState,
+        videoWidth: videoEl?.videoWidth,
+        videoHeight: videoEl?.videoHeight,
+      });
+      cameraError = 'Camera feed is not ready yet. Please wait a moment and try again.';
       return;
     }
-    const canvas = document.createElement('canvas');
-    canvas.width = videoEl.videoWidth;
-    canvas.height = videoEl.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      cameraError = 'Could not capture photo on this browser.';
-      return;
+
+    capturing = true;
+    cameraError = null;
+    try {
+      const maxCaptureDim = 1600;
+      const scale = Math.min(1, maxCaptureDim / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+      const width = Math.max(1, Math.round(videoEl.videoWidth * scale));
+      const height = Math.max(1, Math.round(videoEl.videoHeight * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Could not initialize canvas for photo capture.');
+      }
+      ctx.drawImage(videoEl, 0, 0, width, height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      if (!dataUrl || !dataUrl.startsWith('data:image/jpeg')) {
+        throw new Error('Failed to encode captured frame as JPEG.');
+      }
+      capturedDataUrl = dataUrl;
+      stopStream();
+    } catch (err) {
+      console.error('[FoodCameraSheet] captureFrame error:', err);
+      cameraError = err instanceof Error ? err.message : 'Could not capture photo on this browser.';
+      stopStream();
+    } finally {
+      capturing = false;
     }
-    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-    capturedDataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    stopStream();
   }
 
   function retake() {
+    capturedDataUrl = null;
+    cameraError = null;
+    stopStream();
     void startCamera();
   }
 
@@ -89,6 +196,7 @@
     if (!capturedDataUrl) return;
     const result = capturedDataUrl;
     capturedDataUrl = null;
+    cameraError = null;
     stopStream();
     onConfirm(result);
     onClose();
@@ -103,7 +211,12 @@
 
   $effect(() => {
     if (open) {
-      void startCamera();
+      untrack(() => {
+        void startCamera();
+      });
+      return () => {
+        stopStream();
+      };
     } else {
       capturedDataUrl = null;
       cameraError = null;
@@ -115,6 +228,12 @@
     stopStream();
   });
 </script>
+
+<svelte:window
+  onpagehide={() => {
+    if (open) stopStream();
+  }}
+/>
 
 {#if open}
   <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4">
@@ -141,7 +260,7 @@
           <img src={capturedDataUrl} alt="Captured meal preview" class="w-full h-full object-contain" />
         {:else}
           <video bind:this={videoEl} autoplay playsinline muted class="w-full h-full object-cover"></video>
-          {#if starting && !cameraError}
+          {#if (starting || !streamReady) && !cameraError}
             <div class="absolute inset-0 flex items-center justify-center bg-black/50 text-xs text-white/80">
               Starting camera…
             </div>
@@ -203,11 +322,11 @@
           <button
             type="button"
             onclick={captureFrame}
-            disabled={starting || !stream}
+            disabled={starting || !streamReady || capturing}
             class="min-h-[46px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
           >
             <Icon name="camera" size={16} />
-            Capture
+            {capturing ? 'Capturing…' : 'Capture'}
           </button>
         </div>
       {/if}
