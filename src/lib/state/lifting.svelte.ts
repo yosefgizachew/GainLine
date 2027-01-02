@@ -1161,9 +1161,9 @@ class LiftingState {
           const res = await syncWithSupabase(userId);
           appState.pendingOutbox = await getOutboxCount();
 
-          // Reconcile local state with IDB (which now holds any newer pulled remote records
-          // without overwriting pending outbox items)
-          if (res.pulled > 0) {
+          // Reconcile local state with IDB whenever online sync finishes (even if another caller
+          // like appState.syncNow() already pulled remote rows into IDB)
+          if (res.error !== 'offline') {
             const [idbWorkouts, idbWes, idbSets] = await Promise.all([
               idbGetAll<WorkoutRecord>('workouts'),
               idbGetAll<WorkoutExerciseRecord>('workout_exercises'),
@@ -1197,7 +1197,7 @@ class LiftingState {
           } else if (res.error) {
             this.syncError = res.error;
             this.failedWorkoutIds = new Set(pendingAfter);
-            this.syncStatus = pendingAfter.size > 0 ? 'Sync failed' : 'Synced';
+            this.syncStatus = 'Sync failed';
           } else {
             this.syncError = null;
             this.failedWorkoutIds = new Set();

@@ -17,6 +17,7 @@ import { authState } from '#lib/auth/auth.svelte';
 import { idbGet, idbGetAll, idbPut } from '#lib/db/idb';
 import { getSupabase } from '#lib/db/supabase';
 import { fetchRemoteProfile, getOutboxCount, queueLocalWrite, syncWithSupabase } from '#lib/db/sync';
+import { syncFeedback } from '#lib/feedback/feedback';
 import type {
   BodyMeasurementRecord,
   CheckinRecord,
@@ -298,6 +299,10 @@ class AppState {
           } else if (remote.profile) {
             await this.loadFromCache();
           }
+        }
+        const fbSync = await syncFeedback(userId);
+        if (fbSync.error && fbSync.error !== 'offline' && !this.lastSyncError) {
+          this.lastSyncError = fbSync.error;
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Sync failed.';

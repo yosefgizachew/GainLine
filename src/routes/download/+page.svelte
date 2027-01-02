@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { APK_DOWNLOAD_URL, APP_NAME } from '#lib/brand';
+  import { pwaInstall } from '#lib/pwa/install.svelte';
   import type { VersionManifest } from '#lib/update/versionCheck';
   import Icon from '../../components/Icon.svelte';
 
@@ -49,6 +50,23 @@
       Open Web App
     </a>
   </header>
+
+  {#if pwaInstall.canInstall}
+    <section class="rounded-3xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="text-sm font-bold text-[var(--accent)]">Install Web App</p>
+        <p class="text-xs text-[var(--text-muted)]">Add {APP_NAME} to your home screen as a standalone app.</p>
+      </div>
+      <button
+        type="button"
+        disabled={pwaInstall.installing}
+        onclick={() => void pwaInstall.promptInstall()}
+        class="shrink-0 h-10 px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold cursor-pointer disabled:opacity-50"
+      >
+        {pwaInstall.installing ? 'Installing…' : 'Install'}
+      </button>
+    </section>
+  {/if}
 
   {#snippet androidCard()}
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-5 space-y-4">

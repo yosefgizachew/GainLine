@@ -8,6 +8,7 @@ import {
   type LocalFeedbackItem,
   retryFeedbackItem,
   submitBetaFeedback,
+  syncFeedback,
 } from '#lib/feedback/feedback';
 import { appState } from '#lib/state/app.svelte';
 import { uuid } from '#lib/units/convert';
@@ -43,11 +44,10 @@ onMount(async () => {
   const userId = authState.user?.id;
   if (!userId) return;
   recent = await loadLocalFeedback(userId);
-  if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-    for (const item of recent.filter((r) => !r.synced)) {
-      const res = await retryFeedbackItem(userId, item.id);
-      recent = res.list;
-    }
+  const synced = await syncFeedback(userId);
+  recent = synced.list;
+  if (synced.error && synced.error !== 'offline') {
+    error = `Could not sync feedback across devices: ${synced.error}`;
   }
 });
 

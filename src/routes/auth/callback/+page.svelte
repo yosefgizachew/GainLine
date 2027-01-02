@@ -13,6 +13,7 @@ import {
 import { getSupabase } from '#lib/db/supabase';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
 
 let status = $state('Completing sign-in...');
 let error = $state<string | null>(null);
@@ -89,6 +90,8 @@ async function runCallback() {
 
     await appState.loadFromCache();
     await appState.syncNow();
+    await liftingState.ensureLoaded();
+    void liftingState.syncNow();
 
     // Never treat a transient profile-fetch error as a brand-new user needing name/onboarding
     if (!appState.profile && appState.profileError) {

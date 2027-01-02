@@ -1,12 +1,12 @@
 <script lang="ts">
 import '../app.css';
-import { pwaInfo } from 'virtual:pwa-info';
 import { onMount } from 'svelte';
 import { authState } from '#lib/auth/auth.svelte';
 import { APP_NAME } from '#lib/brand';
 import { resolveRouteGuard } from '#lib/auth/security';
 import { getSupabase } from '#lib/db/supabase';
 import { initPlatform } from '#lib/platform/index';
+import { pwaInstall } from '#lib/pwa/install.svelte';
 import { appState } from '#lib/state/app.svelte';
 import { liftingState } from '#lib/state/lifting.svelte';
 import { checkAppUpdate, type UpdateCheckResult } from '#lib/update/versionCheck';
@@ -17,7 +17,6 @@ import BottomNav from '../components/BottomNav.svelte';
 import Toast from '../components/Toast.svelte';
 
 let { children } = $props();
-const webManifestLink = $derived(pwaInfo ? pwaInfo.webManifest.linkTag : '');
 let swUpdateReady = $state(false);
 let waitingWorker: ServiceWorker | null = null;
 let appUpdate = $state<UpdateCheckResult | null>(null);
@@ -75,6 +74,7 @@ onMount(() => {
   window.addEventListener('offline', handleOffline);
   window.addEventListener('wheel', handleWheel, { passive: false });
 
+  const stopPwaInstall = pwaInstall.init();
   let swReg: ServiceWorkerRegistration | undefined;
   const handleVisibility = () => {
     if (document.visibilityState === 'visible' && swReg) {
@@ -82,26 +82,38 @@ onMount(() => {
     }
   };
 
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    void navigator.serviceWorker.getRegistration().then((reg) => {
-      if (!reg) return;
-      swReg = reg;
-      if (reg.waiting && navigator.serviceWorker.controller) {
-        waitingWorker = reg.waiting;
-        swUpdateReady = true;
-      }
-      void reg.update();
-      reg.addEventListener('updatefound', () => {
-        const next = reg.installing;
-        if (!next) return;
-        next.addEventListener('statechange', () => {
-          if (next.state === 'installed' && navigator.serviceWorker.controller) {
-            waitingWorker = next;
-            swUpdateReady = true;
-          }
+  const isCapacitorNative =
+    typeof (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+      ?.isNativePlatform === 'function' &&
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+        ?.isNativePlatform?.(),
+    );
+
+  if (!isCapacitorNative && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        swReg = reg;
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          waitingWorker = reg.waiting;
+          swUpdateReady = true;
+        }
+        void reg.update();
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          if (!next) return;
+          next.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) {
+              waitingWorker = next;
+              swUpdateReady = true;
+            }
+          });
         });
+      })
+      .catch(() => {
+        // Ignore in dev mode when /sw.js is not generated
       });
-    });
     document.addEventListener('visibilitychange', handleVisibility);
   }
 
@@ -144,6 +156,7 @@ onMount(() => {
   })();
 
   return () => {
+    stopPwaInstall();
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
     window.removeEventListener('wheel', handleWheel);
@@ -192,10 +205,6 @@ const showNav = $derived(
     !page.url.pathname.startsWith('/onboarding'),
 );
 </script>
-
-<svelte:head>
-  {@html webManifestLink}
-</svelte:head>
 
 <div
   class="min-h-screen bg-[var(--bg)] text-[var(--text)] pt-safe pl-safe pr-safe"

@@ -4,6 +4,7 @@ const idbMeta = new Map<string, Record<string, unknown>>();
 const remoteFeedback = new Map<string, Record<string, unknown>>();
 let onlineFlag = true;
 let failInsert: string | null = null;
+let failSelect: string | null = null;
 
 vi.mock('#lib/db/idb', () => ({
   idbGet: async (_store: string, key: string) => idbMeta.get(key) ?? null,
@@ -18,10 +19,24 @@ vi.mock('#lib/db/supabase', () => ({
       upsert: async (payload: Record<string, unknown>) => {
         if (failInsert) return { error: { message: failInsert } };
         if (!remoteFeedback.has(String(payload.id))) {
-          remoteFeedback.set(String(payload.id), structuredClone(payload));
+          remoteFeedback.set(String(payload.id), {
+            ...structuredClone(payload),
+            created_at: payload.created_at ?? new Date().toISOString(),
+          });
         }
         return { error: null };
       },
+      select: () => ({
+        eq: (_col: string, uid: string) => ({
+          order: () => ({
+            limit: async () => {
+              if (failSelect) return { data: null, error: { message: failSelect } };
+              const rows = Array.from(remoteFeedback.values()).filter((r) => r.user_id === uid);
+              return { data: rows, error: null };
+            },
+          }),
+        }),
+      }),
     }),
   }),
 }));
@@ -32,6 +47,7 @@ describe('Beta feedback submission & offline fallback', () => {
     remoteFeedback.clear();
     onlineFlag = true;
     failInsert = null;
+    failSelect = null;
     Object.defineProperty(globalThis, 'navigator', {
       value: {
         get onLine() {
@@ -100,5 +116,29 @@ describe('Beta feedback submission & offline fallback', () => {
     expect(res.error).toBe('Network timeout');
     expect((await loadLocalFeedback('user-a')).length).toBe(1);
     expect((await loadLocalFeedback('user-b')).length).toBe(0);
+  });
+
+  it('syncs feedback across devices for the same user and surfaces cloud pull errors', async () => {
+    const { submitBetaFeedback, syncFeedback } = await import('./feedback');
+
+    // Device A submits feedback to cloud
+    await submitBetaFeedback({
+      id: 'fb-device-a',
+      userId: 'user-a',
+      category: 'sync',
+      route: '/lift',
+      message: 'Submitted from Device A.',
+    });
+
+    // Simulate Device B (empty local IDB) logging in with same Google account
+    idbMeta.clear();
+    const deviceBSync = await syncFeedback('user-a');
+    expect(deviceBSync.error).toBeNull();
+    expect(deviceBSync.list.map((r) => r.id)).toContain('fb-device-a');
+
+    // Surface pull errors instead of silently falling back
+    failSelect = 'Cloud permission denied';
+    const errSync = await syncFeedback('user-a');
+    expect(errSync.error).toBe('Cloud permission denied');
   });
 });

@@ -166,3 +166,92 @@ export async function retryFeedbackItem(
   await saveLocalFeedback(userId, list);
   return { list, synced: push.ok, error: push.error };
 }
+
+export async function syncFeedback(
+  userId: string,
+): Promise<{ list: LocalFeedbackItem[]; error: string | null }> {
+  if (!userId) return { list: [], error: null };
+  let local = await loadLocalFeedback(userId);
+  const supabase = getSupabase();
+  if (!supabase) {
+    return { list: local, error: 'Cloud service is not configured.' };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { list: local, error: 'offline' };
+  }
+
+  let syncError: string | null = null;
+  // 1. Push any unsynced local feedback items
+  for (const item of local) {
+    if (item.synced) continue;
+    const push = await pushFeedbackItem(item);
+    local = local.map((r) =>
+      r.id === item.id ? { ...r, synced: push.ok, last_error: push.error } : r,
+    );
+    if (!push.ok && !syncError) {
+      syncError = push.error;
+    }
+  }
+
+  // 2. Pull remote feedback rows for this user across devices
+  try {
+    const res = await withTimeout(
+      supabase
+        .from('beta_feedback')
+        .select('id,user_id,category,route,app_version,message,device_info,created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20),
+      10_000,
+      'Request timed out while loading feedback.',
+    );
+
+    if (res.error) {
+      await saveLocalFeedback(userId, local);
+      return { list: local, error: res.error.message };
+    }
+
+    const byId = new Map<string, LocalFeedbackItem>();
+    for (const item of local) {
+      if (!item.synced) {
+        byId.set(item.id, item);
+      }
+    }
+    for (const row of (res.data ?? []) as Array<{
+      id: string;
+      user_id: string;
+      category: FeedbackCategory;
+      route: string;
+      app_version: string;
+      message: string;
+      device_info?: BetaFeedbackDeviceInfo;
+      created_at: string;
+    }>) {
+      if (!byId.has(row.id)) {
+        byId.set(row.id, {
+          id: row.id,
+          user_id: row.user_id,
+          category: row.category,
+          route: row.route,
+          app_version: row.app_version,
+          message: row.message,
+          device_info: row.device_info,
+          created_at: row.created_at,
+          synced: true,
+          last_error: null,
+        });
+      }
+    }
+    const merged = Array.from(byId.values())
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 20);
+    await saveLocalFeedback(userId, merged);
+    return { list: merged, error: syncError };
+  } catch (err) {
+    await saveLocalFeedback(userId, local);
+    return {
+      list: local,
+      error: err instanceof Error ? err.message : 'Network error while syncing feedback.',
+    };
+  }
+}

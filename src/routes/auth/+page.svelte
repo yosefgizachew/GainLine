@@ -4,6 +4,7 @@ import { isAllowedRedirectPath } from '#lib/auth/security';
 import { APP_NAME, BUILD_STAMP } from '#lib/brand';
 import { attachPendingOnboardingDraft } from '#lib/onboarding/attach';
 import { appState } from '#lib/state/app.svelte';
+import { liftingState } from '#lib/state/lifting.svelte';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
@@ -27,6 +28,8 @@ async function handleGoogle() {
     if (res.signedInDirectly) {
       await appState.loadFromCache();
       await appState.syncNow();
+      await liftingState.ensureLoaded();
+      void liftingState.syncNow();
       const attached = await attachPendingOnboardingDraft();
       const target = attached ? '/' : appState.profile?.onboarding_completed ? nextPath : '/onboarding';
       await goto(resolve(target as '/'), { replaceState: true });
