@@ -92,21 +92,34 @@ export function createCapacitorPlatform(): PlatformBridge {
       },
     },
     notifications: {
+      async checkPermission() {
+        const res = await LocalNotifications.checkPermissions();
+        return res.display === 'granted' ? 'granted' : res.display === 'denied' ? 'denied' : 'default';
+      },
       async requestPermission() {
         const res = await LocalNotifications.requestPermissions();
         return res.display === 'granted' ? 'granted' : res.display === 'denied' ? 'denied' : 'default';
       },
-      async scheduleLocal(title: string, body: string, at: Date) {
+      async scheduleLocal(title: string, body: string, at: Date, opts?: { id?: number; route?: string }) {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm.display !== 'granted') return;
+        const id = opts?.id ?? Math.floor(Date.now() % 2147483647);
+        await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => {});
+        const scheduleAt = at.getTime() > Date.now() + 250 ? at : new Date(Date.now() + 250);
         await LocalNotifications.schedule({
           notifications: [
             {
-              id: Math.floor(Date.now() % 2147483647),
+              id,
               title,
               body,
-              schedule: { at },
+              schedule: { at: scheduleAt, allowWhileIdle: true },
+              extra: opts?.route ? { route: opts.route } : undefined,
             },
           ],
         });
+      },
+      async cancel(id: number) {
+        await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => {});
       },
     },
     statusBar: {
@@ -134,7 +147,10 @@ export function createCapacitorPlatform(): PlatformBridge {
 
 let listenersWired = false;
 
-export async function wireCapacitorRuntime(onDeepLinkUrl?: (url: string) => void): Promise<void> {
+export async function wireCapacitorRuntime(
+  onDeepLinkUrl?: (url: string) => void,
+  onNotificationRoute?: (route: string) => void,
+): Promise<void> {
   if (listenersWired || !Capacitor.isNativePlatform()) return;
   listenersWired = true;
 
@@ -143,6 +159,13 @@ export async function wireCapacitorRuntime(onDeepLinkUrl?: (url: string) => void
   } catch {
     // Ignore on desktop/unsupported
   }
+
+  void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+    const route = (event.notification?.extra as { route?: unknown } | undefined)?.route;
+    if (typeof route === 'string' && route.startsWith('/')) {
+      onNotificationRoute?.(route);
+    }
+  });
 
   void App.addListener('backButton', ({ canGoBack }) => {
     if (typeof document !== 'undefined') {

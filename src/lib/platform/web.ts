@@ -93,17 +93,59 @@ export const webPlatform: PlatformBridge = {
       });
     },
   },
-  notifications: {
-    async requestPermission() {
-      if (typeof Notification === 'undefined') return 'denied';
-      return Notification.requestPermission();
-    },
-    async scheduleLocal(title: string, body: string, _at: Date) {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification(title, { body });
+  notifications: (() => {
+    const timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+    const fire = (title: string, body: string, route?: string) => {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const notif = new Notification(title, { body });
+      if (route && typeof window !== 'undefined') {
+        notif.onclick = () => {
+          window.focus();
+          window.location.assign(route);
+        };
       }
-    },
-  },
+    };
+
+    return {
+      async checkPermission() {
+        if (typeof Notification === 'undefined') return 'denied';
+        return Notification.permission;
+      },
+      async requestPermission() {
+        if (typeof Notification === 'undefined') return 'denied';
+        return Notification.requestPermission();
+      },
+      async scheduleLocal(title: string, body: string, at: Date, opts?: { id?: number; route?: string }) {
+        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+        const id = opts?.id;
+        if (id !== undefined) {
+          const prev = timers.get(id);
+          if (prev) {
+            clearTimeout(prev);
+            timers.delete(id);
+          }
+        }
+        const delayMs = at.getTime() - Date.now();
+        if (delayMs <= 500) {
+          fire(title, body, opts?.route);
+          return;
+        }
+        const handle = setTimeout(() => {
+          if (id !== undefined) timers.delete(id);
+          fire(title, body, opts?.route);
+        }, delayMs);
+        if (id !== undefined) timers.set(id, handle);
+      },
+      async cancel(id: number) {
+        const prev = timers.get(id);
+        if (prev) {
+          clearTimeout(prev);
+          timers.delete(id);
+        }
+      },
+    };
+  })(),
   statusBar: {
     async setTheme(theme: 'dark' | 'light') {
       if (typeof document === 'undefined') return;

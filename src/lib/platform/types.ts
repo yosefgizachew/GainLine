@@ -18,9 +18,21 @@ export interface PlatformFiles {
   pickFile(accept?: string): Promise<{ name: string; content: string } | null>;
 }
 
+export interface ScheduleNotificationOptions {
+  id?: number;
+  route?: string;
+}
+
 export interface PlatformNotifications {
+  checkPermission(): Promise<'granted' | 'denied' | 'default'>;
   requestPermission(): Promise<'granted' | 'denied' | 'default'>;
-  scheduleLocal(title: string, body: string, at: Date): Promise<void>;
+  scheduleLocal(
+    title: string,
+    body: string,
+    at: Date,
+    opts?: ScheduleNotificationOptions,
+  ): Promise<void>;
+  cancel(id: number): Promise<void>;
 }
 
 export interface PlatformStatusBar {

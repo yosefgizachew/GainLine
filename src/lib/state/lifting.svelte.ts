@@ -61,6 +61,7 @@ interface LiftingBlob {
 }
 
 const META_KEY = 'lifting_data_v1';
+export const REST_TIMER_NOTIF_ID = 1001;
 
 export type WorkoutSyncStatus = 'Saved locally' | 'Syncing' | 'Synced' | 'Sync failed';
 
@@ -390,12 +391,33 @@ class LiftingState {
     }
   }
 
+  private async scheduleRestNotification(endAtMs: number): Promise<void> {
+    try {
+      const notifs = getPlatform().notifications;
+      const perm = await notifs.checkPermission();
+      if (perm === 'default') {
+        const requested = await notifs.requestPermission();
+        if (requested !== 'granted') return;
+      } else if (perm !== 'granted') {
+        return;
+      }
+      await notifs.scheduleLocal('Rest complete', 'Time for your next set!', new Date(endAtMs), {
+        id: REST_TIMER_NOTIF_ID,
+        route: '/lift',
+      });
+    } catch {
+      // Ignore notification scheduling errors
+    }
+  }
+
   startRestTimer(seconds = this.defaultRestSeconds, setId: string | null = null): void {
     if (this.restInterval) clearInterval(this.restInterval);
     this.restTotalSeconds = Math.max(5, seconds);
     this.restEndAtMs = Date.now() + this.restTotalSeconds * 1000;
     this.restForSetId = setId;
     this.restSecondsLeft = this.restTotalSeconds;
+
+    void this.scheduleRestNotification(this.restEndAtMs);
 
     this.restInterval = setInterval(() => {
       if (!this.restEndAtMs) {
@@ -404,9 +426,9 @@ class LiftingState {
       }
       const rem = Math.ceil((this.restEndAtMs - Date.now()) / 1000);
       if (rem <= 0) {
-        this.stopRestTimer();
+        // Do not cancel the scheduled OS notification that is firing at restEndAtMs
+        this.stopRestTimer(false);
         void getPlatform().haptics.impact('success');
-        void getPlatform().notifications.scheduleLocal('Rest complete', 'Time for your next set!', new Date());
         appState.toast('Rest timer complete', 'info');
       } else {
         this.restSecondsLeft = rem;
@@ -420,9 +442,10 @@ class LiftingState {
     this.restEndAtMs = nextMs;
     this.restTotalSeconds = Math.max(this.restTotalSeconds, Math.ceil((nextMs - Date.now()) / 1000));
     this.restSecondsLeft = Math.ceil((nextMs - Date.now()) / 1000);
+    void this.scheduleRestNotification(nextMs);
   }
 
-  stopRestTimer(): void {
+  stopRestTimer(cancelNotification = true): void {
     if (this.restInterval) {
       clearInterval(this.restInterval);
       this.restInterval = null;
@@ -430,6 +453,9 @@ class LiftingState {
     this.restEndAtMs = null;
     this.restForSetId = null;
     this.restSecondsLeft = 0;
+    if (cancelNotification) {
+      void getPlatform().notifications.cancel(REST_TIMER_NOTIF_ID).catch(() => {});
+    }
   }
 
   async setExerciseRest(exerciseId: string, seconds: number): Promise<void> {

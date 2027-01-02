@@ -190,20 +190,10 @@ class AnalyticsState {
       anyChanged = true;
       byWeek.set(ws, outcome.report);
 
-      if (outcome.notification) {
-        this.notifications = [outcome.notification, ...this.notifications].slice(0, 30);
-        if (this.pushEnabled) {
-          void getPlatform().notifications.scheduleLocal(
-            outcome.notification.title,
-            outcome.notification.body,
-            new Date(),
-          );
-        }
-      }
-
       const supabase = getSupabase();
+      let cloudPersisted = true;
       if (supabase && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-        void supabase.from('weekly_analytics_reports').upsert(
+        const { error: upErr } = await supabase.from('weekly_analytics_reports').upsert(
           {
             id: outcome.report.id,
             user_id: userId,
@@ -218,6 +208,34 @@ class AnalyticsState {
           },
           { onConflict: 'user_id,week_start' },
         );
+        if (upErr) {
+          cloudPersisted = false;
+        }
+      }
+
+      if (outcome.notification) {
+        this.notifications = [outcome.notification, ...this.notifications].slice(0, 30);
+        const shouldNotifyOs =
+          this.pushEnabled &&
+          outcome.notification.status === 'finalized' &&
+          cloudPersisted;
+        if (shouldNotifyOs) {
+          const perm = await getPlatform().notifications.checkPermission();
+          if (perm === 'granted') {
+            const notifId = Number(
+              `2${outcome.report.weekStart.replace(/-/g, '').slice(2)}`,
+            );
+            void getPlatform().notifications.scheduleLocal(
+              outcome.notification.title,
+              outcome.notification.body,
+              new Date(),
+              {
+                id: Number.isFinite(notifId) ? notifId : 2001,
+                route: `/analytics?week=${outcome.report.weekStart}`,
+              },
+            );
+          }
+        }
       }
     }
 

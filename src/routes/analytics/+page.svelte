@@ -2,6 +2,7 @@
 import { onMount } from 'svelte';
 import { fade, fly } from 'svelte/transition';
 import { resolve } from '$app/paths';
+import { page } from '$app/state';
 import {
   type AnalyticsCardId,
   type AnalyticsFilter,
@@ -55,7 +56,16 @@ const heatmapMod = import('../../components/charts/TrainingHeatmap.svelte');
 const distMod = import('../../components/charts/DistributionChart.svelte');
 
 onMount(() => {
+  const weekParam = page.url.searchParams.get('week');
+  if (weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam)) {
+    activeTab = 'weekly';
+    selectedWeekStart = weekParam;
+  }
   void analyticsState.ensureLoaded().then(() => {
+    if (weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam)) {
+      selectedWeekStart = weekParam;
+      return;
+    }
     if (
       analyticsState.reports.length > 0 &&
       !analyticsState.reports.some((r) => r.weekStart === selectedWeekStart)
@@ -63,6 +73,14 @@ onMount(() => {
       selectedWeekStart = analyticsState.reports[0].weekStart;
     }
   });
+});
+
+$effect(() => {
+  const weekParam = page.url.searchParams.get('week');
+  if (weekParam && /^\d{4}-\d{2}-\d{2}$/.test(weekParam)) {
+    activeTab = 'weekly';
+    selectedWeekStart = weekParam;
+  }
 });
 
 const activeFilterCount = $derived(

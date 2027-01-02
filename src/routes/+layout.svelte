@@ -107,12 +107,17 @@ onMount(() => {
 
   void (async () => {
     try {
-      await initPlatform((url) => {
-        if (url.includes('auth/callback')) {
-          const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
-          void goto(resolve(`/auth/callback${parsed.search}${parsed.hash}` as '/'), { replaceState: true });
-        }
-      });
+      await initPlatform(
+        (url) => {
+          if (url.includes('auth/callback')) {
+            const parsed = new URL(url.replace('com.yosef.gainline://', 'https://app.local/'));
+            void goto(resolve(`/auth/callback${parsed.search}${parsed.hash}` as '/'), { replaceState: true });
+          }
+        },
+        (route) => {
+          void goto(resolve(route as '/'));
+        },
+      );
       await authState.init();
       void checkAppUpdate().then((res) => {
         if (res && (res.updateAvailable || res.forceUpdate)) {

@@ -15,7 +15,10 @@ export function getPlatform(): PlatformBridge {
   return activePlatform;
 }
 
-export async function initPlatform(onDeepLinkUrl?: (url: string) => void): Promise<PlatformBridge> {
+export async function initPlatform(
+  onDeepLinkUrl?: (url: string) => void,
+  onNotificationRoute?: (route: string) => void,
+): Promise<PlatformBridge> {
   if (initialized) return activePlatform;
   initialized = true;
   try {
@@ -23,7 +26,7 @@ export async function initPlatform(onDeepLinkUrl?: (url: string) => void): Promi
     if (Capacitor.isNativePlatform()) {
       const mod = await import('./capacitor');
       activePlatform = mod.createCapacitorPlatform();
-      await mod.wireCapacitorRuntime(onDeepLinkUrl);
+      await mod.wireCapacitorRuntime(onDeepLinkUrl, onNotificationRoute);
     }
   } catch {
     // Web fallback
