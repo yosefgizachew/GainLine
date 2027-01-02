@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
@@ -52,6 +53,52 @@ export function createCapacitorPlatform(): PlatformBridge {
       },
       async scanBarcode() {
         return null;
+      },
+      async capturePhoto() {
+        try {
+          const perm = await Camera.checkPermissions();
+          if (perm.camera !== 'granted' && perm.camera !== 'limited') {
+            const requested = await Camera.requestPermissions({ permissions: ['camera'] });
+            if (requested.camera !== 'granted' && requested.camera !== 'limited') {
+              return {
+                status: 'permission_denied',
+                message: 'Camera permission is required to take a photo. Allow access in settings or use Upload Photo.',
+              };
+            }
+          }
+
+          const photo = await Camera.getPhoto({
+            quality: 90,
+            allowEditing: false,
+            resultType: CameraResultType.DataUrl,
+            source: CameraSource.Camera,
+            correctOrientation: true,
+          });
+
+          if (!photo.dataUrl) {
+            return { status: 'error', message: 'No photo data was returned by the camera.' };
+          }
+          return { status: 'captured', dataUrl: photo.dataUrl };
+        } catch (err) {
+          const raw = err instanceof Error ? err.message : String(err ?? '');
+          const lower = raw.toLowerCase();
+          if (lower.includes('cancel')) {
+            return { status: 'cancelled' };
+          }
+          if (lower.includes('permission') || lower.includes('denied')) {
+            return {
+              status: 'permission_denied',
+              message: 'Camera permission was denied. Allow access in settings or use Upload Photo.',
+            };
+          }
+          if (lower.includes('unavailable') || lower.includes('no camera')) {
+            return {
+              status: 'unavailable',
+              message: 'Camera is unavailable on this device. Use Upload Photo instead.',
+            };
+          }
+          return { status: 'error', message: raw || 'Could not capture photo.' };
+        }
       },
     },
     share: {

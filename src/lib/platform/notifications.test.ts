@@ -10,7 +10,11 @@ function makeMockPlatform(): PlatformBridge {
   return {
     name: 'capacitor-android',
     haptics: { impact: async () => {} },
-    camera: { isAvailable: () => false, scanBarcode: async () => null },
+    camera: {
+      isAvailable: () => false,
+      scanBarcode: async () => null,
+      capturePhoto: async () => ({ status: 'cancelled' }),
+    },
     share: { shareText: async () => false },
     files: { saveFile: async () => {}, pickFile: async () => null },
     notifications: {

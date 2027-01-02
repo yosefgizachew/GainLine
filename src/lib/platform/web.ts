@@ -39,6 +39,12 @@ export const webPlatform: PlatformBridge = {
       // Implemented in Phase 8 (Capacitor barcode plugin / BarcodeDetector lazy module)
       return null;
     },
+    async capturePhoto() {
+      return {
+        status: 'unavailable',
+        message: 'Use the web camera sheet or Upload Photo.',
+      };
+    },
   },
   share: {
     async shareText(title: string, text: string) {

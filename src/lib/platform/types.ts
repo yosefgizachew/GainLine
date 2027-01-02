@@ -4,9 +4,17 @@ export interface PlatformHaptics {
   impact(style?: HapticImpact): Promise<void>;
 }
 
+export type CapturedPhotoResult =
+  | { status: 'captured'; dataUrl: string }
+  | { status: 'cancelled' }
+  | { status: 'permission_denied'; message: string }
+  | { status: 'unavailable'; message: string }
+  | { status: 'error'; message: string };
+
 export interface PlatformCamera {
   isAvailable(): boolean;
   scanBarcode(): Promise<string | null>;
+  capturePhoto(): Promise<CapturedPhotoResult>;
 }
 
 export interface PlatformShare {

@@ -7,6 +7,7 @@ import { loadUsdaCompactIndex } from '#lib/foods/search';
 import {
   attachCatalogMatches,
   buildPhotoPrompt,
+  compressFoodDataUrl,
   compressFoodImage,
   type OilLevel,
   type ParsedPhotoItem,
@@ -17,10 +18,11 @@ import { appState } from '#lib/state/app.svelte';
 import { goto } from '$app/navigation';
 import { APP_NAME } from '#lib/brand';
 import { resolve } from '$app/paths';
+import FoodCameraSheet from '../../components/FoodCameraSheet.svelte';
 import Icon from '../../components/Icon.svelte';
 import Switch from '../../components/ui/Switch.svelte';
 
-let mode = $state<'qwen' | 'external'>('qwen');
+let mode = $state<'ai' | 'external'>('ai');
 let dishNames = $state('');
 let injeraCountInput = $state('');
 let oilLevel = $state<OilLevel>('typical');
@@ -30,9 +32,12 @@ let copied = $state(false);
 
 let selectedImageDataUrl = $state<string | null>(null);
 let selectedImageInfo = $state<string | null>(null);
-let qwenBusy = $state(false);
-let qwenError = $state<string | null>(null);
-let qwenUsage = $state<{ used: number; limit: number } | null>(null);
+let aiBusy = $state(false);
+let aiError = $state<string | null>(null);
+let aiUsage = $state<{ used: number; limit: number } | null>(null);
+let cameraOpen = $state(false);
+let capturingPhoto = $state(false);
+let fileInputEl = $state<HTMLInputElement | null>(null);
 
 let rawJson = $state('');
 let parseError = $state<string | null>(null);
@@ -101,41 +106,76 @@ async function handleParse() {
   void getPlatform().haptics.impact('light');
 }
 
-async function handleImageSelected(e: Event) {
-  const input = e.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
-  qwenError = null;
+async function applyCompressedPhoto(
+  compressFn: () => Promise<{ dataUrl: string; width: number; height: number; byteLength: number }>,
+) {
+  aiError = null;
   loggedItems = null;
   try {
-    const compressed = await compressFoodImage(file);
+    const compressed = await compressFn();
     selectedImageDataUrl = compressed.dataUrl;
     selectedImageInfo = `${compressed.width}×${compressed.height} · ${Math.round(compressed.byteLength / 1024)} KB`;
   } catch (err) {
     selectedImageDataUrl = null;
     selectedImageInfo = null;
-    qwenError = err instanceof Error ? err.message : 'Could not process image.';
+    aiError = err instanceof Error ? err.message : 'Could not process image.';
   }
 }
 
-async function analyzeWithQwen() {
-  if (!selectedImageDataUrl || qwenBusy) return;
+async function handleImageSelected(e: Event) {
+  const input = e.currentTarget as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  await applyCompressedPhoto(() => compressFoodImage(file));
+}
+
+async function takePhoto() {
+  if (capturingPhoto || aiBusy) return;
+  aiError = null;
+  const platform = getPlatform();
+  if (platform.name === 'web') {
+    cameraOpen = true;
+    return;
+  }
+
+  capturingPhoto = true;
+  try {
+    const res = await platform.camera.capturePhoto();
+    if (res.status === 'captured') {
+      await applyCompressedPhoto(() => compressFoodDataUrl(res.dataUrl));
+    } else if (res.status !== 'cancelled') {
+      aiError = res.message;
+    }
+  } catch (err) {
+    aiError = err instanceof Error ? err.message : 'Could not open camera.';
+  } finally {
+    capturingPhoto = false;
+  }
+}
+
+async function handleWebCameraConfirm(dataUrl: string) {
+  await applyCompressedPhoto(() => compressFoodDataUrl(dataUrl));
+}
+
+async function analyzeWithAI() {
+  if (!selectedImageDataUrl || aiBusy) return;
   if (!authState.user || authState.user.isLocalOnly) {
-    qwenError = 'Sign in to use in-app Alibaba Qwen photo estimation.';
+    aiError = 'Sign in to use AI Food Estimator.';
     return;
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    qwenError = 'You are offline. Reconnect or switch to External AI Prompt.';
+    aiError = 'You are offline. Reconnect or switch to External AI Prompt.';
     return;
   }
   const supabase = getSupabase();
   if (!supabase) {
-    qwenError = 'Cloud service is not configured.';
+    aiError = 'Cloud service is not configured.';
     return;
   }
 
-  qwenBusy = true;
-  qwenError = null;
+  aiBusy = true;
+  aiError = null;
   loggedItems = null;
   try {
     const { data, error: fnErr } = await supabase.functions.invoke('estimate-food-photo', {
@@ -148,7 +188,7 @@ async function analyzeWithQwen() {
       },
     });
     if (fnErr) {
-      qwenError = fnErr.message || 'Could not analyze photo with Qwen.';
+      aiError = fnErr.message || 'Could not analyze photo.';
       return;
     }
     const payload = data as {
@@ -158,11 +198,11 @@ async function analyzeWithQwen() {
       usage?: { used: number; limit: number };
     } | null;
     if (!payload || payload.error || !Array.isArray(payload.items) || payload.items.length === 0) {
-      qwenError = payload?.error ?? 'Qwen did not return structured food estimates.';
-      if (payload?.usage) qwenUsage = payload.usage;
+      aiError = payload?.error ?? 'AI Food Estimator did not return structured food estimates.';
+      if (payload?.usage) aiUsage = payload.usage;
       return;
     }
-    if (payload.usage) qwenUsage = payload.usage;
+    if (payload.usage) aiUsage = payload.usage;
     const usdaRows = await loadUsdaCompactIndex();
     const ethPresets = mergePresetOverrides(DEFAULT_ETHIOPIAN_PRESETS, appState.presetOverrides);
     previewItems = attachCatalogMatches(payload.items, {
@@ -174,9 +214,9 @@ async function analyzeWithQwen() {
     assumptions = payload.assumptions ?? '';
     void getPlatform().haptics.impact('success');
   } catch (err) {
-    qwenError = err instanceof Error ? err.message : 'Unexpected error calling Qwen.';
+    aiError = err instanceof Error ? err.message : 'Unexpected error analyzing photo.';
   } finally {
-    qwenBusy = false;
+    aiBusy = false;
   }
 }
 
@@ -297,7 +337,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
       </a>
       <div>
         <h1 class="text-xl font-bold tracking-tight">Log by photo</h1>
-        <p class="text-xs text-[var(--text-muted)]">In-app Qwen vision (Groq / OpenRouter) or external AI prompt.</p>
+        <p class="text-xs text-[var(--text-muted)]">AI Food Estimator or external AI prompt.</p>
       </div>
     </div>
   </header>
@@ -306,12 +346,12 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
   <div class="grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--bg-card)] p-1">
     <button
       type="button"
-      onclick={() => (mode = 'qwen')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {mode === 'qwen'
+      onclick={() => (mode = 'ai')}
+      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {mode === 'ai'
         ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
-      In-App AI (Qwen)
+      AI Food Estimator
     </button>
     <button
       type="button"
@@ -403,57 +443,99 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
     {/if}
   </section>
 
-  {#if mode === 'qwen'}
-    <!-- Step 2 (Qwen): Photo Capture / Upload & Analyze -->
+  {#if mode === 'ai'}
+    <!-- Step 2 (AI): Photo Capture / Upload & Analyze -->
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3.5">
       <div class="flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold">2. Upload &amp; analyze meal photo</h2>
-        {#if qwenUsage}
+        <h2 class="text-sm font-semibold">2. Capture or upload meal photo</h2>
+        {#if aiUsage}
           <span class="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
-            {qwenUsage.used}/{qwenUsage.limit} today
+            {aiUsage.used}/{aiUsage.limit} today
           </span>
         {/if}
       </div>
 
       <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
-        Photos are compressed on-device and processed by <strong>Qwen vision</strong> (Groq primary, OpenRouter fallback). Estimates are never logged until you review and confirm below.
+        Photos are compressed on-device and analyzed by <strong>AI Food Estimator</strong>. Estimates are never logged until you review and confirm below.
       </p>
 
-      <label class="block rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-center cursor-pointer hover:border-[var(--accent)]/60 transition">
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onchange={handleImageSelected}
-          class="sr-only"
-        />
-        {#if selectedImageDataUrl}
-          <img src={selectedImageDataUrl} alt="Selected meal" class="mx-auto max-h-48 rounded-xl object-contain" />
-          <p class="mt-2 text-[11px] text-[var(--text-muted)]">
-            Compressed ({selectedImageInfo}) · Tap to choose another photo
-          </p>
-        {:else}
-          <div class="flex flex-col items-center gap-1.5 py-2 text-[var(--text-muted)]">
-            <Icon name="camera" size={22} class="text-[var(--accent)]" />
-            <span class="text-xs font-semibold text-[var(--text)]">Choose or take a meal photo</span>
-            <span class="text-[11px]">JPEG, PNG, or WebP · Compressed automatically</span>
-          </div>
-        {/if}
-      </label>
+      <input
+        bind:this={fileInputEl}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onchange={handleImageSelected}
+        class="sr-only"
+      />
 
-      {#if qwenError}
+      {#if selectedImageDataUrl}
+        <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-3 text-center">
+          <img src={selectedImageDataUrl} alt="Selected meal" class="mx-auto max-h-52 rounded-xl object-contain" />
+          <p class="text-[11px] text-[var(--text-muted)]">
+            Ready to estimate · Compressed ({selectedImageInfo})
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick={takePhoto}
+              disabled={capturingPhoto || aiBusy}
+              class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[var(--bg-hover)] disabled:opacity-45 cursor-pointer"
+            >
+              <Icon name="camera" size={15} />
+              {capturingPhoto ? 'Opening camera…' : 'Retake Photo'}
+            </button>
+            <button
+              type="button"
+              onclick={() => fileInputEl?.click()}
+              disabled={capturingPhoto || aiBusy}
+              class="min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[var(--bg-hover)] disabled:opacity-45 cursor-pointer"
+            >
+              <Icon name="plus" size={15} />
+              Upload Photo
+            </button>
+          </div>
+        </div>
+      {:else}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick={takePhoto}
+            disabled={capturingPhoto || aiBusy}
+            class="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-center hover:border-[var(--accent)]/60 transition flex flex-col items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+          >
+            <Icon name="camera" size={22} class="text-[var(--accent)]" />
+            <span class="text-xs font-semibold text-[var(--text)]">
+              {capturingPhoto ? 'Opening camera…' : 'Take Photo'}
+            </span>
+            <span class="text-[11px] text-[var(--text-muted)]">Use device camera</span>
+          </button>
+
+          <button
+            type="button"
+            onclick={() => fileInputEl?.click()}
+            disabled={capturingPhoto || aiBusy}
+            class="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-elevated)] p-4 text-center hover:border-[var(--accent)]/60 transition flex flex-col items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+          >
+            <Icon name="plus" size={22} class="text-[var(--accent)]" />
+            <span class="text-xs font-semibold text-[var(--text)]">Upload Photo</span>
+            <span class="text-[11px] text-[var(--text-muted)]">JPEG, PNG, or WebP</span>
+          </button>
+        </div>
+      {/if}
+
+      {#if aiError}
         <div class="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)] flex items-start gap-2">
           <Icon name="alert" size={15} class="shrink-0 mt-0.5" />
-          <span>{qwenError}</span>
+          <span>{aiError}</span>
         </div>
       {/if}
 
       <button
         type="button"
-        onclick={analyzeWithQwen}
-        disabled={!selectedImageDataUrl || qwenBusy}
+        onclick={analyzeWithAI}
+        disabled={!selectedImageDataUrl || aiBusy || capturingPhoto}
         class="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-semibold text-sm disabled:opacity-45 cursor-pointer"
       >
-        {qwenBusy ? 'Analyzing with Qwen…' : 'Estimate with Qwen'}
+        {aiBusy ? 'Analyzing photo…' : 'Estimate Nutrition'}
       </button>
     </section>
   {:else}
@@ -658,3 +740,9 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
     </section>
   {/if}
 </div>
+
+<FoodCameraSheet
+  open={cameraOpen}
+  onClose={() => (cameraOpen = false)}
+  onConfirm={handleWebCameraConfirm}
+/>
