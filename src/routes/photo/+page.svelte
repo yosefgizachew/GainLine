@@ -12,6 +12,8 @@ import {
   type OilLevel,
   type ParsedPhotoItem,
   parsePhotoJson,
+  resolveEstimatorResponse,
+  sanitizeEstimatorError,
 } from '#lib/photoPrompt/index';
 import { getPlatform } from '#lib/platform/index';
 import { appState } from '#lib/state/app.svelte';
@@ -187,34 +189,26 @@ async function analyzeWithAI() {
         roundUpUncertain,
       },
     });
-    if (fnErr) {
-      aiError = fnErr.message || 'Could not analyze photo.';
+    const resolved = resolveEstimatorResponse(data, fnErr);
+    if (resolved.usage) aiUsage = resolved.usage;
+    if (!resolved.ok) {
+      previewItems = [];
+      assumptions = '';
+      aiError = resolved.message;
       return;
     }
-    const payload = data as {
-      error?: string;
-      items?: ParsedPhotoItem[];
-      assumptions?: string;
-      usage?: { used: number; limit: number };
-    } | null;
-    if (!payload || payload.error || !Array.isArray(payload.items) || payload.items.length === 0) {
-      aiError = payload?.error ?? 'AI Food Estimator did not return structured food estimates.';
-      if (payload?.usage) aiUsage = payload.usage;
-      return;
-    }
-    if (payload.usage) aiUsage = payload.usage;
     const usdaRows = await loadUsdaCompactIndex();
     const ethPresets = mergePresetOverrides(DEFAULT_ETHIOPIAN_PRESETS, appState.presetOverrides);
-    previewItems = attachCatalogMatches(payload.items, {
+    previewItems = attachCatalogMatches(resolved.items, {
       ethiopianPresets: ethPresets,
       usdaRows,
       customFoods: appState.customFoods,
       oilLevel,
     });
-    assumptions = payload.assumptions ?? '';
+    assumptions = resolved.assumptions;
     void getPlatform().haptics.impact('success');
   } catch (err) {
-    aiError = err instanceof Error ? err.message : 'Unexpected error analyzing photo.';
+    aiError = sanitizeEstimatorError(err instanceof Error ? err.message : null);
   } finally {
     aiBusy = false;
   }

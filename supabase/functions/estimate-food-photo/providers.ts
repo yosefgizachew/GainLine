@@ -27,7 +27,10 @@ export interface QwenEstimatedItem {
   confidence: 'low' | 'medium' | 'high';
 }
 
+export type PhotoEstimationStatus = 'ok' | 'no_food' | 'unclear';
+
 export interface QwenEstimationResult {
+  status: PhotoEstimationStatus;
   items: QwenEstimatedItem[];
   assumptions: string;
   model: string;
@@ -75,9 +78,15 @@ export function isRetryableProviderStatus(status: number): boolean {
 function buildSystemPrompt(): string {
   return [
     'You are a nutrition analyst inside TrackFuel.',
-    'Identify every food item, key ingredients, and estimated portion size visible in the meal photo.',
+    'First check whether the image clearly shows recognizable food or drink.',
+    'If the image does NOT contain recognizable food (e.g. a wall, object, person, text, or empty surface), return ONLY:',
+    '{"status":"no_food","items":[],"assumptions":"No recognizable food in image"}',
+    'If the image is too blurry, dark, or obstructed to identify the food clearly, return ONLY:',
+    '{"status":"unclear","items":[],"assumptions":"Image too blurry or dark to identify food"}',
+    'Otherwise, identify every food item, key ingredients, and estimated portion size visible in the meal photo.',
     'Return ONLY valid JSON matching this exact schema (no markdown, no extra commentary):',
     '{',
+    '  "status": "ok",',
     '  "items": [',
     '    {',
     '      "name": "Concise food name",',
@@ -131,11 +140,43 @@ function normalizeItems(rawItems: unknown[]): QwenEstimatedItem[] {
   });
 }
 
+function isNonFoodPlaceholder(item: QwenEstimatedItem): boolean {
+  const name = item.name.toLowerCase();
+  const zeroMacros =
+    item.calories === 0 && item.protein_g === 0 && item.carbs_g === 0 && item.fat_g === 0;
+  if (!zeroMacros) return false;
+  return (
+    name.includes('no food') ||
+    name.includes('not food') ||
+    name.includes('unrecognizable') ||
+    name.includes('unknown') ||
+    name === 'none'
+  );
+}
+
+function isUnclearAssumptions(assumptions: string): boolean {
+  const low = assumptions.toLowerCase();
+  return (
+    low.includes('blur') ||
+    low.includes('dark') ||
+    low.includes('dim') ||
+    low.includes('unclear') ||
+    low.includes('lighting') ||
+    low.includes('obstruct') ||
+    low.includes('unrecognizable')
+  );
+}
+
 export async function callQwenVisionProvider(
   cfg: QwenProviderConfig,
   input: QwenEstimationInput,
   fetchFn: typeof fetch = fetch,
-): Promise<{ items: QwenEstimatedItem[]; assumptions: string; model: string }> {
+): Promise<{
+  status: PhotoEstimationStatus;
+  items: QwenEstimatedItem[];
+  assumptions: string;
+  model: string;
+}> {
   const timeoutMs = cfg.timeoutMs ?? 20_000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -204,7 +245,26 @@ export async function callQwenVisionProvider(
     : String(rawContent ?? '');
 
   const parsed = extractJsonObject(textContent);
-  if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) {
+  if (!parsed) {
+    throw new ProviderCallError(
+      cfg.id,
+      422,
+      `${cfg.id} returned malformed JSON.`,
+      true,
+    );
+  }
+
+  const assumptions = String(parsed.assumptions ?? '').trim();
+  const rawStatus = typeof parsed.status === 'string' ? parsed.status.toLowerCase().trim() : '';
+
+  if (rawStatus === 'no_food') {
+    return { status: 'no_food', items: [], assumptions, model: cfg.model };
+  }
+  if (rawStatus === 'unclear') {
+    return { status: 'unclear', items: [], assumptions, model: cfg.model };
+  }
+
+  if (!Array.isArray(parsed.items)) {
     throw new ProviderCallError(
       cfg.id,
       422,
@@ -213,9 +273,20 @@ export async function callQwenVisionProvider(
     );
   }
 
+  const items = normalizeItems(parsed.items).filter((item) => !isNonFoodPlaceholder(item));
+  if (items.length === 0) {
+    return {
+      status: isUnclearAssumptions(assumptions) ? 'unclear' : 'no_food',
+      items: [],
+      assumptions,
+      model: cfg.model,
+    };
+  }
+
   return {
-    items: normalizeItems(parsed.items),
-    assumptions: String(parsed.assumptions ?? '').trim(),
+    status: 'ok',
+    items,
+    assumptions,
     model: cfg.model,
   };
 }

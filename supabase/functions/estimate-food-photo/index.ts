@@ -146,6 +146,7 @@ Deno.serve(async (req: Request) => {
     );
 
     return jsonResponse({
+      status: result.status,
       items: result.items,
       assumptions: result.assumptions,
       model: result.model,
@@ -154,11 +155,18 @@ Deno.serve(async (req: Request) => {
       usage: { used: nextCount, limit: dailyLimit },
     });
   } catch (err) {
+    console.error('[estimate-food-photo] Error:', err instanceof Error ? err.message : err);
     if (err instanceof ProviderCallError) {
-      return jsonResponse({ error: err.message }, err.status);
+      const safeMessage =
+        err.status === 429
+          ? 'AI Food Estimator is temporarily busy. Please try again in a moment.'
+          : err.status === 503
+            ? 'AI Food Estimator is temporarily unavailable. Please try again shortly.'
+            : 'Could not analyze this photo right now. Please try again.';
+      return jsonResponse({ error: safeMessage }, err.status);
     }
     return jsonResponse(
-      { error: err instanceof Error ? err.message : 'Unexpected error' },
+      { error: 'Could not analyze this photo right now. Please try again.' },
       500,
     );
   }

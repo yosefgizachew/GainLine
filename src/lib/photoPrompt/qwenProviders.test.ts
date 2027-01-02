@@ -164,4 +164,77 @@ describe('Groq + OpenRouter Qwen photo provider orchestration', () => {
       estimateWithQwenProviders({ groq: null, openrouter: null }, sampleInput),
     ).rejects.toMatchObject({ status: 503 } satisfies Partial<ProviderCallError>);
   });
+
+  it('returns status=no_food without triggering fallback when image has no recognizable food', async () => {
+    const fetchMock = vi.fn(async () =>
+      okResponse({
+        status: 'no_food',
+        items: [],
+        assumptions: 'No recognizable food in image',
+      }),
+    );
+
+    const res = await estimateWithQwenProviders(
+      { groq: groqCfg, openrouter: openrouterCfg },
+      sampleInput,
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(res.status).toBe('no_food');
+    expect(res.items).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns status=unclear when image is blurry or dark', async () => {
+    const fetchMock = vi.fn(async () =>
+      okResponse({
+        status: 'unclear',
+        items: [],
+        assumptions: 'Image too blurry and dark to identify food',
+      }),
+    );
+
+    const res = await estimateWithQwenProviders(
+      { groq: groqCfg, openrouter: openrouterCfg },
+      sampleInput,
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(res.status).toBe('unclear');
+    expect(res.items).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries fallback on malformed AI JSON and rejects with 422 if all providers return malformed output', async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'not valid json at all' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    await expect(
+      estimateWithQwenProviders(
+        { groq: groqCfg, openrouter: openrouterCfg },
+        sampleInput,
+        fetchMock as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({ status: 422 } satisfies Partial<ProviderCallError>);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws ProviderCallError on genuine API failure across both providers', async () => {
+    const fetchMock = vi.fn(async () => new Response('upstream error', { status: 500 }));
+
+    await expect(
+      estimateWithQwenProviders(
+        { groq: groqCfg, openrouter: openrouterCfg },
+        sampleInput,
+        fetchMock as unknown as typeof fetch,
+      ),
+    ).rejects.toMatchObject({ status: 500 } satisfies Partial<ProviderCallError>);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
