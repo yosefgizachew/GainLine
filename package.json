@@ -59,6 +59,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vite-pwa/sveltekit": "^2.0.6",
     "magicast": "^0.5.5",
+    "supabase": "^3.8.0",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
     "tailwindcss": "^4.3.5",

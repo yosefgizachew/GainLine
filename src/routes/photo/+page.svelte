@@ -321,17 +321,17 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
 
 <div class="space-y-5">
   <header class="flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2.5 min-w-0">
       <a
         href={resolve('/')}
-        class="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+        class="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
         aria-label="Back to Today"
       >
         <Icon name="chevron-left" size={18} />
       </a>
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">Log by photo</h1>
-        <p class="text-xs text-[var(--text-muted)]">AI Food Estimator or external AI prompt.</p>
+      <div class="min-w-0">
+        <h1 class="text-xl font-bold tracking-tight break-words">Log by photo</h1>
+        <p class="text-xs text-[var(--text-muted)] break-words">AI Food Estimator or external AI prompt.</p>
       </div>
     </div>
   </header>
@@ -341,7 +341,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
     <button
       type="button"
       onclick={() => (mode = 'ai')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {mode === 'ai'
+      class="min-h-[42px] px-2 rounded-xl text-xs font-semibold leading-tight transition cursor-pointer {mode === 'ai'
         ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
@@ -350,7 +350,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
     <button
       type="button"
       onclick={() => (mode = 'external')}
-      class="min-h-[40px] rounded-xl text-xs font-semibold transition cursor-pointer {mode === 'external'
+      class="min-h-[42px] px-2 rounded-xl text-xs font-semibold leading-tight transition cursor-pointer {mode === 'external'
         ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
         : 'text-[var(--text-muted)]'}"
     >
@@ -360,7 +360,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
 
   <!-- Step 1: Optional Context -->
   <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3.5">
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-sm font-semibold">1. Optional context</h2>
       {#if mode === 'external'}
         <button
@@ -440,16 +440,16 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
   {#if mode === 'ai'}
     <!-- Step 2 (AI): Photo Capture / Upload & Analyze -->
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-3.5">
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-sm font-semibold">2. Capture or upload meal photo</h2>
         {#if aiUsage}
-          <span class="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+          <span class="text-[11px] font-medium text-[var(--text-muted)] tabular-nums shrink-0">
             {aiUsage.used}/{aiUsage.limit} today
           </span>
         {/if}
       </div>
 
-      <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
+      <p class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)] break-words">
         Photos are compressed on-device and analyzed by <strong>AI Food Estimator</strong>. Estimates are never logged until you review and confirm below.
       </p>
 
@@ -581,25 +581,25 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
   <!-- Step 3: Editable Preview -->
   {#if previewItems.length > 0}
     <section class="rounded-3xl border border-[var(--border)] bg-[var(--bg-card)] p-4 space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-semibold">3. Review & edit ({previewItems.length})</h2>
-        <span class="text-xs font-bold tabular-nums text-[var(--accent)]">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 class="text-sm font-semibold shrink-0">3. Review & edit ({previewItems.length})</h2>
+        <span class="text-xs font-bold tabular-nums text-[var(--accent)] break-words">
           {totalPreview.kcal} kcal · P {totalPreview.protein}g · C {totalPreview.carbs}g · F {totalPreview.fat}g
         </span>
       </div>
 
       {#if assumptions}
-        <p class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+        <p class="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-muted)] break-words">
           <span class="font-semibold text-[var(--text)]">Assumptions:</span> {assumptions}
         </p>
       {/if}
 
-      <div class="grid grid-cols-4 gap-1.5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         {#each slotOptions as s (s.value)}
           <button
             type="button"
             onclick={() => (mealSlot = s.value)}
-            class="min-h-[38px] rounded-xl text-xs font-medium border transition cursor-pointer {mealSlot === s.value
+            class="min-h-[40px] px-2 rounded-xl text-xs font-medium border transition cursor-pointer {mealSlot === s.value
               ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
               : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)]'}"
           >
@@ -610,74 +610,83 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
 
       <div class="space-y-3">
         {#each previewItems as item, idx (idx)}
-          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
+          <div class="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 space-y-3 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <input
                 bind:value={item.name}
                 aria-label="Item name"
-                class="flex-1 min-w-0 bg-transparent text-sm font-semibold outline-none border-b border-transparent focus:border-[var(--accent)]"
+                class="min-w-[150px] flex-1 bg-transparent text-sm font-semibold outline-none border-b border-transparent focus:border-[var(--accent)]"
               />
-              <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase {item.confidence === 'high'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                : item.confidence === 'medium'
-                  ? 'bg-[var(--info)]/15 text-[var(--info)]'
-                  : 'bg-[var(--warn)]/15 text-[var(--warn)]'}">
-                {item.confidence === 'low' ? 'Uncertain · low' : item.confidence === 'medium' ? 'Uncertain · med' : 'High conf.'}
-              </span>
-              <button
-                type="button"
-                onclick={() => removeItem(idx)}
-                class="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
-                aria-label="Remove item"
-              >
-                <Icon name="trash" size={14} />
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                <span class="whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase {item.confidence === 'high'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : item.confidence === 'medium'
+                    ? 'bg-[var(--info)]/15 text-[var(--info)]'
+                    : 'bg-[var(--warn)]/15 text-[var(--warn)]'}">
+                  {item.confidence === 'low' ? 'Uncertain · low' : item.confidence === 'medium' ? 'Uncertain · med' : 'High conf.'}
+                </span>
+                <button
+                  type="button"
+                  onclick={() => removeItem(idx)}
+                  class="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg text-[var(--text-subtle)] hover:text-[var(--danger)] cursor-pointer"
+                  aria-label="Remove item"
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              </div>
             </div>
 
             <input
               bind:value={item.portion_description}
               aria-label="Portion description"
-              class="w-full bg-transparent text-xs text-[var(--text-muted)] outline-none border-b border-[var(--border)]/60 pb-1 focus:border-[var(--accent)]"
+              class="w-full min-w-0 bg-transparent text-xs text-[var(--text-muted)] outline-none border-b border-[var(--border)]/60 pb-1.5 focus:border-[var(--accent)]"
             />
 
             {#if item.ingredients && item.ingredients.length > 0}
-              <p class="text-[11px] text-[var(--text-subtle)]">
+              <p class="text-[11px] leading-relaxed text-[var(--text-subtle)] break-words">
                 Ingredients: {item.ingredients.join(', ')}
               </p>
             {/if}
 
             {#if item.catalogMatch}
-              <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
-                <div class="min-w-0">
-                  <span class="font-semibold uppercase text-[var(--accent)]">{item.catalogMatch.source} match:</span>
-                  <span class="text-[var(--text)] truncate"> {item.catalogMatch.name} ({item.catalogMatch.calories} kcal / {item.catalogMatch.servingDesc})</span>
+              <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-card)] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <span class="inline-block text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+                    {item.catalogMatch.source} match
+                  </span>
+                  <p class="text-[11px] leading-snug text-[var(--text)] break-words">
+                    {item.catalogMatch.name}
+                    <span class="text-[var(--text-muted)]">
+                      ({item.catalogMatch.calories} kcal / {item.catalogMatch.servingDesc})
+                    </span>
+                  </p>
                 </div>
                 <button
                   type="button"
                   onclick={() => applyCatalogMatch(idx)}
-                  class="px-2 py-1 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] font-semibold shrink-0 cursor-pointer"
+                  class="w-full sm:w-auto min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold shrink-0 cursor-pointer hover:opacity-90"
                 >
                   Use match
                 </button>
               </div>
             {/if}
 
-            <div class="grid grid-cols-4 gap-2">
-              <div>
-                <span class="block text-[10px] text-[var(--text-subtle)]">kcal</span>
-                <input type="number" min="0" bind:value={item.calories} class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5 text-xs tabular-nums" />
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div class="min-w-0">
+                <span class="block text-[11px] text-[var(--text-subtle)] mb-0.5">kcal</span>
+                <input type="number" min="0" bind:value={item.calories} class="w-full min-w-0 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs tabular-nums" />
               </div>
-              <div>
-                <span class="block text-[10px] text-[var(--protein)]">P (g)</span>
-                <input type="number" min="0" step="0.1" bind:value={item.protein_g} class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5 text-xs tabular-nums" />
+              <div class="min-w-0">
+                <span class="block text-[11px] text-[var(--protein)] mb-0.5">P (g)</span>
+                <input type="number" min="0" step="0.1" bind:value={item.protein_g} class="w-full min-w-0 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs tabular-nums" />
               </div>
-              <div>
-                <span class="block text-[10px] text-[var(--carbs)]">C (g)</span>
-                <input type="number" min="0" step="0.1" bind:value={item.carbs_g} class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5 text-xs tabular-nums" />
+              <div class="min-w-0">
+                <span class="block text-[11px] text-[var(--carbs)] mb-0.5">C (g)</span>
+                <input type="number" min="0" step="0.1" bind:value={item.carbs_g} class="w-full min-w-0 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs tabular-nums" />
               </div>
-              <div>
-                <span class="block text-[10px] text-[var(--fat)]">F (g)</span>
-                <input type="number" min="0" step="0.1" bind:value={item.fat_g} class="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2 py-1.5 text-xs tabular-nums" />
+              <div class="min-w-0">
+                <span class="block text-[11px] text-[var(--fat)] mb-0.5">F (g)</span>
+                <input type="number" min="0" step="0.1" bind:value={item.fat_g} class="w-full min-w-0 min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs tabular-nums" />
               </div>
             </div>
           </div>
@@ -698,7 +707,7 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
   <!-- Post-log: Save as quick-log food -->
   {#if loggedItems && loggedItems.length > 0}
     <section class="rounded-3xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-4 space-y-3">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm font-semibold text-[var(--accent)] flex items-center gap-1.5">
           <Icon name="check" size={16} /> Logged to {mealSlot}!
         </p>
@@ -713,16 +722,16 @@ const slotOptions: Array<{ value: MealSlot; label: string }> = [
       <div class="space-y-2">
         {#each loggedItems as item, idx (`${idx}-${item.name}-${item.portion_description}`)}
           {@const alreadySaved = savedQuickNames.includes(item.name)}
-          <div class="flex items-center justify-between gap-2 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] px-3.5 py-2.5">
-            <div class="min-w-0">
-              <p class="text-xs font-semibold truncate">{item.name}</p>
-              <p class="text-[11px] text-[var(--text-muted)] tabular-nums">{item.calories} kcal · {item.portion_description}</p>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border)] p-3">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <p class="text-xs font-semibold break-words">{item.name}</p>
+              <p class="text-[11px] text-[var(--text-muted)] tabular-nums break-words">{item.calories} kcal · {item.portion_description}</p>
             </div>
             <button
               type="button"
               onclick={() => saveAsQuickLog(item)}
               disabled={alreadySaved}
-              class="shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer {alreadySaved
+              class="w-full sm:w-auto min-h-[38px] shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer {alreadySaved
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-subtle)]'
                 : 'bg-[var(--accent)] text-[var(--accent-fg)]'}"
             >
