@@ -8,7 +8,7 @@ import {
 const groqCfg: QwenProviderConfig = {
   id: 'groq',
   apiKey: 'groq-test-key',
-  model: 'qwen/qwen2.5-vl-32b-instruct',
+  model: 'qwen/qwen3.8-27b',
   baseUrl: 'https://api.groq.com/openai/v1',
   timeoutMs: 200,
 };
@@ -16,7 +16,7 @@ const groqCfg: QwenProviderConfig = {
 const openrouterCfg: QwenProviderConfig = {
   id: 'openrouter',
   apiKey: 'or-test-key',
-  model: 'qwen/qwen2.5-vl-72b-instruct',
+  model: 'qwen/qwen2.5-vl-72b-instruct:free',
   baseUrl: 'https://openrouter.ai/api/v1',
   timeoutMs: 200,
 };
@@ -37,7 +37,7 @@ function okResponse(payload: unknown) {
 
 describe('Groq + OpenRouter Qwen photo provider orchestration', () => {
   it('uses Groq as primary when available and succeeds without calling OpenRouter', async () => {
-    const fetchMock = vi.fn(async (_url: RequestInfo | URL) =>
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
       okResponse({
         items: [
           {
@@ -62,10 +62,18 @@ describe('Groq + OpenRouter Qwen photo provider orchestration', () => {
     );
 
     expect(res.provider).toBe('groq');
+    expect(res.model).toBe('qwen/qwen3.8-27b');
     expect(res.fallbackUsed).toBe(false);
     expect(res.items[0].name).toBe('Shiro Wat');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toContain('api.groq.com');
+    const groqBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(groqBody.model).toBe('qwen/qwen3.8-27b');
+    expect(groqBody.response_format).toEqual({ type: 'json_object' });
+    expect(groqBody.messages[1].content[1]).toEqual({
+      type: 'image_url',
+      image_url: { url: sampleInput.imageBase64 },
+    });
   });
 
   it('falls back to OpenRouter when Groq returns 429 rate limit or 503 temporary failure', async () => {
@@ -97,11 +105,19 @@ describe('Groq + OpenRouter Qwen photo provider orchestration', () => {
     );
 
     expect(res.provider).toBe('openrouter');
+    expect(res.model).toBe('qwen/qwen2.5-vl-72b-instruct:free');
     expect(res.fallbackUsed).toBe(true);
     expect(res.items[0].name).toBe('Grilled Chicken');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toContain('api.groq.com');
     expect(String(fetchMock.mock.calls[1][0])).toContain('openrouter.ai');
+    const orBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+    expect(orBody.model).toBe('qwen/qwen2.5-vl-72b-instruct:free');
+    expect(orBody.response_format).toEqual({ type: 'json_object' });
+    expect(orBody.messages[1].content[1]).toEqual({
+      type: 'image_url',
+      image_url: { url: sampleInput.imageBase64 },
+    });
   });
 
   it('falls back to OpenRouter when Groq times out (AbortError)', async () => {

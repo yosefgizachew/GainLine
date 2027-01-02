@@ -49,8 +49,9 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     const groqKey = Deno.env.get('GROQ_API_KEY');
     const openrouterKey = Deno.env.get('OPENROUTER_API_KEY');
-    const groqModel = Deno.env.get('GROQ_QWEN_MODEL') || 'qwen/qwen2.5-vl-32b-instruct';
-    const openrouterModel = Deno.env.get('OPENROUTER_QWEN_MODEL') || 'qwen/qwen2.5-vl-72b-instruct';
+    const groqModel = Deno.env.get('GROQ_QWEN_MODEL') || 'qwen/qwen3.8-27b';
+    const openrouterModel =
+      Deno.env.get('OPENROUTER_QWEN_MODEL') || 'qwen/qwen2.5-vl-72b-instruct:free';
     const dailyLimit = Math.max(1, Number(Deno.env.get('QWEN_DAILY_LIMIT') || '20'));
 
     if (!url || !anonKey || !serviceKey) {
